@@ -88,7 +88,7 @@ partial class Studio
         string at = Topics.Any(t => t.key == topic) ? topic : "start"; var list = new StackPanel { Width = 170, Margin = new Thickness(0, 0, 18, 0) }; var text = new ScrollViewer { Height = 470, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0), Focusable = false };
         void show()
         {
-            list.Children.Clear(); foreach (var t in Topics) { var k = t.key; var b = B(T(t.name, k == at ? "lemon" : "text"), () => { at = k; show(); }, "plain", "Shows the help about " + t.name); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 0, 0, 3); if (k == at) b.Background = Brush("raise"); AutomationProperties.SetName(b, "Help: " + t.name); list.Children.Add(b); }
+            list.Children.Clear(); foreach (var t in Topics.OrderBy(t => Array.IndexOf(new[] { "start", "create", "words", "edit", "library", "sheets", "wall", "detailers", "advanced", "setup" }, t.key))) { var k = t.key; var b = B(T(t.name, k == at ? "lemon" : "text"), () => { at = k; show(); }, "plain", "Shows the help about " + t.name); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 0, 0, 3); if (k == at) b.Background = Brush("raise"); AutomationProperties.SetName(b, "Help: " + t.name); list.Children.Add(b); }
             var now = Topics.First(t => t.key == at); text.Content = Col(16, H2(now.name), now.parts.Select(p => Col(4, T(p.head, "text", 14, true), T(p.text)))); text.ScrollToTop();
         }
         show(); DockPanel.SetDock(list, Dock.Left);

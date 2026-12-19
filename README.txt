@@ -7,7 +7,7 @@ You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more (about 1
 
 THE FIRST TIME
   The app draws with model files that do not come with it. The first start opens a setup screen:
-  1. Tick the parts you want. Needed: the model and the finishing tools (7.4 GB). Recommended: faces and clothes, poses, better
+  1. Tick the parts you want. Needed: the model, the finishing tools and the detailers for face, eyes and hands (7.4 GB). Recommended: faces and clothes, poses, better
      cut-outs (8.7 GB). Optional: animations with AniSora (37 GB).
   2. Press Download. You see every file, the site it comes from (civitai.com or huggingface.co) and its licence. Nothing is
      downloaded until you confirm. You can pause; it continues where it stopped.
@@ -28,27 +28,6 @@ The Help button at the top explains every screen. A small i beside a label expla
 
 THE SCREENS
 
-Sheets   Make a character sheet from a theme, click a character to check it or make a new version, print or export.
-         Sticker sheet: tick this option for a border around every character. You choose its width and colour, and the export
-         gives the size to set in Cricut Design Space. Without it you get the characters as they are. A new sheet starts
-         with the choice of your last one.
-Library  All your characters by name, each with a headshot. Click one to see it, double-click to see only that character's
-         pictures. "Show all pictures" switches to all pictures. Filter by theme, rating and character, or search a name.
-         Tick pictures (or Ctrl+click, and Shift+click for a row) and press "Put on a character sheet" to make a new sheet
-         with them or add them to one you have. Removed ones go to data\removed.
-         "Create new version" opens the Create tab with the character, theme, rating and prompt of the picture filled in. Change
-         what you like and press Generate. The picture itself stays.
-         Favourites and recent: the star on a character or picture makes it a favourite. The first list above the pictures
-         shows only favourites, or what was made or animated lately, newest first.
-         Libraries: "New library" makes one with its own pictures, sheets and characters. It starts with no characters,
-         or with the names from another library (not their pictures). Choose one in the list at the top to open
-         it; new pictures are saved in the library that is open. "Manage libraries" renames them, changes their
-         characters, or adds one from another folder. Themes, ratings and outfits are shared by all libraries.
-         Rating: open a picture and choose another rating, or tick several and use "Change rating to...". The file moves to that
-         folder and gets the new name; Undo puts it back. Pictures on a character sheet stay until you take them off it.
-         Export character: all pictures of a character as transparent PNG files, with a headshot and a text file, in a folder or
-         one zip file. Choose which ratings go along, and whether the prompts do. For a few pictures: tick them, then Export.
-         Exports go to "Exported characters" and never replace an older one.
 Create   Make new characters, one or several at once. They go into the library when you press "Save to library".
          Theme: choose "New theme..." to make one. Its theme prompt is added to every character you make in that theme.
          It starts from a template: replace the parts in [ ], and leave the ones you do not need. You can save your own
@@ -100,6 +79,23 @@ Create   Make new characters, one or several at once. They go into the library w
          "Save pose" on a draft, a finished picture or a picture in the Library finds its pose and keeps it for later.
 Edit     Brush over part of a character and redraw only that part, or crop, erase, restore and paint by hand. The old character
          stays; the edit is saved as a new version. Drafts can be edited before they are finished.
+Library  All your characters by name, each with a headshot. Click one to see it, double-click to see only that character's
+         pictures. "Show all pictures" switches to all pictures. Filter by theme, rating and character, or search a name.
+         Tick pictures (or Ctrl+click, and Shift+click for a row) and press "Put on a character sheet" to make a new sheet
+         with them or add them to one you have. Removed ones go to data\removed.
+         "Create new version" opens the Create tab with the character, theme, rating and prompt of the picture filled in. Change
+         what you like and press Generate. The picture itself stays.
+         Favourites and recent: the star on a character or picture makes it a favourite. The first list above the pictures
+         shows only favourites, or what was made or animated lately, newest first.
+         Libraries: "New library" makes one with its own pictures, sheets and characters. It starts with no characters,
+         or with the names from another library (not their pictures). Choose one in the list at the top to open
+         it; new pictures are saved in the library that is open. "Manage libraries" renames them, changes their
+         characters, or adds one from another folder. Themes, ratings and outfits are shared by all libraries.
+         Rating: open a picture and choose another rating, or tick several and use "Change rating to...". The file moves to that
+         folder and gets the new name; Undo puts it back. Pictures on a character sheet stay until you take them off it.
+         Export character: all pictures of a character as transparent PNG files, with a headshot and a text file, in a folder or
+         one zip file. Choose which ratings go along, and whether the prompts do. For a few pictures: tick them, then Export.
+         Exports go to "Exported characters" and never replace an older one.
 Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: a loop of 1 to 5 seconds with a transparent background, in 12 drawings a
          second, as in anime, or 8. "Suggested for" makes a movement from the prompts of the
          rating: the expression and pose of the picture. The button beside it takes those of somebody else in the list of that theme and
@@ -113,14 +109,18 @@ Animate  (in the Library, and on finished characters in Create) Makes a short mo
          prompts\animations.txt has the list. Name | what happens. Name [nsfw, nsfw+] | ... is only offered for those ratings.
          "Save as preset" in the Animate window adds a line for you, with the ratings you tick.
          [sfw] | ... is added to every animation of that rating, and [other] | ... to ratings without a line of their own.
+Sheets   Make a character sheet from a theme, click a character to check it or make a new version, print or export.
+         Sticker sheet: tick this option for a border around every character. You choose its width and colour, and the export
+         gives the size to set in Cricut Design Space. Without it you get the characters as they are. A new sheet starts
+         with the choice of your last one.
 Wallpaper  Draws a character from the library with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
          the looks and clothes of the library picture and gets a new pose. Check the draft, press Finish, then save it.
          prompts\backgrounds.txt has the list. Name [themes] | tags. "Fits the theme" uses the themes between the brackets.
-Advanced  Another model instead of WAI Illustrious v16.0, which the app is designed for, Set up models, and LoRAs: switch them on, set the strength, the
-         trigger words, and whether they are used for characters, wallpapers or both.
 Detailers  The close-up repairs done when a character is finished. Switch them on or off, change their order and strength,
          or add your own with a YOLO detection model (.pt). Only add files from a source you trust.
+Advanced  Another model instead of WAI Illustrious v16.0, which the app is designed for, Set up models, and LoRAs: switch them on, set the strength, the
+         trigger words, and whether they are used for characters, wallpapers or both.
 
 Prompts take booru tags (long_hair, blue_eyes) and suggest them while you type. New characters start from your template.
 Mouse wheel: zooms in the Edit screen and in the whole picture. Drag to move.

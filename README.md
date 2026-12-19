@@ -66,6 +66,21 @@ Want to look around first? Open **Library** and choose **Example** at the top. I
 
 ![A sticker sheet](docs/sheet.png)
 
+## Detailers: sharp faces, eyes and hands
+
+Small parts of a drawing often come out a little blurry. When you press **Finish**, the app looks for those parts, redraws each one up close, and puts it back. These helpers are called detailers.
+
+Three are ready and switched on from the start: **Face**, **Eyes** and **Hands**. Their files are part of the first setup, so there is nothing to arrange.
+
+In the **Detailers** tab you can:
+
+- switch one on or off
+- choose how much it may change. Lower this if a face no longer looks like the draft
+- change the order in which they work
+- add your own, with a detector file (`.pt`). Only use files from a source you trust
+
+![The Detailers tab](docs/detailers.png)
+
 ## If something goes wrong
 
 | What you see | What to do |
@@ -77,10 +92,6 @@ Want to look around first? Open **Library** and choose **Example** at the top. I
 | A strange hand or face | Open the picture in **Edit** and redraw that part |
 
 The **?** button in the app explains every screen. Point at an icon to see what it does. The full guide is in [README.txt](README.txt).
-
-## Before you sell your work
-
-The models are made by other people, each with their own licence. Some do not allow commercial use, and some do not state a licence. The setup screen shows the licence of every file. Read them first.
 
 ## For developers
 

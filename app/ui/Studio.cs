@@ -180,7 +180,7 @@ partial class Studio : Window
     void DrawNav()
     {
         var wait = Jobs.Where(j => j.Done || j.Draft).ToList(); nav.Children.Clear();
-        foreach (var (k, t, n) in new[] { ("create", "Create", wait.Count(j => !OnSheet(j) && j.kind != "wall")), ("sheets", "Sheets", wait.Count(OnSheet)), ("library", "Library", 0), ("wall", "Wallpaper", wait.Count(j => j.kind == "wall")), ("edit", "Edit", 0), ("detailers", "Detailers", 0), ("advanced", "Advanced", 0) })
+        foreach (var (k, t, n) in new[] { ("create", "Create", wait.Count(j => !OnSheet(j) && j.kind != "wall")), ("edit", "Edit", 0), ("library", "Library", 0), ("sheets", "Sheets", wait.Count(OnSheet)), ("wall", "Wallpaper", wait.Count(j => j.kind == "wall")), ("detailers", "Detailers", 0), ("advanced", "Advanced", 0) })
         {
             var text = Glyph.With(t, Brush(View == k || k == "advanced" && View == "setup" ? "lemon" : "text")); object inside = text;
             if (k == "create" || k == "sheets" || k == "wall") inside = new StackPanel { Orientation = Orientation.Horizontal, Children = { text, new Border { Background = Brush("lemon"), CornerRadius = new CornerRadius(9), Width = 28, Visibility = n > 0 ? Visibility.Visible : Visibility.Hidden, Padding = new Thickness(0, 0, 0, 1), Margin = new Thickness(6, 0, 0, 0), Child = new TextBlock { Text = n > 99 ? "99+" : n.ToString(), Foreground = Brush("dark"), FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center } } } };

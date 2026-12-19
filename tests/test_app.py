@@ -18,6 +18,7 @@ os.environ["STUDIO_DATA"] = os.path.join(TMP.name, "data")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HOME, "app"))
 
+import detail  # noqa: E402
 import face  # noqa: E402
 import main  # noqa: E402
 import mix  # noqa: E402
@@ -75,8 +76,17 @@ class Models(unittest.TestCase):
                 self.assertGreater(f["size"], 0)
                 self.assertTrue(f["licence"])
                 parts.path(f)
-        self.assertEqual({p["id"] for p in parts.LIST if p["need"] == "needed"}, {"model", "basics"})
+        self.assertEqual({p["id"] for p in parts.LIST if p["need"] == "needed"}, {"model", "basics", "detailers"})
         self.assertEqual(next(p for p in parts.LIST if p["id"] == "video")["need"], "optional")
+
+    def test_default_detailers_are_on_and_their_files_are_in_the_first_setup(self):
+        graph = store.read_json(os.path.join(HOME, "app", "graph.json"), {})
+        rows = detail.load(graph)
+        self.assertEqual([x["name"] for x in rows], ["Face", "Eyes", "Hands"])
+        needed = {f["to"] for p in parts.LIST if p["need"] == "needed" for f in p["files"]}
+        for x in rows:
+            self.assertTrue(x["on"], x["name"])
+            self.assertIn("ultralytics/" + x["model"], needed)
 
     def test_other_sites_are_refused(self):
         for u in ("http://huggingface.co/x", "https://example.com/x", "https://huggingface.co.example.com/x", "file:///c:/x"):
@@ -206,7 +216,7 @@ class Server(unittest.TestCase):
                 for path in ("/api/state", "/api/parts", "/api/advanced", "/api/libraries", "/api/library", "/api/themes", "/api/wallpapers", "/api/setup"):
                     r = await c.get(path)
                     self.assertEqual(r.status, 200, path)
-                self.assertFalse((await (await c.get("/api/parts")).json())["parts"][1]["here"])
+                self.assertFalse((await (await c.get("/api/parts")).json())["ready"])
                 self.assertEqual((await c.get("/api/state", headers={"Origin": "https://example.com"})).status, 403)
                 self.assertEqual((await c.post("/api/parts/download", json={"ids": ["model"], "agreed": True})).status, 403)
                 r = await c.post("/api/parts/download", json={"ids": ["model"]}, headers={"X-Studio": "1"})

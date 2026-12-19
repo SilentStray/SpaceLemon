@@ -19,7 +19,7 @@
   "id": "basics",
   "name": "Finishing tools",
   "need": "needed",
-  "about": "Enlarge the picture, repair face, eyes and hands, remove the background and make headshots.",
+  "about": "Enlarge the picture, remove the background and make headshots.",
   "files": [
    {
     "to": "upscale_models/4x-AnimeSharp.pth",
@@ -44,7 +44,15 @@
     "licence": "Apache 2.0",
     "size": 134399116,
     "sha256": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843"
-   },
+   }
+  ]
+ },
+ {
+  "id": "detailers",
+  "name": "Detailers: face, eyes and hands",
+  "need": "needed",
+  "about": "Find the face, eyes and hands in a picture, so the app can redraw them up close and sharp.",
+  "files": [
    {
     "to": "ultralytics/bbox/face_yolov8m.pt",
     "url": "https://huggingface.co/Bingsu/adetailer/resolve/53cc19de382014514d9d4038601d261a7faa9b7b/face_yolov8m.pt",
