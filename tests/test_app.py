@@ -359,5 +359,47 @@ class Background(unittest.TestCase):
             edit.unback(Image.fromarray(px, "RGBA"), Image.fromarray(mark * 0, "RGBA"))
 
 
+class Shapes(unittest.TestCase):
+    def test_larger_page(self):
+        """Another try gets more room in the same shape, and never too much."""
+        import engine
+        for w, h in [*engine.PAGE.values(), *engine.SIZES.values()]:
+            last = w * h
+            for n in range(1, engine.TRIES + 1):
+                W, H = engine.larger(w, h, n)
+                self.assertTrue(last <= W * H <= engine.MOST * 1.01, (w, h, n, W, H))
+                self.assertLess(abs(W / H / (w / h) - 1), .01)
+                self.assertEqual((W % 8, H % 8), (0, 0))
+                last = W * H
+
+    def test_best_try_in_the_right_size(self):
+        import engine
+        from PIL import Image, ImageDraw
+        with tempfile.TemporaryDirectory() as d:
+            old, engine.DRAFTS = engine.DRAFTS, d
+            try:
+                os.makedirs(os.path.join(d, "a"))
+                j = {"id": "a"}
+                for n, foot in enumerate((300, 60, 400, 200)):  # how wide the figure is where it leaves the page
+                    w, h = engine.larger(1344, 896, n)
+                    im = Image.new("RGB", (w, h), "white")
+                    ImageDraw.Draw(im).rectangle((500, 200, 500 + foot, h), fill="navy")
+                    im.save(os.path.join(d, "a", f"{n}.png"))
+                    more, name = engine.Engine.settle(j, f"{n}.png")
+                    self.assertEqual(more, n < 3)
+                self.assertEqual(name, "1.png")
+                with Image.open(os.path.join(d, "a", name)) as im:
+                    self.assertEqual(im.size, (1344, 896))
+            finally:
+                engine.DRAFTS = old
+
+    def test_pose_on_another_shape(self):
+        import pose
+        p = {"w": 896, "h": 1344, "strength": .8, "points": [[.5, .1], [.5, .9]] + [None] * 16}
+        q = pose.onto(p, 1344, 896)
+        self.assertAlmostEqual(q["points"][0][0], .5)
+        self.assertAlmostEqual(q["points"][1][1], .9)
+
+
 if __name__ == "__main__":
     unittest.main()

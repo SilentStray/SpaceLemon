@@ -20,14 +20,14 @@ public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
     public Pose pose; public bool own_face, held; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
 public class State { public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public string prompt, common, negative, source, model; public long? seed; public Pose pose; }
+public class PromptInfo { public string prompt, common, negative, source, model, shape; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; }
 public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }

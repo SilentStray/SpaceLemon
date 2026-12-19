@@ -134,7 +134,7 @@ partial class Studio
     void UseSettings(Job j)
     {
         if (j.kind != null && j.kind != "" || string.IsNullOrEmpty(j.prompt) || mGen?.id == j.id) return; // what was typed since then stays
-        if (Themes.ContainsKey(j.theme)) mTheme = j.theme; if (Ratings.Contains(j.rating)) mRating = j.rating; var who = People.FirstOrDefault(x => plain(x.name) == plain(j.title)); mVer = null; mPlace = placed.TryGetValue(j.id, out var at) ? at : ((string, string)?)null; mGen = j; mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
+        if (Themes.ContainsKey(j.theme)) mTheme = j.theme; if (Ratings.Contains(j.rating)) mRating = j.rating; var who = People.FirstOrDefault(x => plain(x.name) == plain(j.title)); mVer = null; mPlace = placed.TryGetValue(j.id, out var at) ? at : ((string, string)?)null; mGen = j; Shape = j.shape ?? ""; mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
         if (who != null) { mLabel = mLast = "p:" + who.name; mOutfit = "picture"; }
         else { mLabel = "new"; mName = j.title; mJob = ""; mOutfit = "template"; forms[$"make:{mTheme}:{mRating}:new:template"] = new Form { prompt = j.prompt, common = j.common ?? "", negative = j.negative ?? "", rating = mRating, pose = j.pose }; }
         Render();
@@ -145,7 +145,7 @@ partial class Studio
     async Task NewVersion(string f, Sheet sheet = null)
     {
         mPlace = sheet == null ? ((string, string)?)null : (sheet.id, f);
-        var it = Item(f); if (it == null) return; await LoadFolders(); var p = await PromptOf(f); var who = People.FirstOrDefault(x => plain(x.name) == plain(it.name));
+        var it = Item(f); if (it == null) return; await LoadFolders(); var p = await PromptOf(f); Shape = p.shape ?? ""; var who = People.FirstOrDefault(x => plain(x.name) == plain(it.name));
         mGen = null; mVer = who == null ? null : f; mTheme = it.theme; if (Ratings.Contains(it.rating)) mRating = it.rating; mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
         if (who != null) { mLabel = mLast = "p:" + who.name; mOutfit = "picture"; forms.Remove($"make:{mTheme}:{mRating}:{mLabel}:picture:{f}"); }
         else { mLabel = "new"; mName = it.name; mJob = ""; mOutfit = "template"; forms[$"make:{mTheme}:{mRating}:new:template"] = new Form { prompt = p.prompt ?? "", common = p.common ?? "", negative = p.negative ?? "", rating = mRating, pose = p.pose }; }
@@ -294,7 +294,7 @@ partial class Studio
             try
             {
                 if (mStand == "mine") { mPoses = await Api.Get<List<PoseRow>>("/api/poses"); if (mPoses.Count == 0) throw new Problem("You have no saved poses yet. Save one with \"Save pose\" or \"Set a pose\", or choose the ready-made ones."); }
-                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = fresh ? mWearNew : mWear, names = fresh ? lines(mNames) : null, prompt = fresh ? mBase : "", extra = mExtra, variations = lines(mVary), face = FaceLevel, clothes = SameClothes, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
+                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = fresh ? mWearNew : mWear, names = fresh ? lines(mNames) : null, prompt = fresh ? mBase : "", extra = mExtra, variations = lines(mVary), face = FaceLevel, clothes = SameClothes, shape = Shape, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
             }
             finally { total(); }
         });
@@ -315,7 +315,7 @@ partial class Studio
         foreach (var n in Ratings) { var t = Tick(n, mRatings.Contains(n), on => { if (on) mRatings.Add(n); else mRatings.Remove(n); changed(); }); AutomationProperties.SetName(t, "Rating " + n); t.Margin = new Thickness(0, 3, 16, 3); tickR.Children.Add(t); }
         boxes(); var sets = Col(10, Field("Themes", Framed(tickT, 150)), Bar(B("All themes", () => { into.UnionWith(Themes.Keys); boxes(); changed(); }), B("No themes", () => { into.Clear(); mOwn = false; boxes(); changed(); })), Field("Ratings", tickR));
         var vary = Area(mVary, 3, v => { mVary = v; total(); }, "red dress\nblue dress, holding umbrella");
-        var fine = new Expander { Header = "More options: face, clothes, poses, variations", IsExpanded = mFine, Content = Col(10, FaceField(fresh ? "" : null, null), ClothesField(null, false), Field("Outfit and pose", fresh ? Pick(new[] { ("auto", "Generate automatically"), ("random", "Borrow from a random character"), ("", "Only what I wrote above") }, mWearNew, v => mWearNew = v) : Pick(new[] { ("", "Their own outfit; generated in other themes"), ("auto", "Generate automatically"), ("random", "Borrow from a random character") }, mWear, v => mWear = v)), Field("Add to every prompt", Area(mExtra, 2, v => mExtra = v, "For example: winter coat, scarf")), Field("Variations, one per line", vary, "Every character is made once for each line. Write what should differ, such as another colour."),
+        var fine = new Expander { Header = "More options: face, clothes, shape, poses, variations", IsExpanded = mFine, Content = Col(10, FaceField(fresh ? "" : null, null), ClothesField(null, false), ShapeField(), Field("Outfit and pose", fresh ? Pick(new[] { ("auto", "Generate automatically"), ("random", "Borrow from a random character"), ("", "Only what I wrote above") }, mWearNew, v => mWearNew = v) : Pick(new[] { ("", "Their own outfit; generated in other themes"), ("auto", "Generate automatically"), ("random", "Borrow from a random character") }, mWear, v => mWear = v)), Field("Add to every prompt", Area(mExtra, 2, v => mExtra = v, "For example: winter coat, scarf")), Field("Variations, one per line", vary, "Every character is made once for each line. Write what should differ, such as another colour."),
             Field("Poses", Pick(new[] { ("same", "The same for every picture"), ("ready", "Take turns with the ready-made poses"), ("mine", "Take turns with my saved poses") }, mStand, v => { mStand = v; stand.Visibility = v == "same" ? Visibility.Visible : Visibility.Collapsed; })), stand) }; fine.Expanded += (s, e) => mFine = true; fine.Collapsed += (s, e) => mFine = false;
         var view = Col(10, H3("1. Choose who"), Tabs(fresh ? "fresh" : "several", kind, ("several", "My characters", "Tick characters you already have"), ("fresh", "New ones", "Invent several characters at once")), top, H3("2. Choose themes and ratings"), sets, Soft("Each character is made in every theme and rating you tick."), H3("3. Options"), Field("Pictures of each", Box(mEach, v => { mEach = v; total(); })), fine, count, Bar(go)); if (fresh) total(); else load(); return view;
     }

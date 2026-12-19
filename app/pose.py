@@ -121,6 +121,13 @@ def size(shape):
     return min(SIZES.values(), key=lambda s: abs(np.log(s[0] / s[1] * shape[1] / shape[0])))
 
 
+def onto(p, W, H):
+    """The same figure, as large as it was drawn or as large as fits, in the middle of a page of another shape."""
+    k = min(W / p["w"], H / p["h"])
+    ox, oy = (W - p["w"] * k) / 2, (H - p["h"] * k) / 2
+    return {**p, "w": W, "h": H, "points": [None if not x else [(x[0] * p["w"] * k + ox) / W, (x[1] * p["h"] * k + oy) / H] for x in p["points"]]}
+
+
 def draw(p, W, H):
     """The stick figure as the engine wants to see it."""
     im, t = np.zeros((H, W, 3), np.uint8), max(4, round(max(W, H) / 1024 * 8))
@@ -143,7 +150,10 @@ def put(g, j, folder):
         return
     if not os.path.isfile(os.path.join(store.ENGINE, "models", "controlnet", MODEL)):
         raise store.Problem("The model for poses is not here. Open Advanced, press Set up models, and tick Poses. Or take the pose off.")
-    W, H = size((p["w"], p["h"]))
+    from engine import PAGE
+    W, H = PAGE.get(j.get("shape")) or size((p["w"], p["h"]))
+    if j.get("shape") in PAGE:
+        p = onto(p, W, H)
     name = j["id"] + "_pose.png"
     os.makedirs(folder, exist_ok=True)
     draw(p, W, H).save(os.path.join(folder, name))

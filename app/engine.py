@@ -35,18 +35,33 @@ INPUT = os.path.join(store.DATA, "input")
 USER = os.path.join(store.DATA, "engine_user")
 GRAPH = store.read_json(os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.json"), {})
 SIZES = {"portrait tall": (896, 1344), "portrait": (960, 1280), "portrait roomy": (1152, 1280), "landscape": (1280, 960), "landscape roomy": (1280, 1152)}
+PAGE = {"portrait": (896, 1344), "landscape": (1344, 896)}  # the shapes that can be chosen; anything else follows the pose
 STAGE = {"3": "Loading the model", "212": "Face first", "13": "Drawing", "18": "Enlarging", "25": "Face", "27": "Eyes", "29": "Hands", "72": "Adding detail", "73": "Adding detail", "76": "Enlarging", "77": "Saving", "15": "Cutting out", "37": "Saving", "70": "Saving"}
 LIVE = ("waiting", "working")
+TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
+MOST = 1_900_000  # pixels. On a larger page the model starts to draw people twice
+
+
+def larger(w, h, n):
+    """The page for try n: the same shape, a little more room."""
+    k = max(1, min(1 + n / 14, math.sqrt(MOST / (w * h))))
+    return round(w * k / 8) * 8, round(h * k / 8) * 8
 
 
 def cut_off(im):
     """The sides where a draft on a white page runs out of the picture."""
+    return list(cut_sides(im))
+
+
+def cut_sides(im):
+    """The same, with how much of each side is touched."""
     px = np.asarray(im.convert("RGB")).astype(int)
     rim = {"top": px[:3], "bottom": px[-3:], "left": px[:, :3].swapaxes(0, 1), "right": px[:, -3:].swapaxes(0, 1)}
     back = np.median(np.concatenate([v.reshape(-1, 3) for v in rim.values()]), axis=0)
     if back.min() < 200:
-        return []
-    return [k for k, v in rim.items() if (np.abs(v - back).max(-1) > 36).all(0).sum() >= max(8, v.shape[1] * .012)]
+        return {}
+    off = {k: (int((np.abs(v - back).max(-1) > 36).all(0).sum()), v.shape[1]) for k, v in rim.items()}
+    return {k: n / size for k, (n, size) in off.items() if n >= max(8, size * .012)}
 
 
 def look_over(path, draft=False):
@@ -162,6 +177,8 @@ class Engine:
                                     continue
                                 j["part"] = 0
                                 j["stage"] = step[0] if step else STAGE.get(str(d["node"]), j.get("stage") or "Preparing")
+                                if j["phase"] == "draft" and j.get("try") and str(d["node"]) == "13":
+                                    j["stage"] = f"Cut off, drawing again ({j['try']} of {TRIES})"
                                 j["step"] = step[1:] if step else None
                             elif j and e["type"] == "progress":
                                 if not (j["phase"] == "anim" and j.get("step") and not j["step"][0]):  # the first step is many small ones
@@ -243,6 +260,20 @@ class Engine:
                 if drawn:  # the face of a new character: the next steps and versions follow it
                     shutil.copyfile(os.path.join(DRAFTS, j["id"], drawn[0]["filename"]), face.file(j, INPUT))
                 name = files[0]["filename"]
+                if j["phase"] == "draft" and self.may_retry(j):
+                    more, name = await asyncio.get_running_loop().run_in_executor(None, self.settle, j, name)
+                    if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid:  # stopped meanwhile
+                        continue
+                    if more or j.get("onward"):
+                        if not more:
+                            j["draft"] = name
+                        began = j.get("began")
+                        try:
+                            await self.send(j, "draft" if more else "finish", again=True)
+                            j["began"] = began
+                        except (store.Problem, aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+                            self.fail(j, str(e) or "The engine did not answer. Try again.")
+                        continue
                 j["draft" if done == "review" else "file"] = name
                 warn = "" if j.get("kind") == "wall" else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
                 self.frames.pop(j["id"], None)
@@ -252,6 +283,33 @@ class Engine:
                 e = next((m[1].get("exception_message") for m in h["status"]["messages"] if m[0] == "execution_error"), None)
                 stopped = any(m[0] == "execution_interrupted" for m in h["status"]["messages"])
                 self.fail(j, "Stopped." if stopped else re.sub(r"\bsticker", "character", e.strip()) if e else "No character was found in the picture. Try again with another seed.")
+
+    @staticmethod
+    def may_retry(j):
+        """Only new drawings whose figure can fit: not when running off the picture is allowed, or when the pose itself does."""
+        if j.get("kind") or j["mode"] == "redraw" or store.settings()["crop"]:
+            return False
+        return not any(q and not (0 <= q[0] <= 1 and 0 <= q[1] <= 1) for q in (j.get("pose") or {}).get("points") or [])
+
+    @staticmethod
+    def settle(j, name):
+        """After a drawing: (draw it again?, the best drawing so far). The one that is used gets the size it was asked for."""
+        folder = os.path.join(DRAFTS, j["id"])
+        with Image.open(os.path.join(folder, name)) as im:
+            cut, size = sum(cut_sides(im).values()), im.size
+        j.setdefault("page", list(size))
+        best = j.get("best")
+        if not best or cut < best[0]:
+            best = j["best"] = [round(cut, 4), name]
+        if cut and j.get("try", 0) < TRIES:
+            j["try"] = j.get("try", 0) + 1
+            return True, name
+        path = os.path.join(folder, best[1])
+        with Image.open(path) as im:
+            small = im.convert("RGB").resize(j["page"], Image.LANCZOS) if list(im.size) != j["page"] else None
+        if small:
+            small.save(path)
+        return False, best[1]
 
     async def release(self, j):
         """A picture that waits for the first one of the same character and theme, to wear the same clothes."""
@@ -333,7 +391,17 @@ class Engine:
             del g["12"]
         else:
             g["12"]["inputs"]["prompt"] = j["full"]
+            if j.get("shape") in PAGE:
+                W, H = PAGE[j["shape"]]
+                g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
+                g["13"]["inputs"]["extra_tries"] = 0  # the engine would change the shape
+            elif g["13"]["inputs"]["extra_tries"]:
+                g["13"]["inputs"]["extra_tries"] = 2  # first other shapes, then larger pages
             pose.put(g, j, INPUT)
+            if j["phase"] == "draft" and j.get("try"):
+                W, H = larger(*j["page"], j["try"])
+                g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
+                g["13"]["inputs"].update(seed=(j["seed"] + j["try"] * 7919) % 2 ** 48, extra_tries=0)  # the same seed always gives the same tries
             if j["phase"] != "draft":
                 wear.put(g, j, INPUT)
         if j["phase"] == "draft":
@@ -362,21 +430,27 @@ class Engine:
             raise store.Problem("The drawing engine is still starting. Try again in a moment.")
         parts.need()
 
-    async def send(self, j, phase):
+    async def send(self, j, phase, again=False):
         """Puts one step of one sticker in the engine's queue."""
         if j.get("sending"):
             raise store.Problem("This character is already on its way.")
         j["sending"] = True
         try:
-            await self.send_now(j, phase)
+            await self.send_now(j, phase, again)
         finally:
             j.pop("sending", None)
 
-    async def send_now(self, j, phase):
+    async def send_now(self, j, phase, again):
+        """again: the next step of the same request, such as another try for a figure that was cut off. It goes before the rest of the queue."""
+        if not again and phase in ("draft", "full"):
+            for k in ("try", "best", "page", "onward"):
+                j.pop(k, None)
+            if phase == "full" and self.may_retry(j):  # the drawing is checked before it is finished
+                j["onward"], phase = True, "draft"
         j["phase"] = phase
         extra = {"preview_method": "taesd" if store.settings()["preview"] else "none"}
         graph = await asyncio.get_running_loop().run_in_executor(None, self.build, j)
-        code, a = await self.post("/prompt", {"prompt": graph, "client_id": self.client, "extra_data": extra})
+        code, a = await self.post("/prompt", {"prompt": graph, "client_id": self.client, "extra_data": extra, "front": again})
         if code != 200:
             why = [x["message"] + " " + x["details"] for n in (a or {}).get("node_errors", {}).values() for x in n["errors"]]
             raise store.Problem("The engine refused this character: " + ("; ".join(why) or str((a or {}).get("error"))))
@@ -477,7 +551,7 @@ class Engine:
                 first = random.randrange(1, 2 ** 48) if seed is None else seed
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n,
-                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)],
+                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             if follow != face.OFF:
                 if j["title"] not in of:
@@ -655,7 +729,7 @@ class Engine:
                     j["face_new"] = draw
                     self.drop_face(j)
         j["seed"] = random.randrange(1, 2 ** 48)
-        await self.send(j, "full" if j["phase"] == "full" else "draft")
+        await self.send(j, "full" if j["phase"] == "full" or j.get("onward") else "draft")
 
     async def cancel(self, j):
         if j["status"] in LIVE:

@@ -81,6 +81,10 @@ Create   Make new characters, one or several at once. They go into the library w
          next one becomes the guide.
          "Stop all" stops everything that is being made or waiting. "Discard all" throws away the drafts and finished pictures
          you did not save. The library is not touched by either.
+         Shape: Automatic follows the pose. Portrait and Landscape make every new picture upright or wide. Landscape suits lying,
+         sitting and wide poses. "Several" has it under More options.
+         A character that runs off the page is drawn again by itself, up to 3 times on a slightly larger page. The best one is
+         used, in the normal size. Not while cropping is allowed, and not for "This picture, with changes".
          Pose: "Set a pose" makes new drafts follow a stick figure. Start from a ready-made pose, a picture or one of your
          characters (only the pose is taken from it), then drag the points. Save a pose to use it again. Regenerate keeps the
          pose. A pose counts for new pictures, not for "This picture, with changes".
