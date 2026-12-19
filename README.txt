@@ -93,6 +93,7 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          with them or add them to one you have. Removed ones go to data\removed.
          "Create new version" opens the Create tab with the character, theme, rating and prompt of the picture filled in. Change
          what you like and press Generate. The picture itself stays.
+         "Show file" opens the folder in Windows with the picture selected.
          Favourites and recent: the star on a character or picture makes it a favourite. The first list above the pictures
          shows only favourites, or what was made or animated lately, newest first.
          Libraries: "New library" makes one with its own pictures, sheets and characters. It starts with no characters,
@@ -104,7 +105,7 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          Export character: all pictures of a character as transparent PNG files, with a headshot and a text file, in a folder or
          one zip file. Choose which ratings go along, and whether the prompts do. For a few pictures: tick them, then Export.
          Exports go to "Exported characters" and never replace an older one.
-Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: a loop of 1 to 5 seconds with a transparent background, in 12 drawings a
+Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, in 12 drawings a
          second, as in anime, or 8. "Suggested for" makes a movement from the prompts of the
          rating: the expression and pose of the picture. The button beside it takes those of somebody else in the list of that theme and
          rating. Or choose a ready-made movement, or write your own. Florence, a
@@ -117,7 +118,8 @@ Animate  (in the Library, and on finished characters in Create) Makes a short mo
          prompts\animations.txt has the list. Name | what happens. Name [sfw, nsfw] | ... is only offered for those ratings.
          "Save as preset" in the Animate window adds a line for you, with the ratings you tick.
          [sfw] | ... is added to every animation of that rating, and [other] | ... to ratings without a line of their own.
-Sheets   Make a character sheet from a theme, click a character to check it or make a new version, print or export.
+Sheets   Make a character sheet from a theme, then print or export it. Click a character to draw it again, or press "Open in
+         Create" for all options: what you save there takes the place on the sheet. The bin beside a sheet deletes it.
          Sticker sheet: tick this option for a border around every character. You choose its width and colour, and the export
          gives the size to set in Cricut Design Space. Without it you get the characters as they are. A new sheet starts
          with the choice of your last one.

@@ -132,7 +132,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "prompt", "common", "negative", "model", "face_of", "w", "h")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "prompt", "common", "negative", "model", "face_of", "w", "h")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"],
@@ -598,7 +598,10 @@ async def keep_job(j, r):
         meta["pose"] = j["pose"]
     new = await work(store.add_to_library, E.draft(j), j["stem"], j["theme"], j["rating"], meta)
     await make_head(new)
-    out = await settle(new, j["old"], j["sheet"] if r.get("swap") else "", r.get("remove_old"))
+    if not j["old"] and r.get("replaces"):  # made in Create for a place on a sheet
+        out = await settle(new, str(r["replaces"]), str(r.get("sheet") or ""), False)
+    else:
+        out = await settle(new, j["old"], j["sheet"] if r.get("swap") else "", r.get("remove_old"))
     await work(face.remember, j, eng.INPUT)
     if not j["old"]:  # a new character can be mixed with other themes and ratings from now on
         job_ = j["stem"].partition(f"_{store.slug(j['rating'])}_{j['theme']}")[2].replace("_", " ").strip()
@@ -792,6 +795,14 @@ async def put_sheet(request):
     sheets.get(request.match_info["id"])
     s["id"] = request.match_info["id"]
     return web.json_response(await work(sheets.save, s))
+
+
+@routes.post("/api/show")
+async def show_file(request):
+    """Opens the folder in Windows with this picture selected."""
+    p = await work(store.sticker_path, str((await request.json()).get("f") or ""))
+    subprocess.Popen(["explorer", "/select,", os.path.normpath(p)])
+    return web.json_response({})
 
 
 @routes.delete("/api/sheets/{id}")

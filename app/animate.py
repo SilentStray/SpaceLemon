@@ -174,7 +174,7 @@ def ask(f, r):
     """What the writer (wan.py) needs to know, besides what Florence sees."""
     x, p = _item(f), _prompt(f)
     known = ", ".join(mix.tags(store.booru(store.choose(p["prompt"])))) if p["source"] in ("picture", "list") else ""
-    out = {"known": known, "loop": r.get("loop") is not False, "room": max(40, wan.MOST - len((_end(x["rating"])).split()))}
+    out = {"known": known, "loop": r.get("loop") is True, "room": max(40, wan.MOST - len((_end(x["rating"])).split()))}
     if r.get("auto"):
         return {**out, "acts": _words(f, r["auto"] == "other")[0]}
     return {**out, "idea": check(r.get("text"))}
@@ -305,7 +305,7 @@ def job(f, r):
     check(" ".join(more) or "-")
     return {"kind": "anim", "adds": " ".join(y for y in more if y), "library": store.current()["id"], "old": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"], "stem": _job(f)["stem"] if _job(f) else os.path.splitext(os.path.basename(path))[0],
             "prompt": text, "ask": asked if improve else None, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],
-            "seconds": seconds, "rate": rate, "loop": r.get("loop") is not False, "large": bool(r.get("large"))}
+            "seconds": seconds, "rate": rate, "loop": r.get("loop") is True, "large": bool(r.get("large"))}
 
 
 def page(j, folder):
