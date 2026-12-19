@@ -1,0 +1,31 @@
+# Animations to choose from. Name | what happens. Add your own lines; the app sees them when you open the list.
+# Name [nsfw, nsfw+] | ... is only offered for pictures with those ratings.
+# [sfw] | ... is added to every animation of a picture with that rating. A rating without such a line gets the one called [other].
+
+[sfw] | She stays fully dressed and her clothes stay in place. Cheerful, friendly mood.
+[other] | Her outfit stays exactly as it is in the picture.
+
+Breathing and blinking | She stands still and breathes gently, blinks, and her hair sways a little.
+Wave | She smiles and waves at the viewer with one hand.
+Hair in the wind | Wind blows through her hair and her clothes, which flutter to the side. She blinks.
+Smile and wink | She tilts her head, smiles and winks with one eye.
+Nod | She nods twice and smiles.
+Look around | She slowly looks to the left, then to the right, then back at the viewer.
+Laugh | She laughs happily, her eyes closed and her shoulders moving.
+Surprised | She opens her eyes wide and raises her eyebrows in surprise, then relaxes.
+Bounce on the spot | She bounces lightly on her feet to the beat, her hair and clothes moving along.
+Dance | She dances cheerfully on the spot, moving her arms and shoulders to the beat.
+Walk on the spot | She walks on the spot with a steady step, arms swinging.
+Talk | She talks to the viewer, her mouth moving, with small gestures.
+
+# more movements
+Blow a kiss | She raises one hand to her lips and blows a kiss towards the viewer, then smiles.
+Hair flip | She flips her hair over her shoulder with one hand and lifts her chin with a confident smile.
+Look over her shoulder | She turns her head, looks over her shoulder at the viewer and smiles.
+Strike a pose | She shifts her weight to one hip, puts a hand on it and lifts her chin, then relaxes.
+Stretch | She stretches both arms up high, arches her back a little, then relaxes with a sigh.
+Sway | She sways slowly from side to side to soft music, her eyes half closed.
+Twirl | She twirls once on the spot, her hair and clothes flying out, and stops facing the viewer.
+Lean in | She leans in towards the viewer, tilts her head and smiles playfully.
+Beckon | She beckons to the viewer with one finger and a playful smile.
+Shy | She glances away shyly, tucks a strand of hair behind her ear and looks back.

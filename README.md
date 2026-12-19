@@ -1,2 +1,89 @@
-# SpaceLemon
-A anime character sheet and wallpaper studio
+<p align="center"><img src="docs/logo.png" width="220" alt="SpaceLemon Studio logo"></p>
+
+# SpaceLemon Studio
+
+Create your own anime characters, and turn them into character sheets, stickers and wallpapers.
+Everything is drawn on your own computer. There is no subscription, and your pictures stay with you.
+
+![A finished wallpaper: a character in a winter coat beside a mountain lake](docs/wallpaper.jpg)
+
+> For adults. All characters are adults. The app has four ratings, from *sfw* to explicit. You choose the rating, and the explicit prompt lists are part of this project.
+
+## What you can do
+
+- **Create characters.** Choose a theme and a character, or invent a new one. The app writes the outfit and pose for you, and you can change every word.
+- **Keep them the same person.** New pictures follow the face and clothes of the character.
+- **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels.
+- **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
+- **Repair and edit.** Redraw a hand, change a pose, crop or paint.
+- **Bring them to life.** Optional: short, looping animations.
+
+![Creating a new picture of a character](docs/create.png)
+
+## What you need
+
+| | |
+|---|---|
+| Computer | Windows 10 or 11 |
+| Graphics card | NVIDIA with 8 GB of memory or more. About 16 GB for animations |
+| Free disk space | About 30 GB. Animations need about 40 GB more |
+| Internet | Only to download the parts, the first time |
+
+Not sure which graphics card you have? Press **Ctrl + Shift + Esc**, open **Performance**, and look at **GPU**.
+
+## Getting started
+
+1. **Download.** Open the [newest release](https://github.com/edgeofsanity76/SpaceLemon/releases/latest) and click the file that starts with **SpaceLemon-Studio**.
+2. **Unpack.** Right-click the file and choose **Extract All**. Pick a drive with enough space and a short path, for example `D:\`.
+3. **Open.** Double-click **SpaceLemon Studio** in the folder. If Windows says it protected your computer, click **More info**, then **Run anyway**. Windows says this about apps it has not seen often.
+4. **Get the drawing engine.** The app shows its size and where it comes from. Click **Download**.
+5. **Choose the models.** The models are the part that draws. The ones you need are already ticked. Click **Download**, check the list, and confirm. This is a large download, so it takes a while. You can pause it, or close the app and continue later.
+6. **Draw.** Click **Create**, choose a theme and a character, and press **Generate**.
+
+![The setup screen, with the parts you can choose](docs/setup.png)
+
+The app never downloads anything before you say yes. It shows the website and licence of every file first. You can also download the files yourself, or use the ones from a ComfyUI you already have.
+
+**The app is designed for the WAI Illustrious model.** Other Illustrious models also work, but pictures can look different.
+
+## Your first character
+
+1. In **Create**, choose a theme, such as *fantasy*, and the rating *sfw*.
+2. Choose a character, or **New character** to invent one.
+3. Press **Generate**. A quick draft appears.
+4. Like it? Press **Finish**. Not quite? Press the round arrow for another one.
+5. Press **Save to library**.
+
+Want to look around first? Open **Library** and choose **Example** at the top. It has ten characters.
+
+![The example library](docs/library.png)
+
+## From character to sticker
+
+1. Open **Sheets** and press **New sheet**.
+2. Tick **Sticker sheet** for a border around every character.
+3. Print the page, or press **Export for Cricut**. The app tells you which size to set, so your stickers come out right.
+
+![A sticker sheet](docs/sheet.png)
+
+## If something goes wrong
+
+| What you see | What to do |
+|---|---|
+| "No NVIDIA graphics card was found" | The app needs an NVIDIA card to draw |
+| A download stops | Press **Download** again. It continues where it stopped |
+| A website asks you to sign in | Press **I will download them myself** and use your browser |
+| "Restart engine" at the top | Click it. If it comes back, close other programs that use the graphics card, such as games |
+| A strange hand or face | Open the picture in **Edit** and redraw that part |
+
+The **?** button in the app explains every screen. Point at an icon to see what it does. The full guide is in [README.txt](README.txt).
+
+## Before you sell your work
+
+The models are made by other people, each with their own licence. Some do not allow commercial use, and some do not state a licence. The setup screen shows the licence of every file. Read them first.
+
+## For developers
+
+- `app` is the Python side, `app/ui` the Windows window (C#), `prompts` the word lists, and `engine_parts` what the drawing engine is made of.
+- Run the tests with `python -m unittest discover tests -v`, and build the window with `tools/build_window.ps1` (needs the .NET SDK).
+- Work goes to `develop`, where every push is tested. To release, change the number in `VERSION` and merge to `main`. GitHub then tests, builds and publishes the app.

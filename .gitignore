@@ -1,0 +1,23 @@
+# made while the app runs, or by the tools
+/data/
+/engine/
+/library/
+/libraries/*
+!/libraries/Example/
+/wallpapers/
+/Cricut sheets/
+/Exported characters/
+/out/
+/parts/
+/app/engine.json
+*.exe
+*.part
+__pycache__/
+*.pyc
+# model files are never part of this project
+*.safetensors
+!/engine_parts/taesdxl_decoder.safetensors
+*.ckpt
+*.pth
+*.onnx
+*.pt

@@ -1,0 +1,109 @@
+name: Release
+
+# A release is made when main has a new number in the file VERSION.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  plan:
+    name: What is new?
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.look.outputs.version }}
+      new: ${{ steps.look.outputs.new }}
+      engine: ${{ steps.look.outputs.engine }}
+      engine_new: ${{ steps.look.outputs.engine_new }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - id: look
+        run: |
+          v=$(tr -d ' \r\n' < VERSION)
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must look like 1.2.3"; exit 1; }
+          e=$(python tools/get_engine.py --version)
+          there() { gh release view "$1" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "$2" && echo no || echo yes; }
+          { echo "version=$v"; echo "new=$(there "v$v" .zip)"; echo "engine=$e"; echo "engine_new=$(there "engine-$e" engine.json)"; } | tee -a "$GITHUB_OUTPUT"
+
+  engine:
+    name: Build the engine
+    needs: plan
+    if: needs.plan.outputs.new == 'yes' && needs.plan.outputs.engine_new == 'yes'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: engine-${{ needs.plan.outputs.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Put the engine together
+        run: python tools/get_engine.py engine
+      - name: Start it
+        run: python tools/check_engine.py
+      - name: Pack it
+        shell: bash
+        run: |
+          find engine -name __pycache__ -prune -exec rm -rf {} +
+          python tools/get_engine.py engine --pack-only --zips parts --address "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG"
+      - name: Publish it
+        shell: bash
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "Drawing engine $TAG" --notes "The programs that SpaceLemon Studio uses to draw (Python, PyTorch and ComfyUI). You do not need to download this yourself: the app gets it when it starts for the first time."
+          gh release upload "$TAG" parts/*.zip --clobber
+          gh release upload "$TAG" parts/engine.json --clobber
+
+  release:
+    name: Release the app
+    needs: [plan, engine]
+    if: always() && needs.plan.outputs.new == 'yes' && (needs.engine.result == 'success' || needs.engine.result == 'skipped')
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      ENGINE: engine-${{ needs.plan.outputs.engine }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build the window
+        shell: pwsh
+        run: ./tools/build_window.ps1
+      - name: Put the app together
+        shell: bash
+        run: |
+          gh release download "$ENGINE" --pattern engine.json --dir app
+          python tools/make_release.py "out/SpaceLemon Studio"
+      - name: Pack it
+        shell: pwsh
+        run: Compress-Archive -Path "out/SpaceLemon Studio" -DestinationPath "SpaceLemon-Studio-$env:VERSION.zip"
+      - name: Publish it
+        shell: bash
+        run: |
+          gh release create "v$VERSION" "SpaceLemon-Studio-$VERSION.zip" --target "$GITHUB_SHA" --latest --title "SpaceLemon Studio $VERSION" --generate-notes \
+            --notes "Download **SpaceLemon-Studio-$VERSION.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first."

@@ -1,0 +1,97 @@
+// The help window, and the first steps that show while there is nothing to see yet.
+using System; using System.Collections.Generic; using System.Linq; using System.Windows; using System.Windows.Automation; using System.Windows.Controls;
+using static U;
+
+partial class Studio
+{
+    /// Opens the help. topic: null = the one about the screen that is open
+    public Button HelpButton(string topic) { var b = B("Help", () => Help(topic ?? View), topic == null ? "" : "plain", topic == null ? "How to use this screen" : null); if (topic != null) { b.Content = "More help"; b.Width = b.Height = double.NaN; b.Padding = new Thickness(11, 6, 11, 6); b.ToolTip = "Opens the help about this screen"; } AutomationProperties.SetName(b, topic == null ? "Help" : "More help"); return b; }
+
+    /// The way from nothing to a printed sheet, in place of the empty list of pictures
+    FrameworkElement FirstSteps()
+    {
+        FrameworkElement step(int n, string what, string how)
+        {
+            var dot = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = Brush("lemon"), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 1, 12, 0), Child = new TextBlock { Text = n.ToString(), Foreground = Brush("dark"), FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } };
+            DockPanel.SetDock(dot, Dock.Left); return new DockPanel { Children = { dot, Col(2, T(what, "text", 14, true), Soft(how)) } };
+        }
+        return new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(20, 18, 20, 18), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Child = Col(14, H2("How to make a character"),
+            step(1, "Choose a theme, a rating and a character", "On the left. Choose \"New character\" to invent one, or pick one you already have."),
+            step(2, "Press Generate", "The app fills in an outfit, expression and pose. Change the words first if you like."),
+            step(3, Review ? "Check the draft" : "Wait for the picture", Review ? "It appears here. Press Finish if you like it, or Regenerate to draw it again." : "It appears here when it is finished. Switch on \"Review drafts\" at the top to check a quick draft first."),
+            step(4, "Save it to the library", "Only saved pictures are kept. They are used as the example for the next pictures of this character."),
+            step(5, "Put it on a sheet", "In Sheets you arrange characters on a page, to print or to cut as stickers."), Soft("Point at an icon to see what it does."), Bar(HelpButton("create"))) };
+    }
+
+    static readonly (string key, string name, (string head, string text)[] parts)[] Topics =
+    {
+        ("start", "Getting started", new[] {
+            ("What the app does", "You create characters, keep them in a library, and arrange them on sheets to print or to cut as stickers. Everything runs on this computer."),
+            ("From idea to sheet", "1. Create: choose a theme, rating and character, and press Generate.\n2. Check the draft. Press Finish, or Regenerate to draw it again.\n3. Press Save to library.\n4. Sheets: press New sheet, and the app fills the pages.\n5. Print the sheet or export it."),
+            ("Switches at the top", "Review drafts: shows a quick draft before the slow part starts.\nLive preview: shows the picture while it is being drawn.\nAllow cropping: accepts a character that runs off the edge of the picture. Leave it off for stickers: the app then asks for the whole body, leaves out words such as upper body or close-up, and draws again when something is cut off.\nThe app draws with WAI Illustrious v16.0. You can choose another model in Advanced."),
+            ("The button beside Help", "Ready: you can generate. Making 3: three pictures are on their way. Restart engine: drawing stopped, press it to start again.") }),
+        ("create", "Create", new[] {
+            ("Theme, rating, character", "A picture is a mix of these three. The theme gives the kind of clothes and poses. The rating says how revealing it is. The character decides the face, hair and body. Any character can go into any theme."),
+            ("Outfit and pose", "Generate automatically: puts together new clothes, an expression and a pose that fit the theme. Press Another for a different one.\nBorrow from a random character, or from one you choose: uses their outfit as it is.\nTheir own outfit and pose: what was written for this character.\nWrite it myself: for new characters, starts from your template."),
+            ("Clothes", "The first picture of a character in a theme, even a draft, decides the clothes. The next ones copy them in other poses and ratings. A picture is never the example for a milder rating. Choose \"Different clothes each time\" to switch this off."),
+            ("Face", "New pictures follow the face of the character. For a new character a face is drawn first. If you do not like it, press New face on the draft."),
+            ("Pose", "Press Set a pose to copy the pose of a picture or bend a stick figure. Without it, the words in the prompt decide."),
+            ("Many at once", "Under Character, choose Several new characters or Several existing characters. Tick themes and ratings; each character is made in all of them, up to 100 pictures. The line above Generate shows the total."),
+            ("Drafts", "Finish adds detail, enlarges the picture and removes the background. Regenerate draws another draft. Edit lets you repair a part first. Save pose keeps the pose for other characters. Stop all ends everything that is being made. Discard all clears what you did not save.") }),
+        ("sheets", "Sheets", new[] {
+            ("Make a sheet", "Press New sheet, choose a theme and a rating, and tick the characters. A sheet has one rating, so packs never get mixed."),
+            ("Change it", "Click a character to edit it, make a new version or use another one. Click an empty place to fill it. Drag characters to swap places. Undo takes back the last change."),
+            ("Stickers", "Tick Sticker sheet for a border around every character. Export for Cricut then tells you which width to set in Design Space. Use that width, so the size on paper is right."),
+            ("Print", "Test print uses your normal printer at real size, without cutting marks. Use it to check colours and size before you use sticker paper.") }),
+        ("library", "Library", new[] {
+            ("Find pictures", "Characters are in alphabetical order. Filter by theme, rating or character, or search a name. Double-click a character for all its pictures. Show all pictures switches from one per character to everything."),
+            ("Select several", "Use the tick in the corner, Ctrl+click, or Shift+click for a whole row. Then put them on a sheet, export them or change their rating."),
+            ("One picture", "Create new version: opens the Create tab with this character, theme, rating and prompt filled in. The old picture stays.\nExport character: all pictures of the character in a folder or zip file."),
+            ("Animations", "Open a picture and press Animate, or select several. The suggested movement is made from the prompts of the picture's rating; the dice button takes another one from the same list. You can also choose a ready-made movement or write your own. Florence looks at the picture and writes the prompt the way the video model likes it: what she does first, then how her hair, clothes and what she holds move along. You can change the text before you start. Check the result in Create and save it: it plays in the library from then on. The background is transparent.\nThe list is the file animations.txt in the prompts folder."),
+            ("Several libraries", "New library makes one with its own pictures, sheets and characters. Start with no characters, or copy the names from another library. Choose a library in the list at the top to open it; new pictures are saved in the one that is open. Manage libraries renames them, changes their characters, or adds one from another folder. Themes, ratings and outfits are shared."),
+            ("Favourites and recent", "The star on a character or picture makes it a favourite. The first list above the pictures shows only favourites, or what was made or animated lately, newest first."),
+            ("Remove", "Remove from library asks first, and then moves the file to the folder data\\removed. Nothing is deleted for good.") }),
+        ("wall", "Wallpaper", new[] {
+            ("What it does", "It takes a character from the library and draws a complete picture with a background. The character keeps the looks, face and clothes of the picture in the library, but gets a new pose."),
+            ("Make one", "Tick one or more characters. Every wallpaper shows one of them. Choose a background or describe your own, then a shape and size. Press Generate, check the draft, press Finish, and save it."),
+            ("Backgrounds", "\"Fits the theme\" picks a background that belongs to the theme, such as a beach or a castle. The list is the file backgrounds.txt in the prompts folder: Name [themes] | tags. Add a line to add your own."),
+            ("Sizes", "Widescreen, laptop, ultrawide, super ultrawide, phone, tablet and square, up to 5K, or your own width and height. The width can be at most 3.6 times the height, and the height 2.4 times the width. In wide pictures you choose whether the character stands left, right or in the centre."),
+            ("Two people in the picture", "That happens now and then in wide pictures. Press Regenerate, or choose a closer view of the character."),
+            ("Where they are", "In the folder wallpapers, sorted by theme, name and rating. All libraries share it.") }),
+        ("edit", "Edit", new[] {
+            ("Repair a part", "Brush over the part, write what should be there, and press Redraw. Mark a little more than the mistake itself, so the new part blends in."),
+            ("How much to change", "0.4 tidies up what is there. 0.6 redraws it. 0.9 makes something new."),
+            ("By hand", "Crop, erase, restore or paint with the tools at the top. The mouse wheel zooms, and holding the space bar lets you drag the view."),
+            ("Save", "Saving makes a new version. The old picture stays, unless you choose Save and remove old.") }),
+        ("detailers", "Detailers", new[] {
+            ("What they do", "When you press Finish, each detailer finds one part, such as the face or the hands, and redraws it up close. That makes small parts sharp."),
+            ("Change them", "Use the tick to switch one on or off. If a part looks different from the draft, lower How much to change. If a part is missed, lower How sure."),
+            ("Add one", "You need a detector file: a YOLO model that ends in .pt. Only add files from a source you trust.") }),
+        ("setup", "Set up models", new[] {
+            ("What it is for", "The app draws with model files made by others. They are large, so they do not come with the app. This screen gets them for you. You find it in Advanced, under Set up models."),
+            ("Download", "Tick the parts you want and press Download. You then see every file, the site it comes from and its licence. Nothing happens until you confirm. Each file is checked when it arrives."),
+            ("Do it yourself", "\"I will download them myself\" lists the page, name and folder of every file. Put the files there, or use Add a file: the app knows a file by its content and puts it in the right place."),
+            ("You already have ComfyUI", "\"Use the files of a ComfyUI\" looks in its folder for what is missing. Files on the same drive are shared, so they take no extra room."),
+            ("Another model", "The app is designed for the WAI Illustrious model. Other Illustrious models also work, but pictures can look different. Use Add a file to choose yours."),
+            ("What you can leave out", "Animations need AniSora, which is very large. Same face and clothes, Poses and Better cut-outs are recommended, but the app also draws without them.") }),
+        ("advanced", "Advanced", new[] {
+            ("Model", "The app is designed for WAI Illustrious v16.0 and uses it when it is there. Tick \"Use another model\" to choose one of your own, and untick it to go back. Other Illustrious models also work, but pictures can look different."),
+            ("LoRAs", "Small add-ons for the model, such as a style or a kind of background. Put the file in the LoRAs folder, press the refresh button and tick it. 0.6 to 1 is a normal strength. Many LoRAs need trigger words: you find them where you downloaded the file."),
+            ("Characters or wallpapers", "\"Use it for\" limits a LoRA. One that draws backgrounds is best used for wallpapers only.") }),
+        ("words", "Prompts and words", new[] {
+            ("Writing a prompt", "Use short words separated by commas, such as: red hair, green eyes, blue coat, smile, sitting. Suggestions appear while you type. (blue coat:1.2) makes something stronger. {red|blue} picks one at random."),
+            ("Words in this app", "Draft: a quick first drawing, not finished yet.\nShared prompt: words that every picture with a rating gets, such as the drawing style.\nNegative prompt: what should not be in the picture.\nSeed: the number behind the randomness. The same seed and prompt give the same picture.\nTemplate: the text a new prompt starts with."),
+            ("If something looks wrong", "Hands or face: use Edit on that part.\nThe pose is ignored: remove words that say something else, or use Set a pose.\nThe wrong clothes: check the prompt, or choose \"Different clothes each time\".\nMore help: README.txt in the app's folder.") }),
+    };
+    public void Help(string topic)
+    {
+        string at = Topics.Any(t => t.key == topic) ? topic : "start"; var list = new StackPanel { Width = 170, Margin = new Thickness(0, 0, 18, 0) }; var text = new ScrollViewer { Height = 470, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0), Focusable = false };
+        void show()
+        {
+            list.Children.Clear(); foreach (var t in Topics) { var k = t.key; var b = B(T(t.name, k == at ? "lemon" : "text"), () => { at = k; show(); }, "plain", "Shows the help about " + t.name); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 0, 0, 3); if (k == at) b.Background = Brush("raise"); AutomationProperties.SetName(b, "Help: " + t.name); list.Children.Add(b); }
+            var now = Topics.First(t => t.key == at); text.Content = Col(16, H2(now.name), now.parts.Select(p => Col(4, T(p.head, "text", 14, true), T(p.text)))); text.ScrollToTop();
+        }
+        show(); DockPanel.SetDock(list, Dock.Left);
+        new Dialog("Help", d => Col(14, new DockPanel { Children = { list, text } }, Bar(B("Close", () => d.Close(), "main"))), 800).ShowDialog();
+    }
+}

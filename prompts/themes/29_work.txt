@@ -1,0 +1,2 @@
+# Everybody in the theme work gets these tags.
+(workwear:1.3), (worker uniform:1.2), tool belt, work gloves, hard hat, reflective stripes, sturdy materials
