@@ -336,5 +336,28 @@ class RandomLook(unittest.TestCase):
             store.final_prompt(x, "", "")
 
 
+class Background(unittest.TestCase):
+    def test_marked_part(self):
+        """The flat background goes, shaded white clothes and everything outside the mark stay."""
+        import numpy as np
+        from PIL import Image
+        import edit
+        px = np.full((300, 300, 4), 255, np.uint8)
+        px[60:240, 60:240, :3] = 20  # a figure with a dark line around it
+        px[70:230, 70:150, :3] = np.linspace(215, 255, 160)[:, None, None]  # white clothes, with a shadow
+        px[100:130, 180:210, :3] = 255  # a gap
+        mark = np.zeros((300, 300, 4), np.uint8)
+        mark[80:290, 40:260] = 255
+        new = np.asarray(edit.unback(Image.fromarray(px, "RGBA"), Image.fromarray(mark, "RGBA")))
+        self.assertEqual(new[115, 195, 3], 0)
+        self.assertEqual(new[280, 150, 3], 0)
+        self.assertTrue((new[80:220, 75:145, 3] == 255).all())
+        self.assertTrue((new[:80] == px[:80]).all())
+        page = np.asarray(edit.unback(Image.fromarray(px, "RGBA"), Image.fromarray(mark, "RGBA"), solid=True))
+        self.assertTrue((page[..., 3] == 255).all())
+        with self.assertRaises(store.Problem):
+            edit.unback(Image.fromarray(px, "RGBA"), Image.fromarray(mark * 0, "RGBA"))
+
+
 if __name__ == "__main__":
     unittest.main()

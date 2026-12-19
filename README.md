@@ -18,7 +18,7 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Keep them the same person.** New pictures follow the face and clothes of the character.
 - **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels.
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
-- **Repair and edit.** Redraw a hand, change a pose, crop or paint.
+- **Repair and edit.** Redraw a hand, change a pose, remove leftover background, crop or paint.
 - **Bring them to life.** Optional: short animations.
 
 ![Creating a new picture of a character](docs/create.png)

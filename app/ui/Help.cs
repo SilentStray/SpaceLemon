@@ -65,6 +65,7 @@ partial class Studio
         ("edit", "Edit", new[] {
             ("Repair a part", "Brush over the part, write what should be there, and press Redraw. Mark a little more than the mistake itself, so the new part blends in."),
             ("How much to change", "0.4 tidies up what is there. 0.6 redraws it. 0.9 makes something new."),
+            ("Remove the background", "Sometimes a bit of background stays, for example between an arm and the body. Brush over it, also a little over the character, and press Remove background. Only the flat background goes. Not enough, or too much? Move the slider and press it again. In a draft the part turns white, so Finish cuts it out well."),
             ("By hand", "Crop, erase, restore or paint with the tools at the top. The mouse wheel zooms, and holding the space bar lets you drag the view."),
             ("Save", "Saving makes a new version. The old picture stays, unless you choose Save and remove old.") }),
         ("detailers", "Detailers", new[] {

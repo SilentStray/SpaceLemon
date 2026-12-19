@@ -87,6 +87,8 @@ Create   Make new characters, one or several at once. They go into the library w
          "Save pose" on a draft, a finished picture or a picture in the Library finds its pose and keeps it for later.
 Edit     Brush over part of a character and redraw only that part, or crop, erase, restore and paint by hand. The old character
          stays; the edit is saved as a new version. Drafts can be edited before they are finished.
+         Remove background: brush over a part where background was left, also a little over the character, and press it.
+         Only the flat background there goes. The slider takes less or more; press the button again after you move it.
 Library  All your characters by name, each with a headshot. Click one to see it, double-click to see only that character's
          pictures. "Show all pictures" switches to all pictures. Filter by theme, rating and character, or search a name.
          Tick pictures (or Ctrl+click, and Shift+click for a row) and press "Put on a character sheet" to make a new sheet

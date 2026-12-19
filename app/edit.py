@@ -113,6 +113,76 @@ def compose(folder, outputs):
     return "edit.png"
 
 
+SURE = .9
+
+
+def unback(im, marked, reach=30, solid=False):
+    """Takes the background away inside the marked area: the flat, light colour that is left between hair, arms and legs.
+    reach: how far a colour may be from the background, 5 to 120. solid: a draft, which keeps a white page instead of going transparent."""
+    m = np.asarray(marked.getchannel("A")) > 60
+    if marked.size != im.size or not m.any():
+        raise store.Problem("Brush over the part where the background should go first.")
+    edge = 8  # surroundings, to know the colour of the lines beside it
+    ys, xs = np.where(m.any(1))[0], np.where(m.any(0))[0]
+    part = np.s_[max(0, ys[0] - edge):ys[-1] + edge + 1, max(0, xs[0] - edge):xs[-1] + edge + 1]
+    whole = np.array(im)
+    px, m = whole[part].astype(np.float32), m[part]
+    rgb, alpha = px[..., :3], px[..., 3]
+    seen = m & (alpha > 128)
+    if not seen.any():
+        raise store.Problem("There is nothing left to remove in the marked part.")
+    # the background is the commonest colour, and light ones count for much more
+    q = (rgb[seen] // 8).astype(np.int64)
+    codes, back, n = np.unique(q[:, 0] * 1024 + q[:, 1] * 32 + q[:, 2], return_inverse=True, return_counts=True)
+    dark = 255 - np.array([codes // 1024, codes // 32 % 32, codes % 32]).min(0) * 8.0
+    colour = np.median(rgb[seen][back.ravel() == np.argmax(n * (.02 + np.exp(-dark / 30)))], axis=0)
+    far = np.abs(rgb - colour).max(-1)
+    gone = seen & (far <= reach)
+    lab, count = ndi.label(gone)
+    size = np.bincount(lab.ravel(), minlength=count + 1)
+    size[0] = 0
+    size[size < max(12, (im.height / 1000) ** 2 * 30)] = 0  # the light in an eye is not background
+    if size.any():
+        # background is flat and has the same colour everywhere; white clothes have shadows. "More" also takes patches that are less sure
+        core = ndi.binary_erosion(gone, iterations=2)  # in a small gap the soft rim would weigh too much
+        many = lambda what: np.bincount(lab[what], minlength=count + 1)
+        flat_ = np.where(many(core) > 0, many(core & (far <= 4)) / np.maximum(many(core), 1), 1)
+        sure = flat_ >= SURE * max(0, 1 - max(0, reach - 30) / 60)
+        if (sure & (size > 0)).any():
+            size[~sure] = 0
+    gone = (size > 0)[lab]
+    if not gone.any():
+        raise store.Problem("No background was found in the marked part. Raise \"How much to remove\", or use Erase.")
+    # the soft rim: part background, part line. The background is taken out of its colour too, so no light edge stays
+    away, near = ndi.distance_transform_edt(~gone), m & ~gone & (alpha > 0)
+    rim = near & (away <= 3)
+    inside = ~gone & (alpha > 128) & (away > 3) & (away <= 7)
+    keep = np.ones(alpha.shape, np.float32)
+    keep[gone] = 0
+    if inside.any() and rim.any():
+        at = ndi.distance_transform_edt(~inside, return_distances=False, return_indices=True)
+        line = rgb[at[0], at[1]]
+        want = line - colour
+        share = ((rgb - colour) * want).sum(-1) / np.maximum((want ** 2).sum(-1), 1)
+        share = np.where((want ** 2).sum(-1) < 900, 1, share.clip(0, 1))
+        keep[rim] = share[rim]
+        clean = ((rgb - colour * (1 - keep[..., None])) / np.maximum(keep[..., None], .05)).clip(0, 255)
+        rgb = np.where((rim & (keep > .05))[..., None], clean, rgb)
+    alpha = alpha * keep
+    if solid:
+        k = alpha[..., None] / 255
+        rgb, alpha = rgb * k + 255 * (1 - k), np.where(m, 255, alpha)
+    new = np.dstack([rgb, alpha]).round().clip(0, 255).astype(np.uint8)
+    whole[part] = np.where(m[..., None], new, whole[part])
+    return Image.fromarray(whole, "RGBA")
+
+
+def png(im):
+    b = io.BytesIO()
+    im.save(b, "PNG", compress_level=1)
+    return "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()
+
+
 def trim(im):
     """Without the empty margin of the editing canvas, and without crumbs left by rubbing out: they would spoil the cut line."""
     px = np.array(im)

@@ -77,7 +77,7 @@ class UndoStep { public List<Patch> Parts = new List<Patch>(); public Whole1 Bef
 
 class Editor
 {
-    static readonly (string key, string text, string tip)[] Tools = { ("mark", "Mark to redraw", "Brush over the part that should change"), ("unmark", "Unmark", "Take the marking away"), ("crop", "Crop", "Drag a box around the part to keep"), ("erase", "Erase", "Rub parts out"),
+    static readonly (string key, string text, string tip)[] Tools = { ("mark", "Mark", "Brush over a part, to redraw it or to remove the background there"), ("unmark", "Unmark", "Take the marking away"), ("crop", "Crop", "Drag a box around the part to keep"), ("erase", "Erase", "Rub parts out"),
         ("restore", "Restore", "Brush the picture back to how it was when you opened it"), ("paint", "Paint", "Paint with the colour next to the brush"), ("pick", "Pick colour", "Click a colour in the picture"), ("move", "Move", "Drag the view. Holding the space bar does the same") };
     readonly Studio S; public readonly Paper P = new Paper(); public Doc Doc; public string Tool = "mark"; public double Size = 60, Zoom = 1; Color colour = Color.FromRgb(0x2a, 0x23, 0x40);
     readonly List<UndoStep> undo = new List<UndoStep>(), redo = new List<UndoStep>(); public bool Unsaved { get; private set; } List<string> jobs = new List<string>(); string show, prompt = "", amount = "0.6", count = "1", seed = "", rating, sig = ""; bool outline = true, space, stroke; Point last, hand; Vector scroll0; string using_; public Rect? CropBox;
@@ -183,6 +183,22 @@ class Editor
         await DropTrials(); int w = P.W, h = P.H; byte[] a = (byte[])P.Px.Clone(), b = (byte[])P.Mark.Clone(); var (image, mask) = await Task.Run(() => (Paper.Png(a, w, h), Paper.Png(b, w, h)));
         jobs = (await Api.Post<Started>("/api/edit/redraw", new { image, mask, prompt, fallback = Doc.prompt, amount = much, count = many, seed = seed.Trim(), outline = outline && !Doc.solid })).jobs; await S.Poll(); Draw();
     }
+    double reach = 30; UndoStep cleared;
+    bool Again => cleared != null && undo.Count > 0 && undo[undo.Count - 1] == cleared;
+    /// Takes the background away in the marked part. Pressed again with another setting it starts from the picture before
+    public async Task Clear()
+    {
+        if (Again) Undo(); if (!P.Marked) throw new Problem("Brush over the part where the background should go first.");
+        var of = Doc; int w = P.W, h = P.H; byte[] a = (byte[])P.Px.Clone(), b = (byte[])P.Mark.Clone();
+        var d = await Task.Run(async () =>
+        {
+            var r = await Api.Post<Painted>("/api/edit/clear", new { image = Paper.Png(a, w, h), mask = Paper.Png(b, w, h), amount = reach, solid = of.solid });
+            return Paper.Read(Pics.Decode(Convert.FromBase64String(r.image.Substring(r.image.IndexOf(',') + 1)), 0));
+        });
+        if (Doc != of || d.Length != P.Px.Length || !P.Px.SequenceEqual(a)) throw new Problem("The picture changed in the meantime. Press Remove background again.");
+        var all = new Int32Rect(0, 0, w, h); cleared = new UndoStep { Parts = { new Patch { Box = all, Before = a, After = d }, new Patch { Mark = true, Box = all, Before = b, After = Paper.Blank(w * h) } } };
+        foreach (var p in cleared.Parts) P.Paste(p.Mark, all, p.After); Remember(cleared); Draw();
+    }
     List<Job> Trials => S.Fix.Where(j => jobs.Contains(j.id)).ToList();
     static string Url(Job j) => $"/img/draft/{j.id}?v=done";
     async Task Use(Job j)
@@ -211,8 +227,8 @@ class Editor
     }
     void DrawSide()
     {
-        var d = Doc; if (d == null) { Side.Content = Scroll(Col(H2("Edit"), T("1. Choose a character on the left."), T("2. Brush over the part that is wrong, such as a hand."), T("3. Write what should be there, and press Redraw."), T("4. Save it as a new version. The old picture stays."), Soft("You can also crop, erase and paint by hand. Every draft and picture in the app has an Edit button that brings it here."), Bar(S.HelpButton("edit")))); return; }
-        var t = Trials; var busy = t.Where(j => j.Live).ToList(); var done = t.Where(j => j.Done).ToList(); var bad = t.FirstOrDefault(j => j.status == "failed"); bool some = P.Marked; object now = null, save = null;
+        var d = Doc; if (d == null) { Side.Content = Scroll(Col(H2("Edit"), T("1. Choose a character on the left."), T("2. Brush over the part that is wrong, such as a hand."), T("3. Write what should be there, and press Redraw. Or press Remove background, if some of it was left there."), T("4. Save it as a new version. The old picture stays."), Soft("You can also crop, erase and paint by hand. Every draft and picture in the app has an Edit button that brings it here."), Bar(S.HelpButton("edit")))); return; }
+        var t = Trials; var busy = t.Where(j => j.Live).ToList(); var done = t.Where(j => j.Done).ToList(); var bad = t.FirstOrDefault(j => j.status == "failed"); bool some = P.Marked; object now = null, clear = null, save = null;
         if (done.Count > 0)
         {
             var old = new Button { Content = "Show old", ToolTip = "Hold it down to see the old picture" }; old.PreviewMouseLeftButtonDown += (s, e) => trial.Visibility = Visibility.Collapsed; old.PreviewMouseLeftButtonUp += (s, e) => trial.Visibility = Visibility.Visible; old.MouseLeave += (s, e) => { if (show != null) trial.Visibility = Visibility.Visible; };
@@ -224,10 +240,13 @@ class Editor
             now = Col(10, H3("Redraw the marked part"), some ? null : Soft("Brush over the part that should change."), Field("What should be there", Area(prompt, 3, v => prompt = v, "For example: hand holding a lantern. If empty, the character's own prompt is used.")), Field("How much to change: 0.4 a little, 0.6 clearly, 0.9 something new", Box(amount, v => amount = v)),
                 Row(Field("How many versions", Box(count, v => count = v)), Field("Seed (empty: random)", Box(seed, v => seed = v))), d.solid ? null : Tick("The outline may change", outline, v => outline = v, "Switch this on when the new part should stick out, such as a hat or a raised arm"),
                 Bar(B(S.Ready ? "Redraw" : "Engine is starting", Go, "main", null, S.Ready && some), some ? B("Clear marks", () => { var all = new Int32Rect(0, 0, P.W, P.H); var p = new Patch { Mark = true, Box = all, Before = (byte[])P.Mark.Clone(), After = Paper.Blank(P.W * P.H) }; P.Paste(true, all, p.After); Remember(new UndoStep { Parts = { p } }); Draw(); }) : null));
+            var much = new Slider { Minimum = 5, Maximum = 100, Value = reach, VerticalAlignment = VerticalAlignment.Center, Focusable = false }; much.ValueChanged += (s, e) => reach = e.NewValue;
+            clear = Col(10, H3("Remove the background"), Soft(Again ? "Not right? Move the slider and press the button again." : some ? "Only the flat background in the marked part goes. The character stays." : "Brush over the part where background was left, such as between an arm and the body. It may overlap the character."),
+                Field("How much to remove: left careful, right more", much, "Further right it also takes shadows and light colours. White clothes can then go too."), Bar(B("Remove background", Clear, "main", null, some || Again)));
             save = Col(10, H3("Save"), d.job != "" ? null : Field("Rating", S.RatingPick(rating, v => rating = v)), Bar(d.job != "" ? (object)B(d.solid ? "Save the draft" : "Save the picture", () => Save(), "main")
                 : d.sheet != "" ? new[] { B("Save and put on the sheet", () => Save(d.sheet), "main"), B("Save to the library only", () => Save()) } : new[] { B("Save as a new version", () => Save(), "main"), B("Save and remove old", async () => { if (Dialog.Sure("Save the edited picture and move the old one to the folder data\\removed?", "Save and remove old")) await Save("", true); }, "", "The old picture moves to the folder data\\removed") }, B("Close", Close, "plain")));
         }
-        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in the library yet" : $"{d.old.Split('/')[0]}, {d.rating}")), busy.Select(S.Progress), bad != null ? Note(bad.error, "bad") : null, now, save));
+        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in the library yet" : $"{d.old.Split('/')[0]}, {d.rating}")), busy.Select(S.Progress), bad != null ? Note(bad.error, "bad") : null, now, clear, save));
     }
     public void Draw()
     {

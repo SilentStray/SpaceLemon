@@ -36,6 +36,7 @@ public class Halted { public int stopped; }
 public class Given { public string folder; public int pictures, people; }
 public class Switched { public bool on; }
 public class Saved { public string f, note; }
+public class Painted { public string image; }
 public class Kept { public string kept; }
 public class Started { public List<string> jobs; }
 public class LibRow { public string id, name, path; public int pictures, people; }
@@ -102,6 +103,7 @@ static class Glyph
         Tell("Use this", "Puts this version into the picture");
         Tell("Try again", "Makes it again, with another seed");
         Tell("Discard", "Throws this one away. The library stays as it is");
+        Tell("Remove background", "Takes away the background in the marked part. Undo brings it back");
         Tell("Redraw", "Redraws only the marked part");
         Tell("Clear marks", "Takes your marks away. The picture stays as it is");
         Tell("Save the draft", "Puts the edited picture back in its draft, ready to finish");
@@ -168,7 +170,7 @@ static class Glyph
         Add("E7C3", "Put on a character sheet", "Make sheet"); Add("E7A7", "Undo"); Add("E7A6", "Redo"); Add("E749", "Print", "Test print"); Add("E7AD", "Portrait", "Landscape"); Add("E8C8", "Fill"); Add("E8AB", "Use another character", "Mirror"); Add("E734", "Put the logo here");
         Add("E74E", "Save as my template", "Save to library", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
         Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E714", "Live preview");
-        Add("E7E6", "Mark to redraw"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E771", "Paint", "Create"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Library"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
+        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E771", "Paint", "Create"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Library"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");
     }
     public static bool Has(string text) => text != null && all.ContainsKey(text.StartsWith("Fill ") ? "Fill" : text);

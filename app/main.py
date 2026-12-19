@@ -634,6 +634,14 @@ async def edit_redraw(request):
     return web.json_response({"jobs": await E.redraw_part(await request.json())})
 
 
+@routes.post("/api/edit/clear")
+async def edit_clear(request):
+    """Removes the background inside the marked area."""
+    r = await request.json()
+    im, marked = await work(edit.picture, r.get("image")), await work(edit.picture, r.get("mask"))
+    return web.json_response({"image": await work(lambda: edit.png(edit.unback(im, marked, max(5, min(120, float(r.get("amount") or 30))), bool(r.get("solid")))))})
+
+
 @routes.post("/api/edit/save")
 async def edit_save(request):
     """Saves an edited picture: back into its draft, or as a new version in the library. The old file is never changed."""
