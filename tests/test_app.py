@@ -1,5 +1,6 @@
 """Checks that need no graphics card, no model files and no engine. Run: python -m unittest discover tests -v"""
 import asyncio
+import copy
 import hashlib
 import http.server
 import json
@@ -12,6 +13,7 @@ import threading
 import time
 import unittest
 import zipfile
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -84,6 +86,61 @@ class CharacterAppearance(unittest.TestCase):
         portrait = face.first("black hair, medium breasts", 42, appearance)
         self.assertIn("(light brown skin:1.25)", portrait["prompt"])
         self.assertNotIn("breasts", portrait["prompt"])
+
+    def test_batch_uses_each_saved_bust_size_in_multiple_themes_and_seeds(self):
+        async def check(folder):
+            library, prompts = os.path.join(folder, "library"), os.path.join(folder, "prompts")
+            os.makedirs(library)
+            people = os.path.join(prompts, "characters")
+            os.makedirs(people)
+            with open(os.path.join(people, "fantasy.txt"), "w", encoding="utf-8") as file:
+                file.write("--- CHARACTERS ---\nAmara Vale | black hair, huge breasts\nRowan Moss | auburn hair, gigantic breasts\n")
+            expected = {"Amara Vale": "small breasts", "Rowan Moss": "medium breasts"}
+            themes = ("fantasy", "cyberpunk")
+            os.makedirs(os.path.join(folder, "data"))
+            store.write_json(os.path.join(folder, "data", "settings.json"), {"library": library, "prompts": prompts})
+            rendered_graphs = {}
+
+            async def capture(path, payload):
+                self.assertEqual("/prompt", path)
+                identifier = str(len(rendered_graphs))
+                rendered_graphs[identifier] = payload["prompt"]
+                return 200, {"prompt_id": identifier}
+
+            engine = copy.copy(main.E)
+            engine.jobs, engine.frames, engine.ready, engine.post = {}, {}, True, capture
+            with (
+                patch.object(store, "DATA", os.path.join(folder, "data")),
+                patch.object(main.eng, "DRAFTS", os.path.join(folder, "drafts")),
+                patch.object(mix, "_last", (None, None)),
+                patch.object(mix, "_looked", -9.0),
+                patch.object(store, "models", return_value=[store.DEFAULT_MODEL]),
+                patch.object(parts, "need", return_value=None),
+            ):
+                for name, size in expected.items():
+                    store.save_character_appearance(name, store.appearance_options({"bust_size": size}))
+                jobs = await engine.generate({
+                    "people": list(expected), "themes": list(themes), "ratings": ["sfw"],
+                    "count": 2, "seed": 71042, "face": "off", "clothes": False,
+                    "review": True, "extra": "(gigantic breasts, gold necklace:1.15)",
+                })
+                seen = set()
+                for key in jobs:
+                    job = engine.jobs[key]
+                    size = expected[job["title"]]
+                    graph = rendered_graphs[job["prompt_id"]]
+                    positive = graph["10"]["inputs"]["text"]
+                    self.assertEqual(size, job["bust_size"])
+                    self.assertIn(f"({size}:1.3)", positive)
+                    self.assertIn("gold necklace", positive)
+                    self.assertNotIn("huge breasts", positive)
+                    self.assertNotIn("gigantic breasts", positive)
+                    seen.add((job["title"], job["theme"], graph["13"]["inputs"]["seed"]))
+                self.assertEqual(8, len(jobs))
+                self.assertEqual({(name, theme, seed) for name in expected for theme in themes for seed in (71042, 71043)}, seen)
+
+        with tempfile.TemporaryDirectory() as folder:
+            asyncio.run(check(folder))
 
 
 class Content(unittest.TestCase):
