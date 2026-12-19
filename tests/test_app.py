@@ -30,9 +30,9 @@ import store  # noqa: E402
 import wall  # noqa: E402
 
 
-class CharacterSkin(unittest.TestCase):
+class CharacterAppearance(unittest.TestCase):
     def test_fields_replace_competing_tags_and_preserve_weighted_groups(self):
-        skin = store.skin_options({"skin_tone": "light brown", "undertone": "warm golden"})
+        skin = store.appearance_options({"skin_tone": "light brown", "undertone": "warm golden"})
         text, negative = store.final_prompt(
             "adult Black woman, (pale skin, tightly coiled hair:1.2), amber eyes",
             "adult woman, {prompt}, ((dark_skin:1.3), cool pink undertones, plum hat:1.1)",
@@ -49,15 +49,41 @@ class CharacterSkin(unittest.TestCase):
 
     def test_blank_fields_preserve_existing_prompts(self):
         args = ("adult woman, pale skin", "adult woman, {prompt}", "warm golden undertones")
-        self.assertEqual(store.final_prompt(*args), store.final_prompt(*args, store.skin_options({})))
+        self.assertEqual(store.final_prompt(*args), store.final_prompt(*args, store.appearance_options({})))
 
     def test_profile_round_trip_and_clearing(self):
-        skin = store.skin_options({"skin_tone": "light brown", "undertone": "warm golden"})
-        store.save_character_skin("Amara Vale", skin)
-        self.assertEqual(skin, store.character_skin("Amara_Vale"))
-        self.assertEqual({}, store.character_skin("Somebody Else"))
-        store.save_character_skin("Amara Vale", store.skin_options({}))
-        self.assertEqual(store.skin_options({}), store.character_skin("Amara Vale"))
+        skin = {"skin_tone": "light brown", "undertone": "warm golden"}
+        path = store._people_file(store.current()["id"])
+        store.write_json(path, {"skin": {"amaravale": skin, "someoneelse": {"skin_tone": "olive"}}})
+        self.assertEqual(skin, store.character_appearance("Amara_Vale"))
+        updated = store.appearance_options({**skin, "bust_size": "small breasts"})
+        store.save_character_appearance("Amara Vale", updated)
+        self.assertEqual(updated, store.character_appearance("Amara Vale"))
+        self.assertEqual({"skin_tone": "olive"}, store.character_appearance("Someone Else"))
+        store.save_character_appearance("Amara Vale", store.appearance_options({}))
+        self.assertEqual(store.appearance_options({}), store.character_appearance("Amara Vale"))
+
+    def test_selected_bust_size_replaces_weighted_preset_tags(self):
+        args = ("adult woman, (gigantic breasts, black hair:1.2)",
+                "adult woman, {prompt}, (busty, green coat:1.1)",
+                "(small breasts, blurry:1.1)")
+        for size in store.APPEARANCE_OPTIONS["bust_size"]:
+            with self.subTest(size=size):
+                full, negative = store.final_prompt(*args, store.appearance_options({"bust_size": size}))
+                self.assertIn(f"({size}:1.3)", full)
+                self.assertNotIn("busty", full)
+                self.assertIn("(black hair:1.2)", full)
+                self.assertIn("(green coat:1.1)", full)
+                self.assertIn("(blurry:1.1)", negative)
+                self.assertNotIn(size, negative)
+                if size != "gigantic breasts":
+                    self.assertNotIn("gigantic breasts", full)
+
+    def test_bust_size_does_not_affect_face_reference(self):
+        appearance = store.appearance_options({"skin_tone": "light brown", "bust_size": "small breasts"})
+        portrait = face.first("black hair, medium breasts", 42, appearance)
+        self.assertIn("(light brown skin:1.25)", portrait["prompt"])
+        self.assertNotIn("breasts", portrait["prompt"])
 
 
 class Content(unittest.TestCase):

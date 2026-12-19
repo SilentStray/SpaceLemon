@@ -443,7 +443,7 @@ class Engine:
         if len(todo) * len(vary) * count > 100:
             raise store.Problem(f"That is {len(todo) * len(vary) * count} pictures at once. The most is 100, so choose fewer.")
         extra, ready = str(r.get("extra") or "").strip(), []
-        selected_skin = store.skin_options(r) if any(key in r for key in store.SKIN_FIELDS) else None
+        selection = {key: r[key] for key in store.APPEARANCE_OPTIONS if key in r}
         same = r.get("clothes", store.settings()["clothes"]) and not (r.get("mode") == "redraw" and old)
         leads = {}  # (character, theme) -> the pictures that show the clothes; [] when the first one is still to be made
         if same and where:  # a batch: everybody gets one set of clothes for each theme
@@ -457,13 +457,15 @@ class Engine:
                 todo[i] = (todo[i][0], wear.dress(todo[i][1], suits[x, t]), *todo[i][2:])
         for (stem, p, c, n), at in zip(todo, where or [(theme, rating)] * len(todo)):
             name = stem.split(f"_{store.slug(at[1])}_")[0].replace("_", " ")
-            skin = selected_skin if selected_skin is not None else store.character_skin(name)
+            profile = store.character_appearance(name)
+            appearance = store.appearance_options({**profile, **selection}) if selection else profile
+            save_appearance = bool(selection and (profile or any(appearance.values())))
             for v in vary:
                 whole = ", ".join(x for x in (y.strip().strip(",").strip() for y in (p, extra, v)) if x)
                 store.final_prompt(whole, c, n)
                 for i in range(count):  # checks every prompt before anything starts
                     one, all_ = store.choose(whole), store.choose(c)
-                    ready.append((at, i, stem, one, all_, n, skin, *store.final_prompt(one, all_, n, skin)))
+                    ready.append((at, i, stem, one, all_, n, appearance, save_appearance, *store.final_prompt(one, all_, n, appearance)))
         redraw = r.get("mode") == "redraw" and bool(old)
         stands = [None] if redraw else [pose.check(x) for x in r.get("poses") or [r.get("pose")]]  # a redrawn picture keeps the pose it has
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else None
@@ -471,7 +473,7 @@ class Engine:
         of = {}  # title -> the picture whose face is followed
         review, batch, made = r.get("review", store.settings()["review"]), uuid.uuid4().hex[:8], []
         stops = self.stops
-        for k, ((theme, rating), i, stem, p, c, n, skin, full, neg) in enumerate(ready):
+        for k, ((theme, rating), i, stem, p, c, n, appearance, save_appearance, full, neg) in enumerate(ready):
             if self.stops != stops:  # "Stop all" was pressed meanwhile
                 break
             if i == 0:
@@ -480,11 +482,11 @@ class Engine:
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n,
                  "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)],
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
-            j.update(skin, save_skin=selected_skin is not None and (any(skin.values()) or bool(store.character_skin(j["title"]))))
+            j.update(appearance, save_appearance=save_appearance)
             if follow != face.OFF:
                 if j["title"] not in of:
                     src = await asyncio.get_running_loop().run_in_executor(None, face.source, j["title"], old)
-                    draw = None if src or old else face.first(p, random.randrange(1, 2 ** 48), skin)
+                    draw = None if src or old else face.first(p, random.randrange(1, 2 ** 48), appearance)
                     # drafts of the same character that are still here: the new ones follow the same face
                     twin = draw and next((x for x in reversed(list(self.jobs.values())) if x.get("title") == j["title"] and (x.get("face_new") or {}).get("look") == draw["look"]), None)
                     of[j["title"]] = src, twin["face_new"] if twin else draw, twin
@@ -649,11 +651,11 @@ class Engine:
             j["seed"] = random.randrange(1, 2 ** 48)
             return await self.send(j, "anim")
         if prompt is not None and prompt.strip() != j["prompt"].strip():
-            skin = {key: j.get(key, "") for key in store.SKIN_FIELDS}
-            full, neg = store.final_prompt(prompt, j["common"], j["negative"], skin)
+            appearance = {key: j.get(key, "") for key in store.APPEARANCE_OPTIONS}
+            full, neg = store.final_prompt(prompt, j["common"], j["negative"], appearance)
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("face_new"):
-                draw = face.first(prompt, j["face_new"]["seed"], skin)
+                draw = face.first(prompt, j["face_new"]["seed"], appearance)
                 if draw["look"] != j["face_new"]["look"]:  # other hair or eyes: the old face would work against it
                     j["face_new"] = draw
                     self.drop_face(j)
