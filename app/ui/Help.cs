@@ -16,7 +16,7 @@ partial class Studio
             DockPanel.SetDock(dot, Dock.Left); return new DockPanel { Children = { dot, Col(2, T(what, "text", 14, true), Soft(how)) } };
         }
         return new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(20, 18, 20, 18), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Child = Col(14, H2("How to make a character"),
-            step(1, "Choose a theme, a rating and a character", "On the left. Choose \"New character\" to invent one, or pick one you already have."),
+            step(1, "Choose who you want to draw", "On the left. Existing: someone you already have. New: invent one. Then choose a theme, rating and outfit."),
             step(2, "Press Generate", "The app fills in an outfit, expression and pose. Change the words first if you like."),
             step(3, Review ? "Check the draft" : "Wait for the picture", Review ? "It appears here. Press Finish if you like it, or Regenerate to draw it again." : "It appears here when it is finished. Switch on \"Review drafts\" at the top to check a quick draft first."),
             step(4, "Save it to the library", "Only saved pictures are kept. They are used as the example for the next pictures of this character."),
@@ -27,17 +27,18 @@ partial class Studio
     {
         ("start", "Getting started", new[] {
             ("What the app does", "You create characters, keep them in a library, and arrange them on sheets to print or to cut as stickers. Everything runs on this computer."),
-            ("From idea to sheet", "1. Create: choose a theme, rating and character, and press Generate.\n2. Check the draft. Press Finish, or Regenerate to draw it again.\n3. Press Save to library.\n4. Sheets: press New sheet, and the app fills the pages.\n5. Print the sheet or export it."),
+            ("From idea to sheet", "1. Create: choose a character, then a theme, rating and outfit, and press Generate.\n2. Check the draft. Press Finish, or Regenerate to draw it again.\n3. Press Save to library.\n4. Sheets: press New sheet, and the app fills the pages.\n5. Print the sheet or export it."),
             ("Switches at the top", "Review drafts: shows a quick draft before the slow part starts.\nLive preview: shows the picture while it is being drawn.\nAllow cropping: accepts a character that runs off the edge of the picture. Leave it off for stickers: the app then asks for the whole body, leaves out words such as upper body or close-up, and draws again when something is cut off.\nThe app draws with WAI Illustrious v16.0. You can choose another model in Advanced."),
             ("The button beside Help", "Ready: you can generate. Making 3: three pictures are on their way. Restart engine: drawing stopped, press it to start again.") }),
         ("create", "Create", new[] {
-            ("Theme, rating, character", "A picture is a mix of these three. The theme gives the kind of clothes and poses. The rating says how revealing it is. The character decides the face, hair and body. Any character can go into any theme."),
+            ("Existing, New or Several", "Start with who you want to draw. Existing: click the card to see all characters with their faces, and search by name or theme. New: invent a character. Several: many pictures in one go."),
+            ("Character, theme, rating", "A picture is a mix of these three. The theme gives the kind of clothes and poses. The rating says how revealing it is. The character decides the face, hair and body. Any character can go into any theme. When you choose a character, their own theme is chosen too; it says \"their own\" in the list. If you had chosen another theme, it stays."),
             ("More ratings", "The app comes with sfw and nsfw. Press Import prompts at the top of Create to add prompt files for others, such as a zip file you downloaded. The app shows what is in it first. Your own lines stay, unless you choose to replace them."),
             ("Outfit and pose", "Generate automatically: puts together new clothes, an expression and a pose that fit the theme. Press Another for a different one.\nBorrow from a random character, or from one you choose: uses their outfit as it is.\nTheir own outfit and pose: what was written for this character.\nWrite it myself: for new characters, starts from your template."),
             ("Clothes", "The first picture of a character in a theme, even a draft, decides the clothes. The next ones copy them in other poses and ratings. A picture is never the example for a milder rating. Choose \"Different clothes each time\" to switch this off."),
             ("Face", "New pictures follow the face of the character. For a new character a face is drawn first. If you do not like it, press New face on the draft."),
             ("Pose", "Press Set a pose to copy the pose of a picture or bend a stick figure. Without it, the words in the prompt decide."),
-            ("Many at once", "Under Character, choose Several new characters or Several existing characters. Tick themes and ratings; each character is made in all of them, up to 100 pictures. The line above Generate shows the total."),
+            ("Many at once", "Press Several, then My characters or New ones. New ones only need a name: leave the prompt empty, and everybody gets a random look and a new outfit. Tick themes and ratings; each character is made in all of them, up to 100 pictures. The line above Generate shows the total."),
             ("Drafts", "Finish adds detail, enlarges the picture and removes the background. Regenerate draws another draft. Edit lets you repair a part first. Save pose keeps the pose for other characters. Stop all ends everything that is being made. Discard all clears what you did not save.") }),
         ("sheets", "Sheets", new[] {
             ("Make a sheet", "Press New sheet, choose a theme and a rating, and tick the characters. A sheet has one rating, so packs never get mixed."),

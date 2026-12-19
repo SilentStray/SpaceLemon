@@ -325,5 +325,16 @@ class Packs(unittest.TestCase):
         self.assertEqual(store.ratings(), ["sfw", "nsfw+", "nsfw++"])
 
 
+class RandomLook(unittest.TestCase):
+    def test_new_characters_without_a_prompt(self):
+        """Everybody gets a look of their own, without clothes in it, and always an adult."""
+        looks = {store.choose(store.LOOK) for _ in range(40)}
+        self.assertGreater(len(looks), 30)
+        for x in looks:
+            self.assertNotIn("{", x)
+            self.assertIn("mature female", mix.split(x, "Ann Lee")[0])
+            store.final_prompt(x, "", "")
+
+
 if __name__ == "__main__":
     unittest.main()

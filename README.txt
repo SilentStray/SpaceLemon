@@ -37,7 +37,12 @@ Create   Make new characters, one or several at once. They go into the library w
            Character  who it is and how they look: body, hair, eyes, marks
            Theme      the outfits, expressions and poses, and tags that everybody in the theme gets
            Rating     which outfits of the theme are used, and the shared prompt and negative
-         Choose any theme, rating and character together. "Show characters from" is the theme a character belongs to. New characters
+         Start with who you want to draw, at the top:
+           Existing   click the card to see all characters with their faces. Search by name, theme, or only those with a picture
+           New        invent a character
+           Several    many pictures in one go
+         Then choose the theme, rating and outfit. Any of them go together. When you choose a character, their own theme is chosen
+         too. If you had chosen another theme, that one stays. New characters
          that you keep join the lists, so you can mix them too.
          Outfit and pose:
            Generate automatically          new clothes, an expression and a pose, put together from the words of the theme.
@@ -55,10 +60,10 @@ Create   Make new characters, one or several at once. They go into the library w
          A character can be in a list more than once, each time with another outfit. You choose which under Outfit and pose.
          Pictures keep their rating in the library, also when its prompts folder is gone.
          "Prompts folder" opens the folder with all of this. The app sees your changes when you come back.
-         Several existing characters, Several new characters: make many pictures in one go, up to 100, in every ticked theme and
+         Several, with My characters or New ones: make many pictures in one go, up to 100, in every ticked theme and
          rating. Each character looks the same in all of them. "The theme they belong to" is the one they come from.
          "Pick at random" ticks some for you. New characters can get
-         random names. {red|blue|black} in a prompt picks one at random. More options: tags for every prompt, variations
+         random names. Leave "Prompt for all of them" empty, and everybody gets a random look and a new outfit. {red|blue|black} in a prompt picks one at random. More options: tags for every prompt, variations
          (everybody is made once for each line) and poses in turn.
          Face: a new picture of a character who is already in the library follows their face, so they stay the same
          person in another outfit, theme or rating. Choose how closely; the app remembers it. It uses the face

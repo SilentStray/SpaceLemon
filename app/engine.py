@@ -386,7 +386,7 @@ class Engine:
         """r: old (sticker to replace), or theme + label, or theme + labels (a batch from the list);
         prompt, common, negative, rating, seed, mode, amount, count, sheet, review, pose.
         face: off, light, normal or strong. Follows the face of the picture in the library.
-        A batch has people (from the lists) or names (new, with the prompt), and themes, ratings, own_theme (also in her own theme),
+        A batch has people (from the lists) or names (new, with the prompt; without one everybody gets a random look), and themes, ratings, own_theme (also in her own theme),
         outfit ('' her own if the theme has one, otherwise a new one; 'auto' a new one; 'random' the one of somebody in the theme), extra (added to every prompt),
         variations (one version of everybody for each), poses (used in turn)"""
         self.need_ready()
@@ -413,6 +413,8 @@ class Engine:
                 raise store.Problem("Choose at least one character, one theme and one rating folder.")
             if len(want) > 100:
                 raise store.Problem(f"That is {len(want)} pictures at once. The most is 100, so choose fewer.")
+            if fresh and not texts[0].strip():  # nobody described them: a random look for each, and an outfit, since the look has no clothes
+                texts[0], keep = store.LOOK, keep or "auto"
             if fresh:
                 store.final_prompt(texts[0], "", "")  # every choice is checked, also the ones that are not picked
             # what is picked at random for a new character stays the same in all her pictures

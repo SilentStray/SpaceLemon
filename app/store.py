@@ -28,6 +28,10 @@ TEMPLATE = "{name}, black hair, long hair, green eyes, smile, red jacket, white 
 
 
 # the parts in [ ] are there to be replaced; a part that is left as it is does not go into the theme
+# the look of a new character nobody described: {a|b} picks one at random for each of them
+LOOK = ("adult woman, mature female, {black|blonde|brown|red|white|silver|blue|pink|purple|green|orange} hair, {long hair|medium hair|short hair}, "
+        "{ponytail|twin braids|side braid|bob cut|wavy hair|straight hair|hair bun|messy hair|hime cut}, {blunt bangs|swept bangs|parted bangs|hair between eyes}, "
+        "{green|blue|brown|amber|purple|red|grey} eyes, {pale skin|fair skin|tan|dark skin}, {slim|athletic|curvy|tall}, {freckles|mole under eye|glasses|earrings|hair ribbon|hairclip}")
 THEME_TEMPLATE = "[outfit, for example kimono], [second piece, for example obi], [headwear], [jewellery or accessories], [something to hold], [main colours], [pattern or material], [small decoration, for example petals], [mood or lighting]"
 MARK = "{prompt}"  # where the character's own prompt goes in the shared prompt; the lists on disk call it {sticker}
 COMMON = ("1girl, solo, adult woman, (full body, wide shot:1.2), (white background, simple background:1.2), {sticker}, "

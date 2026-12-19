@@ -2,6 +2,9 @@
 
 # SpaceLemon Studio
 
+[![Test](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/test.yml/badge.svg?branch=develop)](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/test.yml)
+[![Release](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/release.yml)
+
 > **⚠️ 18+: contains moderate nudity as standard.** The app is for adults. It comes with two ratings: *sfw*, with clothed characters, and *nsfw*, with moderate nudity such as topless characters. You choose the rating for every picture, and the app starts with *sfw*. All characters are adults. The AI model can also draw more than you asked for now and then, so check every picture before you share it.
 
 Create your own anime characters, and turn them into character sheets, stickers and wallpapers.
@@ -41,7 +44,7 @@ Not sure which graphics card you have? Press **Ctrl + Shift + Esc**, open **Perf
 3. **Open.** Double-click **SpaceLemon Studio** in the folder. If Windows says it protected your computer, click **More info**, then **Run anyway**. Windows says this about apps it has not seen often.
 4. **Get the drawing engine.** The app shows its size and where it comes from. Click **Download**.
 5. **Choose the models.** The models are the part that draws. The ones you need are already ticked. Click **Download**, check the list, and confirm. This is a large download, so it takes a while. You can pause it, or close the app and continue later.
-6. **Draw.** Click **Create**, choose a theme and a character, and press **Generate**.
+6. **Draw.** Click **Create**, choose a character, and press **Generate**.
 
 ![The setup screen, with the parts you can choose](docs/setup.png)
 
@@ -51,8 +54,8 @@ The app never downloads anything before you say yes. It shows the website and li
 
 ## Your first character
 
-1. In **Create**, choose a theme, such as *fantasy*, and the rating *sfw*.
-2. Choose a character, or **New character** to invent one.
+1. In **Create**, click **Choose a character** and pick one from the list. Or press **New** to invent one.
+2. Choose a theme, such as *fantasy*, and the rating *sfw*.
 3. Press **Generate**. A quick draft appears.
 4. Like it? Press **Finish**. Not quite? Press the round arrow for another one.
 5. Press **Save to library**.
@@ -151,3 +154,9 @@ The **?** button in the app explains every screen. Point at an icon to see what 
 - `app` is the Python side, `app/ui` the Windows window (C#), `prompts` the word lists, and `engine_parts` what the drawing engine is made of.
 - Run the tests with `python -m unittest discover tests -v`, and build the window with `tools/build_window.ps1` (needs the .NET SDK).
 - Work goes to `develop`, where every push is tested. To release, change the number in `VERSION` and merge to `main`. GitHub then tests, builds and publishes the app. It also deletes the older releases, so only the newest version can be downloaded.
+
+## Questions and credits
+
+Found a problem, or have an idea? [Open an issue](https://github.com/edgeofsanity76/SpaceLemon/issues), or add **dustersevensix** on Discord.
+
+The app is built on [ComfyUI](https://github.com/Comfy-Org/ComfyUI), [ComfyUI IPAdapter plus](https://github.com/cubiq/ComfyUI_IPAdapter_plus), the [Impact Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and [Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack), and [ComfyUI Florence2](https://github.com/kijai/ComfyUI-Florence2). Press the **i** at the top right of the app for the full list, with the makers of the models and their licences.
