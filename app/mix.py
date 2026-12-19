@@ -240,6 +240,7 @@ def mix(name, theme, rating, want="", text="", whole=False):
            "outfits": [{"name": n, "job": data().people.get(base(n), {}).get("job", "")} for n in pool]}
     if name:
         p = person(name)
+        out.update(store.character_skin(name))
         out["outfit"], out["scene"] = outfit(name, theme, rating, want)
         out.update(prompt=join(p["look"], out["scene"]), label=label(name, theme, rating))
     elif text:

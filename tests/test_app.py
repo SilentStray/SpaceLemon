@@ -30,6 +30,36 @@ import store  # noqa: E402
 import wall  # noqa: E402
 
 
+class CharacterSkin(unittest.TestCase):
+    def test_fields_replace_competing_tags_and_preserve_weighted_groups(self):
+        skin = store.skin_options({"skin_tone": "light brown", "undertone": "warm golden"})
+        text, negative = store.final_prompt(
+            "adult Black woman, (pale skin, tightly coiled hair:1.2), amber eyes",
+            "adult woman, {prompt}, ((dark_skin:1.3), cool pink undertones, plum hat:1.1)",
+            "(light brown skin, blurry:1.1)",
+            skin,
+        )
+        self.assertIn("(light brown skin:1.25), (warm golden undertones:1.15)", text)
+        self.assertIn("(tightly coiled hair:1.2)", text)
+        self.assertIn("(plum hat:1.1)", text)
+        for conflict in ("pale skin", "dark skin", "cool pink undertones"):
+            self.assertNotIn(conflict, text)
+        self.assertNotIn("light brown skin", negative)
+        self.assertIn("(blurry:1.1)", negative)
+
+    def test_blank_fields_preserve_existing_prompts(self):
+        args = ("adult woman, pale skin", "adult woman, {prompt}", "warm golden undertones")
+        self.assertEqual(store.final_prompt(*args), store.final_prompt(*args, store.skin_options({})))
+
+    def test_profile_round_trip_and_clearing(self):
+        skin = store.skin_options({"skin_tone": "light brown", "undertone": "warm golden"})
+        store.save_character_skin("Amara Vale", skin)
+        self.assertEqual(skin, store.character_skin("Amara_Vale"))
+        self.assertEqual({}, store.character_skin("Somebody Else"))
+        store.save_character_skin("Amara Vale", store.skin_options({}))
+        self.assertEqual(store.skin_options({}), store.character_skin("Amara Vale"))
+
+
 class Content(unittest.TestCase):
     """What comes with the app."""
 
