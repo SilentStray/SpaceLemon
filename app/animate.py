@@ -27,7 +27,7 @@ SHARE = (.07, .03, .2, .32, .04, .3)  # the rest is for the copies the window pl
 LAST = ("Getting it ready to play", round(sum(SHARE), 3), round(1 - sum(SHARE), 3))
 COPIES = (540, 200, "head")
 READY = """# Animations to choose from. Name | what happens. Add your own lines; the app sees them when you open the list.
-# Name [nsfw, nsfw+] | ... is only offered for pictures with those ratings.
+# Name [sfw, nsfw] | ... is only offered for pictures with those ratings.
 # [sfw] | ... is added to every animation of a picture with that rating. A rating without such a line gets the one called [other].
 
 [sfw] | She stays fully dressed and her clothes stay in place. Cheerful, friendly mood.

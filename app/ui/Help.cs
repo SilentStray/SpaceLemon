@@ -32,6 +32,7 @@ partial class Studio
             ("The button beside Help", "Ready: you can generate. Making 3: three pictures are on their way. Restart engine: drawing stopped, press it to start again.") }),
         ("create", "Create", new[] {
             ("Theme, rating, character", "A picture is a mix of these three. The theme gives the kind of clothes and poses. The rating says how revealing it is. The character decides the face, hair and body. Any character can go into any theme."),
+            ("More ratings", "The app comes with sfw and nsfw. Press Import prompts at the top of Create to add prompt files for others, such as a zip file you downloaded. The app shows what is in it first. Your own lines stay, unless you choose to replace them."),
             ("Outfit and pose", "Generate automatically: puts together new clothes, an expression and a pose that fit the theme. Press Another for a different one.\nBorrow from a random character, or from one you choose: uses their outfit as it is.\nTheir own outfit and pose: what was written for this character.\nWrite it myself: for new characters, starts from your template."),
             ("Clothes", "The first picture of a character in a theme, even a draft, decides the clothes. The next ones copy them in other poses and ratings. A picture is never the example for a milder rating. Choose \"Different clothes each time\" to switch this off."),
             ("Face", "New pictures follow the face of the character. For a new character a face is drawn first. If you do not like it, press New face on the draft."),

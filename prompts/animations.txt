@@ -1,5 +1,5 @@
 # Animations to choose from. Name | what happens. Add your own lines; the app sees them when you open the list.
-# Name [nsfw, nsfw+] | ... is only offered for pictures with those ratings.
+# Name [sfw, nsfw] | ... is only offered for pictures with those ratings.
 # [sfw] | ... is added to every animation of a picture with that rating. A rating without such a line gets the one called [other].
 
 [sfw] | She stays fully dressed and her clothes stay in place. Cheerful, friendly mood.

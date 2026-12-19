@@ -48,7 +48,10 @@ Create   Make new characters, one or several at once. They go into the library w
          You can always change the text before you generate. A rating without outfits for a theme uses the sfw ones. A theme
          without any outfits gets everyday clothes.
          The look you type stays when the outfit changes.
-         The ratings are sfw, nsfw, nsfw+ and nsfw++: the folders inside prompts\.
+         The ratings are the folders inside prompts\. The app comes with sfw and nsfw.
+         Import prompts (top of Create) adds prompt files for other ratings: a zip file, a folder or
+         text files. You see what is in it first. Your own lines stay, unless you choose to replace them;
+         then the old files go to data\removed.
          A character can be in a list more than once, each time with another outfit. You choose which under Outfit and pose.
          Pictures keep their rating in the library, also when its prompts folder is gone.
          "Prompts folder" opens the folder with all of this. The app sees your changes when you come back.
@@ -106,7 +109,7 @@ Animate  (in the Library, and on finished characters in Create) Makes a short mo
          .webp file with the same name; it moves, exports and goes away with the picture. "Play animations" in the Library
          switches them on or off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
          Bilibili) in engine\ComfyUI\models.
-         prompts\animations.txt has the list. Name | what happens. Name [nsfw, nsfw+] | ... is only offered for those ratings.
+         prompts\animations.txt has the list. Name | what happens. Name [sfw, nsfw] | ... is only offered for those ratings.
          "Save as preset" in the Animate window adds a line for you, with the ratings you tick.
          [sfw] | ... is added to every animation of that rating, and [other] | ... to ratings without a line of their own.
 Sheets   Make a character sheet from a theme, click a character to check it or make a new version, print or export.

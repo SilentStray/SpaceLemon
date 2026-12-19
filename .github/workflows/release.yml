@@ -107,3 +107,35 @@ jobs:
         run: |
           gh release create "v$VERSION" "SpaceLemon-Studio-$VERSION.zip" --target "$GITHUB_SHA" --latest --title "SpaceLemon Studio $VERSION" --generate-notes \
             --notes "Download **SpaceLemon-Studio-$VERSION.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first."
+
+  retire:
+    name: Take older versions offline
+    needs: [plan, release]
+    if: always() && needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      ENGINE: engine-${{ needs.plan.outputs.engine }}
+    steps:
+      - name: Mark them as replaced, and hide them
+        run: |
+          gh release view "v$VERSION" >/dev/null && gh release view "$ENGINE" >/dev/null  # only when the new one is really there
+          left=0
+          for t in $(gh release list --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName'); do
+            case "$t" in "v$VERSION"|"$ENGINE") continue;; v[0-9]*|engine-*) ;; *) continue;; esac
+            if ! gh release view "$t" --json body --jq .body | grep -q "^> \*\*Replaced"; then
+              { echo "> **Replaced by [$VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION).** Please do not use this version any more."; echo; gh release view "$t" --json body --jq .body; } > notes.md
+              gh release edit "$t" --title "$t (replaced by $VERSION)" --notes-file notes.md
+            fi
+            # a draft is not visible and cannot be downloaded, but the owner can bring it back
+            if gh release edit "$t" --draft 2> why.txt && [ "$(gh release view "$t" --json isDraft --jq .isDraft 2>/dev/null)" != false ]; then
+              echo "::notice title=Offline::$t is hidden and cannot be downloaded any more"
+            else
+              left=1; echo "::warning title=Still online::$t is marked as replaced but could not be hidden: $(tr '\n' ' ' < why.txt)"
+            fi
+          done
+          exit $left

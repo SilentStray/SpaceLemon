@@ -5,11 +5,13 @@ import http.server
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
 import time
 import unittest
+import zipfile
 from urllib.parse import urlsplit
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +24,7 @@ import detail  # noqa: E402
 import face  # noqa: E402
 import main  # noqa: E402
 import mix  # noqa: E402
+import packs  # noqa: E402
 import parts  # noqa: E402
 import store  # noqa: E402
 import wall  # noqa: E402
@@ -40,7 +43,7 @@ class Content(unittest.TestCase):
             self.assertNotIn("sexy", p[0])
 
     def test_prompts_cover_every_rating(self):
-        for r in store.RATINGS:
+        for r in ("sfw", "nsfw"):
             self.assertTrue(os.path.isfile(os.path.join(HOME, "prompts", r, "rating.txt")), r)
         self.assertGreater(len(mix.data().people), 100)
 
@@ -222,6 +225,104 @@ class Server(unittest.TestCase):
                 r = await c.post("/api/parts/download", json={"ids": ["model"]}, headers={"X-Studio": "1"})
                 self.assertEqual(r.status, 400)
         asyncio.run(go())
+
+
+class Packs(unittest.TestCase):
+    """Importing prompt files for ratings."""
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.prompts = os.path.join(self.dir, "prompts")
+        for p, t in {"sfw/rating.txt": "--- COMMON PROMPT ---\n1girl, adult woman, {prompt}\n--- NEGATIVE ---\nchild, lowres\n", "sfw/01_beach.txt": "Ann Lee | sun hat, smile\n"}.items():
+            self.put(os.path.join(self.prompts, p), t)
+        self.was = store.settings
+        now = {**store.settings(), "prompts": self.prompts}
+        store.settings = lambda: now
+
+    def tearDown(self):
+        store.settings = self.was
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def put(self, p, text):
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "w", encoding="utf8") as f:
+            f.write(text)
+        return p
+
+    def zip(self, files):
+        p = os.path.join(self.dir, "pack.zip")
+        with zipfile.ZipFile(p, "w") as z:
+            for k, v in files.items():
+                z.writestr(k, v)
+        return p
+
+    def read(self, rel):
+        with open(os.path.join(self.prompts, rel), encoding="utf8") as f:
+            return f.read()
+
+    def test_a_zip_adds_a_new_rating(self):
+        z = self.zip({"My pack/nsfw+/rating.txt": "--- COMMON PROMPT ---\n1girl, adult woman, {prompt}\n--- NEGATIVE ---\nchild, teen\n", "My pack/nsfw+/01_beach.txt": "Ann Lee | red coat\nEve Orr | blue coat\n", "My pack/read me.txt": "hello"})
+        seen = packs.look([z])
+        self.assertEqual([(r["name"], r["files"], r["prompts"], r["new"]) for r in seen["ratings"]], [("nsfw+", 2, 2, True)])
+        self.assertEqual(store.ratings(), ["sfw"])  # looking changes nothing
+        self.assertEqual(packs.take([z])["prompts"], 2)
+        self.assertEqual(store.ratings(), ["sfw", "nsfw+"])
+        self.assertIn("child, teen", self.read("nsfw+/rating.txt"))  # the negative prompt stays whole
+
+    def test_own_lines_stay_unless_replaced(self):
+        z = self.zip({"sfw/beach.txt": "ann lee |  Sun hat, smile\nEve Orr | blue coat\n", "sfw/rating.txt": "--- COMMON PROMPT ---\nother\n"})
+        self.assertEqual(packs.look([z])["ratings"][0]["there"], 2)
+        self.assertEqual(packs.take([z])["prompts"], 1)
+        self.assertEqual(self.read("sfw/01_beach.txt").splitlines(), ["Ann Lee | sun hat, smile", "Eve Orr | blue coat"])
+        self.assertIn("{prompt}", self.read("sfw/rating.txt"))
+        self.assertEqual(packs.take([z])["files"], 0)
+        packs.take([z], replace=True)
+        self.assertIn("other", self.read("sfw/rating.txt"))
+        kept = [f for d, _, fs in os.walk(os.path.join(store.DATA, "removed")) for f in fs if "prompts_" in d]
+        self.assertIn("01_beach.txt", kept)
+
+    def test_loose_files_need_a_rating(self):
+        p = self.put(os.path.join(self.dir, "Downloads", "04_western.txt"), "Ann Lee | brown hat\n")
+        self.assertEqual(packs.look([p])["ratings"][0]["name"], "")
+        self.assertEqual(packs.look([os.path.dirname(p)])["ratings"][0]["name"], "")  # a folder is not a rating just because it has text in it
+        for r in ("", "../x", "Downloads"):
+            with self.assertRaises(store.Problem):
+                packs.take([p], r)
+        packs.take([p], "nsfw")
+        self.assertIn("brown hat", self.read("nsfw/04_western.txt"))
+
+    def test_adults_only(self):
+        z = self.zip({"nsfw/01_beach.txt": "Ann Lee | red coat\nEve Orr | teenager, blue coat\n", "nsfw/02_school_kids.txt": "Ann Lee | coat\n", "teen/rating.txt": "--- COMMON PROMPT ---\nx\n", "teen/a.txt": "Ann Lee | coat\n"})
+        self.assertEqual(packs.look([z])["left"], 1)
+        packs.take([z], "nsfw")
+        self.assertNotIn("teenager", self.read("nsfw/01_beach.txt"))
+        self.assertNotIn("teen", os.listdir(self.prompts))
+
+    def test_nothing_lands_outside_the_prompts_folder(self):
+        packs.take([self.zip({"../../nsfw/..\\..\\evil.txt": "Ann Lee | coat\n", "nsfw/a.exe": "x", "C:/nsfw/b.txt": "Ann Lee | hat\n"})], "nsfw")
+        every = [os.path.relpath(os.path.join(d, f), self.dir) for d, _, fs in os.walk(self.dir) for f in fs]
+        self.assertTrue(all(x.startswith("prompts") or x == "pack.zip" for x in every), every)
+        self.assertFalse([x for x in every if x.endswith(".exe")])
+
+    def test_other_files_are_refused(self):
+        bad = self.put(os.path.join(self.dir, "bad.zip"), "not a zip")
+        for p in (bad, self.put(os.path.join(self.dir, "x.txt"), "just a letter"), os.path.join(self.dir, "none.zip")):
+            with self.assertRaises(store.Problem):
+                packs.look([p])
+
+    def test_the_app_comes_with_two_ratings(self):
+        have = {x for x in os.listdir(os.path.join(HOME, "prompts")) if os.path.isdir(os.path.join(HOME, "prompts", x))}
+        self.assertEqual(have - {"characters", "themes"}, {"sfw", "nsfw"})
+
+    def test_the_optional_pack_can_be_imported(self):
+        sys.path.insert(0, os.path.join(HOME, "tools"))
+        import pack_prompts
+        with zipfile.ZipFile(pack_prompts.ZIP) as z:
+            self.assertEqual({n: z.read(n) for n in z.namelist()}, pack_prompts.files(), "run tools/pack_prompts.py")
+        seen = packs.look([pack_prompts.ZIP])
+        self.assertEqual([r["name"] for r in seen["ratings"]], ["nsfw+", "nsfw++"])
+        self.assertEqual(seen["left"], 0)
+        packs.take([pack_prompts.ZIP])
+        self.assertEqual(store.ratings(), ["sfw", "nsfw+", "nsfw++"])
 
 
 if __name__ == "__main__":

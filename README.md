@@ -2,12 +2,12 @@
 
 # SpaceLemon Studio
 
+> **⚠️ 18+: contains moderate nudity as standard.** The app is for adults. It comes with two ratings: *sfw*, with clothed characters, and *nsfw*, with moderate nudity such as topless characters. You choose the rating for every picture, and the app starts with *sfw*. All characters are adults. The AI model can also draw more than you asked for now and then, so check every picture before you share it.
+
 Create your own anime characters, and turn them into character sheets, stickers and wallpapers.
 Everything is drawn on your own computer. There is no subscription, and your pictures stay with you.
 
 ![A finished wallpaper: a character in a winter coat beside a mountain lake](docs/wallpaper.jpg)
-
-> For adults. All characters are adults. The app has four ratings, from *sfw* to explicit. You choose the rating, and the explicit prompt lists are part of this project.
 
 ## What you can do
 
@@ -60,6 +60,26 @@ The app never downloads anything before you say yes. It shows the website and li
 Want to look around first? Open **Library** and choose **Example** at the top. It has ten characters.
 
 ![The example library](docs/library.png)
+
+## Adding prompt files for other ratings
+
+A rating decides how revealing a picture is. The app comes with *sfw* and *nsfw*. You can add more from files:
+
+1. In **Create**, press **Import prompts** at the top (the arrow pointing down).
+2. Choose a zip file or text files, or a folder.
+3. The app shows which ratings are in it and how many prompts. Press **Import**.
+
+The new rating then appears in the **Rating** list. Your own lines stay as they are, unless you tick **Replace files that are already here**.
+
+### Optional: nsfw+ and nsfw++ (18+)
+
+> **⚠️ 18+ only.** These prompt files contain sexually explicit text. Do not download them if you are under 18, or if this is not allowed where you live. All characters are adults.
+
+**[Download the optional prompt files (18+)](https://github.com/edgeofsanity76/SpaceLemon/raw/main/optional-prompts-18plus/SpaceLemon-optional-prompts-18plus.zip)**, then add them with **Import prompts**. You do not need to unpack the zip. They are not part of the app's download, and the app works without them. You can also [look at the folder](https://github.com/edgeofsanity76/SpaceLemon/tree/main/optional-prompts-18plus).
+
+### Make your own pack
+
+Do you want to make a pack yourself? Use a folder for each rating, with a text file for each theme inside. Every line is `Name | outfit, expression, pose`. The optional file `rating.txt` holds the prompt that all pictures of that rating share.
 
 ## From character to sticker
 
@@ -130,4 +150,4 @@ The **?** button in the app explains every screen. Point at an icon to see what 
 
 - `app` is the Python side, `app/ui` the Windows window (C#), `prompts` the word lists, and `engine_parts` what the drawing engine is made of.
 - Run the tests with `python -m unittest discover tests -v`, and build the window with `tools/build_window.ps1` (needs the .NET SDK).
-- Work goes to `develop`, where every push is tested. To release, change the number in `VERSION` and merge to `main`. GitHub then tests, builds and publishes the app.
+- Work goes to `develop`, where every push is tested. To release, change the number in `VERSION` and merge to `main`. GitHub then tests, builds and publishes the app. Older versions are marked as replaced and taken offline.

@@ -8,6 +8,9 @@ class Problem : Exception { public Problem(string t) : base(t) { } }
 public class Page { public string name; public double w, h; public Page Copy() => new Page { name = name, w = w, h = h }; }
 public class SizeRow { public string name, note; public double w, h; }
 public class Setup { public List<string> ratings; public string template, standard, theme_template, theme_standard; public List<SizeRow> sizes; }
+public class PackRow { public string name; public int files, prompts, there; public bool @new; }
+public class Pack { public List<PackRow> ratings; public int left; public List<string> choices; }
+public class Packed { public List<string> ratings; public int files, prompts, left; }
 public class AnimRow { public string name, prompt; public List<string> ratings; }
 public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; public string reader; }
 public class Wrote { public string prompt, saw, end, caption; }
@@ -163,7 +166,7 @@ static class Glyph
         Add("E8B1", "Another", "Random", "Random names", "Pick at random"); Add("E838", "Open folder", "Show folder", "Prompts folder", "Folders"); Add("E713", "Manage libraries"); Add("E710", "Add", "New library", "New sheet", "Add page", "Add detailer", "Create new version");
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");
         Add("E7C3", "Put on a character sheet", "Make sheet"); Add("E7A7", "Undo"); Add("E7A6", "Redo"); Add("E749", "Print", "Test print"); Add("E7AD", "Portrait", "Landscape"); Add("E8C8", "Fill"); Add("E8AB", "Use another character", "Mirror"); Add("E734", "Put the logo here");
-        Add("E74E", "Save as my template", "Save to library", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
+        Add("E74E", "Save as my template", "Save to library", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
         Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E714", "Live preview");
         Add("E7E6", "Mark to redraw"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E771", "Paint", "Create"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Library"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");

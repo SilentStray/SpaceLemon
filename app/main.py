@@ -24,6 +24,7 @@ import face  # noqa: E402
 import heads  # noqa: E402
 import loras  # noqa: E402
 import mix
+import packs  # noqa: E402
 import parts  # noqa: E402
 import pose  # noqa: E402
 import sheets  # noqa: E402
@@ -717,6 +718,17 @@ async def open_prompts(request):
     os.makedirs(d, exist_ok=True)
     os.startfile(d)
     return web.json_response({})
+
+
+@routes.post("/api/packs/look")
+async def look_pack(request):
+    return web.json_response(await work(packs.look, (await request.json()).get("paths")))
+
+
+@routes.post("/api/packs/import")
+async def import_pack(request):
+    r = await request.json()
+    return web.json_response(await work(packs.take, r.get("paths"), r.get("rating") or "", bool(r.get("replace"))))
 
 
 @routes.post("/api/open-detectors")

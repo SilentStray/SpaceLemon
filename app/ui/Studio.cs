@@ -175,7 +175,33 @@ partial class Studio : Window
     async Task ModelFolders()
     {
         var list = await Api.Get<List<FolderRow>>("/api/folders");
-        new Dialog("Folders", d => Col(12, Join(Col(1, T("Prompts", "text", 14, true), Soft("Characters, themes and outfits, as text files")), B("Open", () => Api.Do("/api/open-prompts"), "", "Opens this folder in Windows")), Soft("To add a model, put its file in the right folder below. Then press the refresh button in Advanced."), list.Select((f, i) => Join(Col(1, T(f.name, "text", 14, true), Soft($"{f.about}, {Many(f.files, "file")}"), Soft(f.path)), B("Open", () => Api.Do($"/api/folders/{i}/open"), "", "Opens this folder in Windows"))), Bar(B("Close", () => d.Close(), "main"))), 620).ShowDialog();
+        new Dialog("Folders", d => Col(12, Join(Col(1, T("Prompts", "text", 14, true), Soft("Characters, themes and outfits, as text files")), B("Import prompts", async () => { d.Close(); await ImportPrompts(); }, "", "Adds prompt files for a rating: a zip file, a folder or text files"), B("Open", () => Api.Do("/api/open-prompts"), "", "Opens this folder in Windows")), Soft("To add a model, put its file in the right folder below. Then press the refresh button in Advanced."), list.Select((f, i) => Join(Col(1, T(f.name, "text", 14, true), Soft($"{f.about}, {Many(f.files, "file")}"), Soft(f.path)), B("Open", () => Api.Do($"/api/folders/{i}/open"), "", "Opens this folder in Windows"))), Bar(B("Close", () => d.Close(), "main"))), 620).ShowDialog();
+    }
+    /// Adds prompt files for ratings: first what to add, then what is in it, and only then it is done
+    Task ImportPrompts()
+    {
+        List<string> paths = null;
+        new Dialog("Import prompts", d => Col(14, T("Add outfits and poses for a rating. They come as a zip file, as a folder with a folder for each rating inside, or as text files."), Soft("You see what is in it before anything is added. Only import files from a source you trust."),
+            Bar(B(T("Choose a zip or text files", "dark", 14, true), () => { var o = new Microsoft.Win32.OpenFileDialog { Filter = "Prompt files|*.zip;*.txt", Title = "Choose prompt files", Multiselect = true }; if (o.ShowDialog(d) == true) { paths = o.FileNames.ToList(); d.Close(); } }, "main", "A zip file you downloaded, or one or more text files"),
+                B(T("Choose a folder"), () => { using (var f = new System.Windows.Forms.FolderBrowserDialog { Description = "Choose the folder with the prompt files.", ShowNewFolderButton = false }) if (f.ShowDialog() == System.Windows.Forms.DialogResult.OK) { paths = new List<string> { f.SelectedPath }; d.Close(); } }, "", "A folder with a folder for each rating, or the folder of one rating"), B("Cancel", () => d.Close()))), 560).ShowDialog();
+        return paths == null ? Task.CompletedTask : ImportFrom(paths);
+    }
+    internal async Task ImportFrom(List<string> paths)
+    {
+        var p = await Api.Post<Pack>("/api/packs/look", new { paths }); string rating = ""; bool replace = false; var loose = p.ratings.FirstOrDefault(r => r.name == ""); int there = p.ratings.Sum(r => r.there);
+        new Dialog("Import prompts", d =>
+        {
+            Button yes = null; yes = B("Import", async () =>
+            {
+                var r = await Api.Post<Packed>("/api/packs/import", new { paths, rating, replace }); d.Close(); await LoadFolders(); Render();
+                Toast(r.files == 0 ? "Nothing new: you already have these prompts." : $"{Many(r.prompts, "prompt")} added for {string.Join(", ", r.ratings)}.");
+            }, "main", "Adds these prompts to your prompts folder", loose == null);
+            return Col(14, Col(8, p.ratings.Where(r => r.name != "").Select(r => Col(1, T(r.name, "text", 14, true), Soft($"{Many(r.prompts, "prompt")} in {Many(r.files, "file")}. " + (r.@new ? "You do not have this rating yet." : r.there > 0 ? $"{Many(r.there, "file")} of it is already here.".Replace("files of it is", "files of it are") : "New themes for this rating."))))),
+                loose == null ? null : Col(6, T($"{Many(loose.files, "file")} with {Many(loose.prompts, "prompt")}"), Field("Rating these files are for", Pick(new[] { ("", "Choose a rating") }.Concat(Same(p.choices)), rating, v => { rating = v; yes.IsEnabled = v != ""; }, "Rating these files are for"))),
+                there == 0 && loose == null ? null : Col(4, Tick("Replace files that are already here", false, v => replace = v, "Off: only new lines are added, and your own stay. On: your files move to the folder data\\removed"), Soft("Without this, your own lines stay and only new ones are added.")),
+                p.left > 0 ? Soft($"{Many(p.left, "line")} left out: they have a word for a child or teenager. The characters of this app are adults only.") : null,
+                Soft("These prompts are made by somebody else. The rating decides how revealing your pictures are."), Bar(yes, B("Cancel", () => d.Close())));
+        }, 520).ShowDialog();
     }
     void DrawNav()
     {
