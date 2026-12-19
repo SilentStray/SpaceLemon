@@ -593,12 +593,12 @@ async def keep_job(j, r):
         f = await work(wall.keep, j, E.draft(j))
         await work(E.forget, j)
         return {"f": f, "note": ""}
-    meta = {k: j[k] for k in ("prompt", "common", "negative", "seed", "model", "mode", *store.SKIN_FIELDS) if k in j}
+    meta = {k: j[k] for k in ("prompt", "common", "negative", "seed", "model", "mode", *store.APPEARANCE_OPTIONS) if k in j}
     if j.get("pose"):
         meta["pose"] = j["pose"]
     new = await work(store.add_to_library, E.draft(j), j["stem"], j["theme"], j["rating"], meta)
-    if j.get("save_skin"):
-        await work(store.save_character_skin, j["title"], {key: j[key] for key in store.SKIN_FIELDS})
+    if j.get("save_appearance") or j.get("save_skin"):
+        await work(store.save_character_appearance, j["title"], {key: j[key] for key in store.APPEARANCE_OPTIONS if key in j})
     await make_head(new)
     if not j["old"] and r.get("replaces"):  # made in Create for a place on a sheet
         out = await settle(new, str(r["replaces"]), str(r.get("sheet") or ""), False)
@@ -667,7 +667,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", *store.SKIN_FIELDS) if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", *store.APPEARANCE_OPTIONS) if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

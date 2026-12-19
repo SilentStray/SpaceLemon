@@ -27,9 +27,9 @@ public class Job
     public bool Done => status == "done";
 }
 public class State { public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public string prompt, common, negative, source, model, skin_tone, undertone; public long? seed; public Pose pose; }
+public class PromptInfo { public string prompt, common, negative, source, model, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; }
-public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label, skin_tone, undertone; public bool own, lent; public List<Person> outfits; }
+public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label, skin_tone, undertone, bust_size; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated { public List<Moved> moved; public List<string> left; }
 public class Halted { public int stopped; }
