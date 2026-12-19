@@ -1,5 +1,0 @@
-* text=auto
-*.png binary
-*.ico binary
-*.safetensors binary
-*.ps1 text eol=crlf

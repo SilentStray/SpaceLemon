@@ -1,7 +1,0 @@
-# What every nsfw++ picture gets. {prompt} marks where the character goes.
-
---- COMMON PROMPT ---
-1girl, solo, adult woman, (mature female:1.2), (full body, wide shot:1.2), (white background, simple background:1.2), {prompt}, uncensored, thick outlines, explicit, masterpiece, best quality, amazing quality
-
---- NEGATIVE ---
-bad quality, worst quality, worst detail, sketch, (child, loli, shota, teen, aged down, childlike:1.4), sex, penis, cum in pussy, creampie, bestiality, censored, (close-up, upper body, cowboy shot, head out of frame, feet out of frame, cropped legs:1.2), (scenery, bed, pillow, couch, carpet, ground, shadow:1.2), 1boy, multiple girls, multiple views, bad anatomy, bad hands, extra digits, extra arms, vehicle, text, watermark, signature, ai-generated, worst aesthetic, normal quality, average quality, oldest, old, early, very displeasing, displeasing, adversarial noise, what, off-topic, artist name, username, logo, copyright name, copyright symbol, low quality, lowres, jpeg artifacts, compression artifacts, blurry, artistic error, bad feet, disfigured, deformed, fewer digits, missing fingers, unfinished, bad proportions, bad perspective, monochrome, concept art, unclear, 2koma, 4koma, letterboxed, speech bubble, cropped, [doesnotexist], wet, sweat, futa, long legs, out of proportion, muscular female, abs, large penis, huge penis
