@@ -70,9 +70,9 @@ jobs:
       - name: Publish it
         shell: bash
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --target "$GITHUB_SHA" --latest=false --title "Drawing engine $TAG" --notes "The programs that SpaceLemon Studio uses to draw (Python, PyTorch and ComfyUI). You do not need to download this yourself: the app gets it when it starts for the first time."
-          gh release upload "$TAG" parts/*.zip --clobber
-          gh release upload "$TAG" parts/engine.json --clobber
+          # All files in one command: a release can be locked once it is published, and then takes no more files
+          ls -l parts
+          gh release create "$TAG" parts/*.zip parts/engine.json --target "$GITHUB_SHA" --latest=false --title "Drawing engine $TAG" --notes "The programs that SpaceLemon Studio uses to draw (Python, PyTorch and ComfyUI). You do not need to download this yourself: the app gets it when it starts for the first time." 2>&1 | tee said.txt || { echo "::error title=Publishing::$(tail -c 900 said.txt | tr '\n' ' ')"; exit 1; }
 
   release:
     name: Release the app

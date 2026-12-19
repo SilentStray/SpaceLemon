@@ -89,7 +89,7 @@ def python(to):
 
 def version():
     """Changes when anything the engine is made of changes."""
-    h = hashlib.sha256()
+    h = hashlib.sha256(b"2")  # a new number gives the same engine a new release
     for d, dirs, files in os.walk(OWN):
         dirs[:] = sorted(x for x in dirs if x != "__pycache__")
         for f in sorted(files):
