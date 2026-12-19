@@ -10,6 +10,38 @@ public class PartList { public List<Part> parts; public bool ready; public doubl
 public class EngineFile { public string url, sha256; public double size; }
 public class EngineInfo { public string version, page; public double room; public List<EngineFile> files; }
 
+/// Says in plain words what is wrong with the graphics card or its driver, before anything large is downloaded
+static class Gpu
+{
+    public const string Drivers = "https://www.nvidia.com/drivers"; const int Driver = 580; const double Chip = 7.5; // what the PyTorch of this engine (CUDA 13.0) needs
+    static string Ask(string what)
+    {
+        try
+        {
+            var p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "nvidia-smi.exe"), $"--query-gpu={what} --format=csv,noheader,nounits") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
+            var t = p.StandardOutput.ReadToEndAsync(); if (!p.WaitForExit(10000)) { p.Kill(); return ""; }
+            return p.ExitCode == 0 ? t.Result.Trim().Split('\n')[0].Trim() : "";
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception || e is InvalidOperationException || e is IOException) { return ""; }
+    }
+    /// line: name, memory in MB, driver, generation of the chip (older drivers do not know the last one)
+    public static (string text, bool driver) Say(string line)
+    {
+        var x = line.Split(',').Select(v => v.Trim()).ToArray(); var any = System.Globalization.CultureInfo.InvariantCulture;
+        if (x.Length < 3) return ("No NVIDIA graphics card was found. The app needs one, with at least 8 GB of memory, to draw. If this computer has one, install its driver first.", true);
+        if (x.Length > 3 && double.TryParse(x[3], System.Globalization.NumberStyles.Float, any, out var chip) && chip < Chip) return ($"Your graphics card, the {x[0]}, is too old for this app. It needs an NVIDIA GTX 16, RTX 20 or newer.", false);
+        if (int.TryParse(x[2].Split('.')[0], out var driver) && driver < Driver) return ($"The driver of your graphics card is too old (version {x[2]}). Install version {Driver} or newer, then start the app again.", true);
+        if (double.TryParse(x[1], System.Globalization.NumberStyles.Float, any, out var mb) && Math.Round(mb / 1024) < 8) return ($"Your graphics card is the {x[0]} with {Math.Round(mb / 1024)} GB. 8 GB or more is advised, so drawing can be slow or stop.", false);
+        return (null, false);
+    }
+    public static async Task<(string text, bool driver)> Look()
+    {
+        var line = Environment.GetEnvironmentVariable("STUDIO_GPU") ?? await Task.Run(() => { var a = Ask("name,memory.total,driver_version,compute_cap"); return a != "" ? a : Ask("name,memory.total,driver_version"); });
+        return Say(line);
+    }
+    public static FrameworkElement Show((string text, bool driver) x) => x.text == null ? null : U.Note(x.driver ? U.Col(6, U.T(x.text, "bad"), Studio.Link("Get the driver from nvidia.com", Drivers)) : U.T(x.text, "bad"), "bad");
+}
+
 /// The drawing engine (Python and ComfyUI) is too large to come with the app. This gets it from the page of the app, after a clear yes.
 class EngineGet
 {
@@ -115,7 +147,8 @@ partial class Studio
             finally { timer.Stop(); }
         }
         yes = B(T($"Download {GB(e.Total)} from github.com", "dark", 14, true), () => Run(go), "main", "Starts the download. You can close the app and continue later"); AutomationProperties.SetName(yes, "Download the engine"); yes.Width = double.NaN; yes.Height = 38; yes.Padding = new Thickness(18, 0, 18, 0); yes.HorizontalAlignment = HorizontalAlignment.Left;
-        var page = Col(14, H2("Welcome to SpaceLemon Studio"), T("Two things are needed before you can draw. First the drawing engine: the programs that do the work (Python and ComfyUI). After that you choose the model files."), T("This happens only once."),
+        var card = new ContentControl { Focusable = false, Visibility = Visibility.Collapsed }; Run(async () => { var x = await Gpu.Look(); card.Content = Gpu.Show(x); if (x.text != null) card.Visibility = Visibility.Visible; });
+        var page = Col(14, H2("Welcome to SpaceLemon Studio"), T("Two things are needed before you can draw. First the drawing engine: the programs that do the work (Python and ComfyUI). After that you choose the model files."), T("This happens only once."), card,
             Panel(T("Step 1 of 2: the drawing engine", "text", 14, true), T($"Download: {GB(e.Total)}. Unpacked: {GB(e.Info.room)}."), Link("From the page of this app: " + Maker(e.Info.page) + new Uri(e.Info.page).AbsolutePath, e.Info.page), Soft("It goes in " + Path.Combine(Program.Home, "engine")), Soft("The parts are free software, each with its own licence. You find the licences in that folder.")), yes, going, said);
         page.MaxWidth = 720; page.HorizontalAlignment = HorizontalAlignment.Center; page.Margin = new Thickness(0, 30, 0, 0); Put(null, 0, Scroll(page), null, 0); nav.IsEnabled = false; header.IsEnabled = false; Closing += (s, a) => e.Stop();
         return done.Task;
@@ -125,7 +158,7 @@ partial class Studio
     static string GB(double n) => n >= 1e8 ? (n / 1e9).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB" : n >= 1e6 ? Math.Round(n / 1e6) + " MB" : Math.Max(1, Math.Round(n / 1e3)) + " KB";
     static string Site(string url) => new Uri(url).Host;
     static string Maker(string page) { var u = new Uri(page); return u.Host == "huggingface.co" ? u.Host + u.AbsolutePath : u.Host; }
-    static TextBlock Link(string text, string url) { var h = new Hyperlink(new Run(text)) { Foreground = Brush("lemon") }; h.Click += (s, e) => Run(() => { if (url.StartsWith("https://")) Process.Start(url); }); h.ToolTip = "Opens in your browser: " + url; AutomationProperties.SetName(h, text); return new TextBlock(h) { FontSize = 13, TextWrapping = TextWrapping.Wrap }; }
+    internal static TextBlock Link(string text, string url) { var h = new Hyperlink(new Run(text)) { Foreground = Brush("lemon") }; h.Click += (s, e) => Run(() => { if (url.StartsWith("https://")) Process.Start(url); }); h.ToolTip = "Opens in your browser: " + url; AutomationProperties.SetName(h, text); return new TextBlock(h) { FontSize = 13, TextWrapping = TextWrapping.Wrap }; }
     Border Panel(params object[] inside) => new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14, 16, 14), Child = Col(8, inside) };
 
     async Task LoadFiles()
@@ -137,7 +170,7 @@ partial class Studio
 
     async Task<Action> SetupView()
     {
-        await LoadFiles();
+        await LoadFiles(); var card = await Gpu.Look();
         return () =>
         {
             var sum = T("", "text", 14, true); var rest = Soft(""); var get = B(T("Download", "dark", 14, true), () => Run(Confirm), "main", "Shows every file and where it comes from, and asks you first"); AutomationProperties.SetName(get, "Download");
@@ -184,7 +217,7 @@ partial class Studio
             var page = Col(14, H2(files.ready ? "Set up models" : "Welcome to SpaceLemon Studio"),
                 files.ready ? T(all ? "Everything is installed." : "The app is ready to use. You can add the other parts whenever you like.") : T("The app draws with model files that are not part of it. They are free. Tick what you want, look where it comes from, and confirm. This is needed only once."),
                 Note(T("SpaceLemon Studio is designed for the WAI Illustrious model. Other Illustrious models also work, but pictures can look different.")),
-                files.card.gb >= 8 ? null : Note(T(files.card.name == "" ? "No NVIDIA graphics card was found. The app needs one, with at least 8 GB of memory, to draw." : $"Your graphics card is the {files.card.name} with {files.card.gb} GB. 8 GB or more is advised, so drawing can be slow or stop.", "bad"), "bad"),
+                Gpu.Show(card),
                 going, said, Panel(list), all ? null : Panel(Join(sum, rest), Bar(get, mine)), all ? null : Panel(T("Already have the files, or want another Illustrious model?", "text", 14, true), Bar(folder, one)));
             page.MaxWidth = 780; page.HorizontalAlignment = HorizontalAlignment.Left;
             var start = B(T("Start creating", "dark", 14, true), () => Go("create"), "main", "Opens the Create screen"); AutomationProperties.SetName(start, "Start creating"); start.Width = double.NaN; start.Height = 38; start.Padding = new Thickness(20, 0, 20, 0);

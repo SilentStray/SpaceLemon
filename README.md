@@ -25,9 +25,12 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 | | |
 |---|---|
 | Computer | Windows 10 or 11 |
-| Graphics card | NVIDIA with 8 GB of memory or more. About 16 GB for animations |
+| Graphics card | NVIDIA GTX 16, RTX 20 or newer, with 8 GB of memory or more. About 16 GB for animations |
+| Graphics driver | Version 580 or newer, from [nvidia.com](https://www.nvidia.com/drivers). The app tells you if yours is too old |
 | Free disk space | About 30 GB. Animations need about 40 GB more |
 | Internet | Only to download the parts, the first time |
+
+**You do not need to install anything else.** The app brings everything it needs and keeps it in its own folder.
 
 Not sure which graphics card you have? Press **Ctrl + Shift + Esc**, open **Performance**, and look at **GPU**.
 
@@ -85,7 +88,8 @@ In the **Detailers** tab you can:
 
 | What you see | What to do |
 |---|---|
-| "No NVIDIA graphics card was found" | The app needs an NVIDIA card to draw |
+| "No NVIDIA graphics card was found" | The app needs an NVIDIA card to draw. If you have one, install its driver first |
+| "The driver of your graphics card is too old" | Get the newest one from [nvidia.com](https://www.nvidia.com/drivers), then start the app again |
 | A download stops | Press **Download** again. It continues where it stopped |
 | A website asks you to sign in | Press **I will download them myself** and use your browser |
 | "Restart engine" at the top | Click it. If it comes back, close other programs that use the graphics card, such as games |

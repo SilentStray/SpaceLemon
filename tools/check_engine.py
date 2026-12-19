@@ -8,6 +8,17 @@ import time
 import urllib.request
 
 HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# A clean Windows does not have Microsoft's C++ files, so the engine has to use its own copies
+OWN_FILES = """
+import ctypes, sys, cv2, onnxruntime, torch
+for n in ("msvcp140", "msvcp140_1", "msvcp140_atomic_wait", "vcruntime140", "vcruntime140_1", "vcruntime140_threads"):
+    k = ctypes.WinDLL("kernel32"); k.GetModuleHandleW.restype = ctypes.c_void_p; k.GetModuleFileNameW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint]
+    h, b = k.GetModuleHandleW(n + ".dll"), ctypes.create_unicode_buffer(999)
+    if h: k.GetModuleFileNameW(h, b, 999)
+    if not h or not b.value.lower().startswith(sys.prefix.lower()): sys.exit(f"{n}.dll does not come from the engine: {b.value or 'not used'}")
+print("The C++ files come from the engine itself.")
+"""
+subprocess.run([os.path.join(HOME, "engine", "python", "python.exe"), "-c", OWN_FILES], check=True)
 data = tempfile.mkdtemp()
 env = {**os.environ, "STUDIO_CPU": "1", "STUDIO_PORT": "8190", "STUDIO_DATA": data}
 p = subprocess.Popen([os.path.join(HOME, "engine", "python", "python.exe"), os.path.join(HOME, "app", "main.py"), "--no-window"], env=env)

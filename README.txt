@@ -3,7 +3,7 @@ Create characters and put them on character sheets. A sheet can be made ready fo
 
 Start: double-click SpaceLemon Studio. Close the window to stop it.
 It is a Windows program with its own window. It does not need a browser. It needs the internet only to download model files.
-You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more (about 16 GB for animations).
+You need Windows 10 or 11 and an NVIDIA graphics card (GTX 16, RTX 20 or newer) with 8 GB or more (about 16 GB for animations), with driver version 580 or newer. Nothing else has to be installed.
 
 THE FIRST TIME
   The app draws with model files that do not come with it. The first start opens a setup screen:

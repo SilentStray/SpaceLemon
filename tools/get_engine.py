@@ -19,6 +19,9 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OWN = os.path.join(HERE, "engine_parts")
 PYTHON = "https://www.python.org/ftp/python/3.13.12/python-3.13.12-embed-amd64.zip"
 TORCH = "https://download.pytorch.org/whl/cu130"
+# Microsoft's C++ runtime files. Not every Windows has them, and PyTorch does not start without them
+RUNTIME = ("https://files.pythonhosted.org/packages/c2/6e/7ba5696e9d8c1bcb01352f06e441497c308e84f75aba598400646ab31ca7/msvc_runtime-14.51.36231-cp313-cp313-win_amd64.whl",
+           "f3c3ac4f733a774f6ae209567e533bfde6f72dc1c10977733bfe09ce01e5b624")
 SOURCES = {  # folder in the engine: (GitHub project, commit, what to leave out)
     "": ("Comfy-Org/ComfyUI", "65787d668397d230bf5839d69a0a7239e2dad378", None),
     "ComfyUI_IPAdapter_plus": ("cubiq/ComfyUI_IPAdapter_plus", "a0f451a5113cf9becb0847b92884cb10cbdec0ef", r"^(examples|\.github)(/|$)"),
@@ -56,9 +59,21 @@ def sources(comfy):
     put(os.path.join(comfy, "web_none", "index.html"), b"SpaceLemon Studio engine")
 
 
+def runtime(to):
+    """Next to python.exe, where Windows looks first."""
+    data = web(RUNTIME[0])
+    if hashlib.sha256(data).hexdigest() != RUNTIME[1]:
+        sys.exit("The C++ runtime files are not the expected ones.")
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for n in z.namelist():
+            if "/data/Scripts/" in n and n.endswith(".dll"):
+                put(os.path.join(to, os.path.basename(n)), z.read(n))
+
+
 def python(to):
     with zipfile.ZipFile(io.BytesIO(web(PYTHON))) as z:
         z.extractall(to)
+    runtime(to)
     put(os.path.join(to, "python313._pth"), b"../ComfyUI\npython313.zip\n.\nLib/site-packages\nimport site\n")
     site = os.path.join(to, "Lib", "site-packages")
     subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", "--no-compile", "--no-cache-dir", "--disable-pip-version-check", "--extra-index-url", TORCH,
@@ -79,7 +94,7 @@ def version():
         dirs[:] = sorted(x for x in dirs if x != "__pycache__")
         for f in sorted(files):
             h.update(f.encode() + open(os.path.join(d, f), "rb").read().replace(b"\r\n", b"\n"))
-    h.update(json.dumps([PYTHON, TORCH, SOURCES]).encode())
+    h.update(json.dumps([PYTHON, RUNTIME, TORCH, SOURCES]).encode())
     return h.hexdigest()[:12]
 
 
