@@ -25,9 +25,11 @@ PORTRAIT = ("1girl, solo, adult woman, (mature female:1.2), (portrait, head and 
 AVOID = "nsfw, nude, bare shoulders, (close-up, cropped head, realistic, 3d:1.2), full body, hat, hands, multiple views, text, watermark, bad quality, worst quality, deformed face, asymmetrical eyes"
 
 
-def first(prompt, seed):
+def first(prompt, seed, skin=None):
     """What is needed to draw the face of a new character, before everything else."""
     look = ", ".join(x for x in mix.tags(mix.split(store.booru(prompt))[0]) if not NOT_FACE.search(x))
+    if skin:
+        look, _, _ = store.skin_prompt(look, "", "", skin)
     full, negative = store.final_prompt(look or "elegant face", PORTRAIT, AVOID)
     return {"look": look, "prompt": full, "negative": negative, "seed": seed}
 

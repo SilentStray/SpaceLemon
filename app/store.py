@@ -139,6 +139,31 @@ def _plain(name):
     return "".join(c for c in name.lower() if c.isalnum())
 
 
+SKIN_TONES = ("fair", "light", "light brown", "medium brown", "olive", "tan", "deep brown", "very deep brown")
+UNDERTONES = ("warm golden", "warm peach", "neutral", "cool pink", "cool red", "olive")
+SKIN_FIELDS = ("skin_tone", "undertone")
+
+
+def character_skin(name):
+    """The complexion selected for this character in the current library."""
+    return read_json(_people_file(current()["id"]), {}).get("skin", {}).get(_plain(name), {})
+
+
+def save_character_skin(name, skin):
+    with lock:
+        path = _people_file(current()["id"])
+        people = read_json(path, {})
+        people.setdefault("skin", {})[_plain(name)] = skin
+        write_json(path, people)
+
+
+def skin_options(values):
+    skin = {key: values.get(key) or "" for key in SKIN_FIELDS}
+    if skin["skin_tone"] not in ("", *SKIN_TONES) or skin["undertone"] not in ("", *UNDERTONES):
+        raise Problem("Choose a skin tone and undertone from the character controls.")
+    return skin
+
+
 def _pictured(path):
     """The names that have a folder in a library."""
     found = set()
@@ -560,7 +585,7 @@ def save_theme(name, prompt, new):
 
 def prompt_of(rel):
     p = _prompt_of(rel)
-    return {**p, "common": str(p.get("common") or "").replace("{sticker}", MARK)}
+    return {**p, **character_skin(os.path.basename(os.path.dirname(rel))), "common": str(p.get("common") or "").replace("{sticker}", MARK)}
 
 
 def _prompt_of(rel):
@@ -570,7 +595,7 @@ def _prompt_of(rel):
         raw = im.info.get("spacelemon")
     if raw:
         try:
-            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative", "seed", "model", "pose")}}
+            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative", "seed", "model", "pose", *SKIN_FIELDS)}}
         except ValueError:
             pass
     m = FILE.match(os.path.splitext(os.path.basename(path))[0])
@@ -677,7 +702,49 @@ def whole(prompt, negative):
     return ", ".join([*tags[:at], WHOLE, *tags[at:]]), f"{NOT_CUT}, {_unframed(negative)}"
 
 
-def final_prompt(text, common, negative):
+SKIN_TAG = re.compile(
+    r"(?:(?:very |light |medium |deep |dark )?(?:fair|pale|porcelain|ivory|white|light|brown|dark|black|olive|tan|tanned|sun-kissed|golden|bronze|ebony|caramel|honey|colored|blue|green|gr[ae]y|red|purple|pink)(?:[ -](?:skin|skinned|complexion)(?: (?:woman|female))?)|tan|tanned)",
+    re.I,
+)
+UNDERTONE_TAG = re.compile(r"(?:(?:(?:warm|cool|neutral|golden|yellow|peach|pink|red|olive|blue|brown) )+undertones?|undertones? (?:warm|cool|neutral|golden|olive))", re.I)
+
+
+def without_skin_tags(text, patterns):
+    """Remove complexion tags, including inside weighted groups, leaving their other tags intact."""
+    depth, start, tags = 0, 0, []
+    for match in re.finditer(r"\\.|[(),]", text):
+        token = match[0]
+        if token == "(":
+            depth += 1
+        elif token == ")":
+            depth -= 1
+        elif token == "," and depth == 0:
+            tags.append(text[start:match.start()].strip())
+            start = match.end()
+    tags.append(text[start:].strip())
+    kept = []
+    for tag in tags:
+        group = re.fullmatch(r"\((.*?)(:-?[\d.]+)?\)", tag)
+        if group:
+            inner = without_skin_tags(group[1], patterns)
+            if inner:
+                kept.append(f"({inner}{group[2] or ''})")
+        elif tag and not any(pattern.fullmatch(tag) for pattern in patterns):
+            kept.append(tag)
+    return ", ".join(kept)
+
+
+def skin_prompt(text, common, negative, skin):
+    tone, undertone = skin.get("skin_tone", ""), skin.get("undertone", "")
+    if not tone and not undertone:
+        return text, common, negative
+    patterns = ([SKIN_TAG] if tone else []) + ([UNDERTONE_TAG] if undertone else [])
+    selected = [f"({tone} skin:1.25)" if tone else "", f"({undertone} undertones:1.15)" if undertone else ""]
+    merged = ", ".join(tag for tag in (*selected, without_skin_tags(text, patterns)) if tag)
+    return merged, without_skin_tags(common, patterns), without_skin_tags(negative, patterns)
+
+
+def final_prompt(text, common, negative, skin=None):
     """(prompt, negative) for the engine. Every character is an adult, whatever was edited."""
     tidy = booru
     text, common, negative = tidy(text), tidy(common), tidy(negative)
@@ -685,6 +752,8 @@ def final_prompt(text, common, negative):
         raise Problem("The prompt is empty. Write what the character should look like first.")
     if YOUNG.search(f"{text}, {common}"):
         raise Problem("The prompt has a word for a child or teenager. These characters are adults only, so take it out.")
+    if skin:
+        text, common, negative = skin_prompt(text, common, negative, skin)
     if not re.search(r"\badult woman\b", common, re.I):
         common = f"adult woman, {common}" if common else COMMON
     if "childlike" not in negative:

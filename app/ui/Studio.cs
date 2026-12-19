@@ -66,7 +66,7 @@ static class Program
 }
 
 /// What was typed for one sticker, kept until it is replaced
-class Form { public Pose pose; public string prompt = "", common = "", negative = "", seed = "", mode = "new", amount = "0.5", count = "1", rating = ""; public bool open; public string first; }
+class Form { public Pose pose; public string prompt = "", common = "", negative = "", seed = "", mode = "new", amount = "0.5", count = "1", rating = "", skin_tone = "", undertone = ""; public bool open; public string first; }
 
 partial class Studio : Window
 {
@@ -509,23 +509,27 @@ partial class Studio : Window
     /// The prompt form. old = an existing sticker; otherwise label() and theme of a new one
     FrameworkElement PromptForm(string key, PromptInfo p, string button, string old, string sheet, string theme, string rating, Func<string> label, bool fresh, string faceName = null, string faceImg = null, MixInfo worn = null, object[] extra = null)
     {
-        if (!forms.TryGetValue(key, out var v)) forms[key] = v = new Form { prompt = p.prompt ?? "", common = p.common ?? "", negative = p.negative ?? "", rating = rating ?? "", pose = p.pose, first = p.prompt ?? "" };
+        if (!forms.TryGetValue(key, out var v)) forms[key] = v = new Form { prompt = p.prompt ?? "", common = p.common ?? "", negative = p.negative ?? "", rating = rating ?? "", pose = p.pose, first = p.prompt ?? "", skin_tone = p.skin_tone ?? "", undertone = p.undertone ?? "" };
         if (old == null && v.prompt == v.first && v.first != (p.prompt ?? "")) v.prompt = v.first = p.prompt ?? "";  // nothing was typed yet, and the clothes are known now
         bool isOld = old != null; TextBox seed = Box(v.seed, x => v.seed = x);
         var amount = Field("How much to change: 0.3 a little, 0.5 clearly, 0.7 a lot", Box(v.amount, x => v.amount = x)); amount.Visibility = v.mode == "redraw" ? Visibility.Visible : Visibility.Collapsed;
         var stand = PoseField(() => v.pose, x => v.pose = x, old); stand.Visibility = v.mode == "redraw" ? Visibility.Collapsed : Visibility.Visible;
         var many = Box(v.count, x => v.count = x); many.Width = 60; many.HorizontalAlignment = HorizontalAlignment.Left; AutomationProperties.SetName(many, "How many pictures");
+        var skinTones = new[] { ("", "From prompt"), ("fair", "Fair"), ("light", "Light"), ("light brown", "Light brown"), ("medium brown", "Medium brown"), ("olive", "Olive"), ("tan", "Tan"), ("deep brown", "Deep brown"), ("very deep brown", "Very deep brown") };
+        var undertones = new[] { ("", "From prompt"), ("warm golden", "Warm golden"), ("warm peach", "Warm peach"), ("neutral", "Neutral"), ("cool pink", "Cool pink"), ("cool red", "Cool red"), ("olive", "Olive") };
         var begin = !isOld ? null : Line("Start from", Pick(new[] { ("new", "Scratch: a new picture"), ("redraw", "This picture, with changes") }, v.mode, x => { v.mode = x; amount.Visibility = x == "redraw" ? Visibility.Visible : Visibility.Collapsed; stand.Visibility = x == "redraw" ? Visibility.Collapsed : Visibility.Visible; }, "Start from"));
         var more = new Expander { Header = isOld ? "More options" : "Advanced: seed, shared prompt, negative prompt", IsExpanded = v.open, Content = Col(isOld ? FaceField(faceName ?? "", faceImg) : null, isOld ? begin : null, isOld ? amount : null, isOld ? stand : null, Field("Seed (empty: random)", seed, "The number behind the randomness. The same seed and prompt give the same picture. Leave it empty for something new."), p.seed != null ? Bar(B($"Use this picture's seed ({p.seed})", () => seed.Text = p.seed.ToString(), "plain")) : null, Field("Shared prompt", Area(v.common, 4, x => v.common = x), "Added to every picture with this rating: the drawing style and the background. {prompt} marks where the prompt above goes."), Field("Negative prompt", Area(v.negative, 5, x => v.negative = x), "What should not be in the picture."), extra) };
         more.Expanded += (s, e) => v.open = true; more.Collapsed += (s, e) => v.open = false;
         return Col(10, p.source == "none" ? Note("This picture has no saved prompt. Write one to make a new version.") : null, isOld ? null : H3(fresh ? "3. Describe the character" : "3. Check the prompt"), Field("Prompt", Area(v.prompt, 5, x => v.prompt = x), "Short words separated by commas: hair, eyes, clothes, expression, pose. Suggestions appear while you type."),
+            Field("Skin tone", Pick(skinTones, v.skin_tone, x => v.skin_tone = x, "Skin tone"), "Replaces skin-tone tags from the character and preset. Saved with the character when you keep a picture."),
+            Field("Undertone", Pick(undertones, v.undertone, x => v.undertone = x, "Undertone"), "Replaces undertone tags from the character and preset."),
             fresh ? Bar(B("Save as my template", async () => { template = (await Api.Post<Named>("/api/template", new { text = v.prompt })).template; Toast("Saved as your template."); }, "plain", "New characters start with this prompt from now on"), B("Load my template", () => { if (MayReplace(v.prompt)) { v.prompt = template; Render(); } }, "plain"), B("Load standard template", () => { if (MayReplace(v.prompt)) { v.prompt = standard; Render(); } }, "plain")) : null,
             isOld ? null : H3("4. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld ? null : ClothesField(worn, true),
             isOld ? null : stand, isOld ? null : more,
             Bar(Fit(B(Ready ? button : "Engine is starting", async () =>
             {
                 string s = v.seed.Trim(); if (s != "" && !s.All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), rating, v.prompt, v.common, v.negative, seed = s, v.mode, v.pose, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
+                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), rating, v.prompt, v.common, v.negative, v.skin_tone, v.undertone, seed = s, v.mode, v.pose, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
                 if (!isOld && ForSheet() != null) foreach (var id in made.jobs) placed[id] = mPlace.Value;
                 await Poll(); if (isOld) Render();
             }, "main", null, Ready), button, "Engine is starting"), B("Reset", () => { if (!Dialog.Sure("Put the prompt and options back? What you changed here is lost.", "Reset")) return; forms.Remove(key); Render(); }, "plain", "Puts the prompt and options back")), isOld ? more : null);
