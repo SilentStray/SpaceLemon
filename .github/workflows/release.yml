@@ -109,9 +109,10 @@ jobs:
             --notes "Download **SpaceLemon-Studio-$VERSION.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first."
 
   retire:
-    name: Take older versions offline
+    name: Delete replaced versions
     needs: [plan, release]
-    if: always() && needs.release.result == 'success'
+    # after a new release, and also when nothing new was released, to finish what an earlier run left
+    if: always() && needs.plan.result == 'success' && (needs.release.result == 'success' || needs.plan.outputs.new == 'no')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -121,21 +122,16 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       ENGINE: engine-${{ needs.plan.outputs.engine }}
     steps:
-      - name: Mark them as replaced, and hide them
+      - name: Delete them
         run: |
-          gh release view "v$VERSION" >/dev/null && gh release view "$ENGINE" >/dev/null  # only when the new one is really there
-          left=0
-          for t in $(gh release list --limit 200 --json tagName,isDraft --jq '.[] | select(.isDraft | not) | .tagName'); do
-            case "$t" in "v$VERSION"|"$ENGINE") continue;; v[0-9]*|engine-*) ;; *) continue;; esac
-            if ! gh release view "$t" --json body --jq .body | grep -q "^> \*\*Replaced"; then
-              { echo "> **Replaced by [$VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION).** Please do not use this version any more."; echo; gh release view "$t" --json body --jq .body; } > notes.md
-              gh release edit "$t" --title "$t (replaced by $VERSION)" --notes-file notes.md
-            fi
-            # a draft is not visible and cannot be downloaded, but the owner can bring it back
-            if gh release edit "$t" --draft 2> why.txt && [ "$(gh release view "$t" --json isDraft --jq .isDraft 2>/dev/null)" != false ]; then
-              echo "::notice title=Offline::$t is hidden and cannot be downloaded any more"
-            else
-              left=1; echo "::warning title=Still online::$t is marked as replaced but could not be hidden: $(tr '\n' ' ' < why.txt)"
+          # Published releases are locked here and cannot be hidden, so deleting is the only way to stop the download. The version tags stay.
+          # Nothing is deleted unless the current app and its engine are really there.
+          gh release view "v$VERSION" --json assets --jq '.assets[].name' | grep -qx "SpaceLemon-Studio-$VERSION.zip"
+          gh release view "$ENGINE" --json assets --jq '.assets[].name' | grep -qx "engine.json"
+          tags=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          for t in $tags; do
+            if [ "$t" != "v$VERSION" ] && [ "$t" != "$ENGINE" ] && [[ "$t" =~ ^(v[0-9]+\.[0-9]+\.[0-9]+|engine-[0-9a-f]{12})$ ]]; then
+              gh release delete "$t" --yes
+              echo "::notice title=Deleted::$t was replaced by $VERSION"
             fi
           done
-          exit $left

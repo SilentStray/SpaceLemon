@@ -150,4 +150,4 @@ The **?** button in the app explains every screen. Point at an icon to see what 
 
 - `app` is the Python side, `app/ui` the Windows window (C#), `prompts` the word lists, and `engine_parts` what the drawing engine is made of.
 - Run the tests with `python -m unittest discover tests -v`, and build the window with `tools/build_window.ps1` (needs the .NET SDK).
-- Work goes to `develop`, where every push is tested. To release, change the number in `VERSION` and merge to `main`. GitHub then tests, builds and publishes the app. Older versions are marked as replaced and taken offline.
+- Work goes to `develop`, where every push is tested. To release, change the number in `VERSION` and merge to `main`. GitHub then tests, builds and publishes the app. It also deletes the older releases, so only the newest version can be downloaded.
