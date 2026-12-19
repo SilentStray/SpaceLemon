@@ -84,6 +84,35 @@ In the **Detailers** tab you can:
 
 ![The Detailers tab](docs/detailers.png)
 
+## Top tips
+
+1. **Get the first picture right.** The first picture of a character in a theme decides the clothes for the next ones, even if it is only a draft. If you don't like the outfit, draw it again before you make more.
+2. **Judge the draft, not the details.** Drafts are quick and a little rough. Look at the pose, the outfit and the overall shape. **Finish** takes care of the sharpness, the face and the hands.
+3. **Draw a few and pick the best.** Set **Pictures** to 3 or 4. Choosing from several drafts is faster than trying to write the perfect prompt.
+4. **Write in tags.** Short words with commas work best: `red hair, green eyes, blue coat, smile, sitting`. Suggestions appear while you type.
+5. **Make one thing stronger.** Write `(blue coat:1.2)` if the app overlooks something. Small steps are enough.
+6. **Let it surprise you.** `{red|blue|green} dress` picks one at random each time.
+7. **Show the pose.** If words don't give you the pose you want, use **Set a pose**. Copy one from a picture, or bend the stick figure.
+8. **Repair instead of starting again.** One bad hand? Open the picture in **Edit**, brush over the hand and redraw only that part.
+
+### Dos and don'ts
+
+| Do | Don't |
+|---|---|
+| Use the WAI Illustrious model the app is designed for | Judge the app by a model of another family. It needs an Illustrious model |
+| Describe what you want to see | Write long sentences or a story |
+| Change one thing at a time, so you see what helped | Change the prompt, pose and LoRAs all at once |
+| Remove words that contradict each other | Ask for *sitting* and *standing* in the same prompt |
+| Keep **Allow cropping** off for stickers, so you get the whole body | Use words such as *close-up* or *portrait* when you need the whole body |
+| Keep weights between about 0.8 and 1.4 | Push a word to 2. Colours and shapes start to break |
+| Start with one LoRA at a strength of 0.6 to 1, with its trigger words | Stack many LoRAs at full strength |
+| In **Edit**, mark a little more than the mistake. Use 0.4 to tidy up and 0.6 to redraw | Use 0.9 for a small repair. That makes something new |
+| Lower **How much to change** if a detailer changes the face too much | Switch off all detailers to make it faster. Faces and hands get worse |
+| Do a **Test print** on plain paper first | Go straight to expensive sticker paper |
+| Set the width the app tells you in Cricut Design Space | Resize the sheet by eye |
+| For very wide wallpapers, put the character left or right and leave room for your icons | Keep a wide picture with two people in it. Draw it again, or choose a closer view |
+| Close games and other heavy programs while drawing | Run a game at the same time. Both need the graphics card |
+
 ## If something goes wrong
 
 | What you see | What to do |
