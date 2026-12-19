@@ -59,7 +59,7 @@ def sources(comfy):
 def python(to):
     with zipfile.ZipFile(io.BytesIO(web(PYTHON))) as z:
         z.extractall(to)
-    put(os.path.join(to, "python313._pth"), b"python313.zip\n.\nLib/site-packages\nimport site\n")
+    put(os.path.join(to, "python313._pth"), b"../ComfyUI\npython313.zip\n.\nLib/site-packages\nimport site\n")
     site = os.path.join(to, "Lib", "site-packages")
     subprocess.run([sys.executable, "-m", "pip", "install", "--no-deps", "--no-compile", "--no-cache-dir", "--disable-pip-version-check", "--extra-index-url", TORCH,
                     "--target", site, "-r", os.path.join(OWN, "requirements.txt")], check=True)
