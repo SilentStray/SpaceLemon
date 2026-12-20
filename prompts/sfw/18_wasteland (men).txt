@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of wasteland for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Ivan Rustwell | wasteland scavenger, serious, standing, brown patched coat, dust goggles, tattered scarf, backpack, boots
+Grady Scrapstone | road warrior, smirk, crossed arms, studded leather jacket, shoulder armor, black trousers, combat boots
+Elias Dustmoor | wasteland trader, light smile, holding canteen, beige poncho, grey trousers, wide hat, leather gloves

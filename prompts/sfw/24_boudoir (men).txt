@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of boudoir for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Sebastian Velours | elegant gentleman, light smile, standing, holding wine glass, burgundy smoking jacket, black pajamas, slippers
+Remy Satinwood | romantic poet, closed eyes, holding book, white shirt, black trousers, blue robe
+Laurent Beaumarchais | perfumer, gentle smile, holding perfume bottle, cream waistcoat, white shirt, rolled up sleeves, grey trousers

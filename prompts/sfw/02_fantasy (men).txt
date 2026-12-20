@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of fantasy for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Alaric Thornwood | fantasy paladin, determined, standing, holding sword, silver armor, blue cape, gold belt
+Osric Emberfell | fantasy wizard, light smile, holding staff, long purple robe, pointed hat, leather belt, pouch
+Leander Silverbough | fantasy elf, serious, holding bow, green cloak, brown leather armor, brown boots, quiver

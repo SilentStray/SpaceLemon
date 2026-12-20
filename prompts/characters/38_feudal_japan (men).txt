@@ -1,0 +1,8 @@
+# The men of feudal_japan: who they are and how they look, without clothes or pose.
+# Name, job | look. The look of a man has adult man in it
+
+--- CHARACTERS ---
+Takeshi Morikawa, samurai | adult man, male focus, brown hair, long hair, low ponytail, grey eyes, fair skin, stubble, slim
+Hayato Kurosawa, ninja | adult man, male focus, blonde hair, short hair, messy hair, red eyes, pale skin, stubble, toned male, glasses
+Daichi Yamabuki, wandering swordsman | adult man, male focus, black hair, short hair, messy hair, brown eyes, fair skin, stubble, muscular male, broad shoulders
+Shinji Takemura, tea merchant | adult man, male focus, white hair, long hair, parted bangs, green eyes, dark skin, clean-shaven, muscular male, broad shoulders

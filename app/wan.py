@@ -168,10 +168,10 @@ def write(idea="", acts=(), known="", loop=True, room=MOST, clothes=(), seconds=
     """idea: what the person wrote; acts: or the words for expression and pose of a prompt. known: the tags the picture was made with. clothes: what the prompt says she wears.
     room: how many words it may be. pick: another number gives other movements for the same picture."""
     idea = " ".join(str(idea or "").split())
-    if idea.lower().startswith("an adult woman"):  # already written by this
+    if idea.lower().startswith(("an adult woman", "an adult man")):  # already written by this
         return idea
     saw = look(known)
-    if idea and not re.search(r"\b(she|her|woman)\b", idea, re.I) and len(re.split(r"[,.;]", idea)[0].split()) <= 4:
+    if idea and not re.search(r"\b(she|her|woman|he|his|man)\b", idea, re.I) and len(re.split(r"[,.;]", idea)[0].split()) <= 4:
         acts, idea = [x for x in re.split(r"[,.;]", idea) if x.strip()], ""
     if idea:
         if saw["stance"] not in ("", "standing"):

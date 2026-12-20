@@ -22,7 +22,7 @@ DEFAULT_MODEL = "waiIllustriousSDXL_v160.safetensors"
 AGE_NEGATIVE = "(child, loli, shota, teen, aged down, childlike:1.4)"
 YOUNG = re.compile(r"\b(child|children|childlike|kid|kids|loli|lolicon|shota|teen|teenage|teenager|toddler|baby|"
                    r"schoolgirl|school uniform|aged[ -]down|underage|young girl|little girl|preteen|tween|toddlercon|lolidom|shotacon|"
-                   r"babies|toddlers|teens|kindergarten\w*|elementary school\w*|middle school\w*)\b", re.I)
+                   r"babies|toddlers|teens|schoolboys?|young boys?|little boys?|kindergarten\w*|elementary school\w*|middle school\w*)\b", re.I)
 lock = threading.RLock()
 TEMPLATE = "{name}, black hair, long hair, green eyes, smile, red jacket, white shirt, belt, long trousers, boots, hand on own hip, standing, looking at viewer"
 
@@ -32,6 +32,10 @@ TEMPLATE = "{name}, black hair, long hair, green eyes, smile, red jacket, white 
 LOOK = ("adult woman, mature female, {black|blonde|brown|red|white|silver|blue|pink|purple|green|orange} hair, {long hair|medium hair|short hair}, "
         "{ponytail|twin braids|side braid|bob cut|wavy hair|straight hair|hair bun|messy hair|hime cut}, {blunt bangs|swept bangs|parted bangs|hair between eyes}, "
         "{green|blue|brown|amber|purple|red|grey} eyes, {pale skin|fair skin|tan|dark skin}, {slim|athletic|curvy|tall}, {freckles|mole under eye|glasses|earrings|hair ribbon|hairclip}")
+# the same for men
+TEMPLATE_MAN = "{name}, adult man, male focus, brown hair, short hair, blue eyes, stubble, athletic, light smile, red jacket, white shirt, belt, long trousers, boots, crossed arms, standing, looking at viewer"
+LOOK_MAN = ("adult man, male focus, {black|blonde|brown|red|white|silver|blue|dark green|grey} hair, {short hair|medium hair|long hair}, {messy hair|hair slicked back|undercut|low ponytail|curly hair|swept bangs}, "
+            "{green|blue|brown|amber|grey|red} eyes, {pale skin|fair skin|tan|dark skin}, {slim|athletic|muscular male|tall male, broad shoulders}, {stubble|beard|goatee|mustache|clean-shaven|clean-shaven}, {scar on cheek|glasses|freckles|stud earrings|thick eyebrows}")
 THEME_TEMPLATE = "[outfit, for example kimono], [second piece, for example obi], [headwear], [jewellery or accessories], [something to hold], [main colours], [pattern or material], [small decoration, for example petals], [mood or lighting]"
 MARK = "{prompt}"  # where the character's own prompt goes in the shared prompt; the lists on disk call it {sticker}
 COMMON = ("1girl, solo, adult woman, (full body, wide shot:1.2), (white background, simple background:1.2), {sticker}, "
@@ -61,7 +65,7 @@ def write_json(path, value):
 def settings():
     s = {"library": os.path.join(HOME, "library"), "prompts": os.path.join(HOME, "prompts"), "wallpapers": os.path.join(HOME, "wallpapers"),
          "model_folders": [], "own_model": "", "loras": [],
-         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "template": TEMPLATE, "theme_template": THEME_TEMPLATE}
+         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
     s.update(read_json(os.path.join(DATA, "settings.json"), {}))
     for k, own in (("library", os.path.join(HOME, "library")), ("prompts", os.path.join(HOME, "prompts"))):  # folder is gone: use the app's own
         if not os.path.isdir(s[k]):
@@ -293,16 +297,22 @@ class FILE:
         return _file_pattern(tuple(known())).match(stem)
 
 
-def random_name(also=()):
-    """A first and a last name from the person's own characters, in a pair that is not used yet."""
+MEN = ("adrian|alaric|ambrose|anton|arthur|bastian|bennett|caleb|callum|casper|cedric|conrad|cyrus|damian|dante|desmond|dominic|edmund|elias|emil|ezra|felix|gareth|gideon|graham|hector|henrik|hugo|ivan|"
+       "jasper|joel|jonas|julian|kenji|killian|lachlan|leander|leon|lucian|magnus|marcus|matteo|miles|nikolai|noel|oscar|osric|otto|percival|quentin|rafael|raymond|rhys|roland|rowan|rufus|sebastian|silas|soren|"
+       "stefan|tobias|tristan|victor|vincent|wesley|xavier|yusuf").split("|")
+
+
+def random_name(also=(), man=False):
+    """A first and a last name from the person's own characters, in a pair that is not used yet. For a man the first name is one of MEN."""
     import mix
     used = {n.lower() for n in mix.data().people} | {x["name"].lower() for x in library()} | {x.lower() for x in also}
     pairs = [n.split() for n in used if re.fullmatch(r"[^\W\d_]+ [^\W\d_]+", n)]
     if len(pairs) < 30:
         pairs += [n.split() for n in ("vera candlewick", "nora ashdown", "imogen hartley", "celia moreau", "rosalind drake", "tessa whitlock", "juno lindqvist",
                                       "marta kowalska", "elena rossi", "freya holm", "bianca torres", "simone laurent")]
+    women = [x for x in pairs if x[0] not in MEN] or pairs
     for _ in range(300):
-        n = random.choice(pairs)[0] + " " + random.choice(pairs)[1]
+        n = (random.choice(MEN) if man else random.choice(women)[0]) + " " + random.choice(pairs)[1]
         if n not in used:
             return n.title()
     raise Problem("No unused name was found. Type one instead.")
@@ -661,19 +671,47 @@ NOT_CUT = ("(feet out of frame, foot out of frame, head out of frame, out of fra
 FRAMING = re.compile(r"^(?:(?:very )?wide shot|full[ -]body(?: shot)?|upper body|lower body|cowboy shot|close-up|portrait|(?:head|feet|hand|hands|foot|legs|arm|arms) out of frame|out of frame|cropped(?: (?:legs|head|torso|arms|shoulders))?)$", re.I)
 
 
-def _unframed(text):
-    """Takes out every tag about the framing, also out of a group with a weight such as (full body, wide shot:1.2)."""
+def _without(text, gone):
+    """Takes out every tag that fits gone, also out of a group with a weight such as (full body, wide shot:1.2)."""
     def group(m):
-        kept = [x.strip() for x in m[1].split(",") if x.strip() and not FRAMING.match(x.strip())]
+        kept = [x.strip() for x in m[1].split(",") if x.strip() and not gone.match(x.strip())]
         return f"({', '.join(kept)}{m[2] or ''})" if kept else ""
     text = re.sub(r"(?<!\\)\(([^()]*?)(:[\d.]+)?(?<!\\)\)", group, text)
-    return ", ".join(x for x in (y.strip() for y in text.split(",")) if x and not FRAMING.match(x))
+    return ", ".join(x for x in (y.strip() for y in text.split(",")) if x and not gone.match(x))
+
+
+def _unframed(text):
+    return _without(text, FRAMING)
+
+
+# ---------------------------------------------------------------- men
+MAN = re.compile(r"\b(?:adult man|male focus)\b", re.I)
+HIS = ((r"\b1girl\b", "1boy"), (r"\b(adult |old )?woman\b", r"\1man"), (r"\bfemale\b", "male"), (r"\bhousewife\b", "house husband"), (r"\bmilf\b", "mature male"))
+NOT_HIS = re.compile(r"^(?:.*\b(?:breasts?|cleavage|pussy|clitoris|labia|lingerie|bikini|bodice|corset|skirt|dress|gown|high heels|pantyhose|garters?|lace|pearls?|sarong|boa|makeup|earrings|victory rolls|gloves|showgirl style|rhinestones|choker|sequins)|"
+                     r"pearl .*|revealing clothes)$", re.I)
+
+
+def man(text):
+    """Is this the prompt of a man? 'adult man' or 'male focus' says so, or 1boy together with solo. 1boy by itself is a couple."""
+    tags = {x.strip().lower() for x in booru(text).split(",")}
+    return bool(MAN.search(booru(text))) or {"1boy", "solo"} <= tags
+
+
+def _his(common, negative):
+    """The shared prompts are written for women: the same for a man."""
+    for a, b in HIS:
+        common = re.sub(a, b, common, flags=re.I)
+    common = _without(common, NOT_HIS)
+    if not re.search(r"\badult man\b", common, re.I):
+        common = f"1boy, solo, adult man, {common}".strip(", ")
+    negative = _without(negative, re.compile(r"^(?:1boy|muscular (?:fe)?male|abs|multiple girls|male)$", re.I))
+    return common, ", ".join(x for x in (negative, "(1girl, female, breasts, androgynous, crossdressing:1.2), multiple boys") if x)
 
 
 def whole(prompt, negative):
     """The same prompts, with the emphasis on the whole body and nothing that asks for less."""
     tags = [x.strip() for x in _unframed(prompt).split(",")]
-    at = next((i + 1 for i, x in enumerate(tags) if x.lower() == "adult woman"), 0)
+    at = next((i + 1 for i, x in enumerate(tags) if x.lower() in ("adult woman", "adult man")), 0)
     return ", ".join([*tags[:at], WHOLE, *tags[at:]]), f"{NOT_CUT}, {_unframed(negative)}"
 
 
@@ -685,7 +723,11 @@ def final_prompt(text, common, negative):
         raise Problem("The prompt is empty. Write what the character should look like first.")
     if YOUNG.search(f"{text}, {common}"):
         raise Problem("The prompt has a word for a child or teenager. These characters are adults only, so take it out.")
-    if not re.search(r"\badult woman\b", common, re.I):
+    his = man(text)
+    if his:
+        common, negative = _his(common, negative)
+        text = ", ".join(x for x in (y.strip() for y in text.split(",")) if x.lower() not in ("1boy", "solo"))
+    elif not re.search(r"\badult woman\b", common, re.I):
         common = f"adult woman, {common}" if common else COMMON
     if "childlike" not in negative:
         negative = ", ".join(x for x in (AGE_NEGATIVE, negative) if x)

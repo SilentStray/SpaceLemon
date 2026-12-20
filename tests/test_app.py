@@ -438,6 +438,55 @@ class Shapes(unittest.TestCase):
         self.assertAlmostEqual(q["points"][1][1], .9)
 
 
+class Men(unittest.TestCase):
+    def test_who_is_a_man(self):
+        for text, want in {"adult man, red hair": True, "Male_Focus, beard": True, "1boy, solo, hat": True, "1boy, red hair": False, "red hair, smile": False, "": False}.items():
+            self.assertEqual(store.man(text), want, text)
+
+    def test_shared_prompt_of_a_man(self):
+        c, n = mix.shared("noir", "sfw")
+        full, neg = store.final_prompt("adult man, beard, black suit", c, n)
+        for x in ("1boy", "solo", "adult man", "(mature male:1.2)", "beard"):
+            self.assertIn(x, full.split(", "))
+        self.assertNotRegex(full, r"1girl|woman|female|long gloves|victory rolls|revealing")
+        self.assertNotIn("1boy", neg.split(", "))
+        self.assertIn("childlike", neg)
+        woman = store.final_prompt("red hair", c, n)
+        self.assertIn("1girl, solo, adult woman", woman[0])
+        self.assertIn("1boy", woman[1])
+        with self.assertRaises(store.Problem):
+            store.final_prompt("adult man, young boy", c, n)
+
+    def test_men_and_women_keep_their_own_outfits(self):
+        d = mix.data()
+        men = {n for n, p in d.people.items() if p["man"]}
+        self.assertGreater(len(men), 100)
+        for t in store.themes():
+            for man in (True, False):
+                self.assertTrue(all((mix.base(n) in men) == man for n in mix.outfits(t, "sfw", man)), t)
+        m = mix.mix("", "pirate", "nsfw", text="adult man, red hair")
+        self.assertTrue(m["man"] and m["lent"] and m["scene"])
+
+    def test_names_and_movements(self):
+        import animate
+        self.assertIn(store.random_name(man=True).split()[0].lower(), store.MEN)
+        self.assertEqual(animate._his("An adult woman. She turns her head and winks with her eyes; it suits her."), "An adult man. He turns his head and winks with his eyes; it suits him.")
+
+
+class Backgrounds(unittest.TestCase):
+    def test_every_theme_has_its_own(self):
+        rows = wall.scenes()
+        for t in store.themes():
+            self.assertGreaterEqual(sum(t in x["themes"] for x in rows), 3, t)
+        self.assertTrue(all("pirate" in x["themes"] for x in wall.fitting("pirate_queens", rows)))
+        self.assertTrue(all(not x["themes"] for x in wall.fitting("zebra", rows)))
+        self.assertTrue(all(x["themes"] for x in wall.offered() if x["name"] in ("Saloon", "Oasis", "Bakery kitchen")))
+
+    def test_the_list_that_comes_back_is_the_same(self):
+        with open(os.path.join(HOME, "prompts", "backgrounds.txt"), encoding="utf8") as f:
+            self.assertEqual(f.read(), wall.READY)
+
+
 class FindByTags(unittest.TestCase):
     HAVE = {"a": {"long red hair", "glasses", "witch hat"}, "b": {"red hair", "holding bow (weapon)"}, "c": {"blue hair", "glasses", "chat"}}
 

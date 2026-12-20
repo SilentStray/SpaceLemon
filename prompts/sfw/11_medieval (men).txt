@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of medieval for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Roland Ironvale | medieval knight, serious, standing, holding sword, chainmail, blue tabard, grey cape
+Gideon Oakhart | medieval blacksmith, grin, holding hammer, brown tunic, leather apron, black trousers, boots
+Tristan Larkson | medieval bard, happy, playing lute, green tunic, red cloak, feathered hat, brown boots

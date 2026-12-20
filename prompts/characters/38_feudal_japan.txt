@@ -1,0 +1,14 @@
+# The characters of feudal_japan: who they are and how they look, without clothes or pose.
+# Name, job | look
+
+--- CHARACTERS ---
+Akane Morisato, samurai | blue hair, medium hair, curly hair, hair between eyes, blue eyes, tan, curvy, long eyelashes
+Shizuka Hanamori, tea master | red hair, long hair, hime cut, parted bangs, grey eyes, dark skin, tall female, mole under eye
+Kaede Tsukihara, kunoichi | brown hair, long hair, twin braids, parted bangs, blue eyes, tan, curvy, thick thighs, freckles
+Yukiko Arashi, archer | black hair, hair bun, sidelocks, hair between eyes, red eyes, pale skin, slim
+Chiyo Fujimura, dancer | purple hair, long hair, wavy hair, blunt bangs, red eyes, dark skin, athletic, freckles
+Hotaru Izumi, lantern maker | red hair, long hair, high ponytail, parted bangs, red eyes, fair skin, curvy, thick thighs, freckles
+Midori Kazehaya, wandering swordswoman | black hair, long hair, wavy hair, swept bangs, grey eyes, dark skin, tall female, mole under eye
+Sayuri Tachibana, court lady | orange hair, hair bun, sidelocks, hair between eyes, purple eyes, dark skin, athletic, freckles
+Natsumi Kurogane, blacksmith | orange hair, medium hair, curly hair, hair between eyes, blue eyes, dark skin, curvy, thick thighs, beauty mark
+Reika Shirogane, shrine keeper | pink hair, medium hair, side braid, swept bangs, purple eyes, fair skin, athletic

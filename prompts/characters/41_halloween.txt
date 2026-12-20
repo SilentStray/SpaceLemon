@@ -1,0 +1,14 @@
+# The characters of halloween: who they are and how they look, without clothes or pose.
+# Name, job | look
+
+--- CHARACTERS ---
+Morwenna Hexley, witch | purple hair, medium hair, side braid, swept bangs, amber eyes, dark skin, curvy
+Carmilla Nightvale, vampire | green hair, short hair, bob cut, swept bangs, red eyes, fair skin, slim, fangs
+Pippa Lanternjack, pumpkin queen | silver hair, medium hair, side braid, parted bangs, brown eyes, dark skin, tall female
+Isolde Graves, ghost bride | silver hair, hair bun, sidelocks, parted bangs, brown eyes, tan, curvy, thick thighs, beauty mark
+Ravenna Cobweb, spider sorceress | brown hair, hair bun, sidelocks, parted bangs, blue eyes, tan, tall female
+Scarlett Boneyard, skeleton dancer | brown hair, long hair, wavy hair, blunt bangs, green eyes, fair skin, curvy, freckles
+Luna Howlett, werewolf | black hair, medium hair, side braid, blunt bangs, amber eyes, tan, athletic, wolf ears, wolf tail
+Elvira Coffinwood, undertaker | pink hair, medium hair, curly hair, hair between eyes, blue eyes, dark skin, curvy, thick thighs
+Trixie Candycorn, candy seller | green hair, long hair, high ponytail, swept bangs, red eyes, fair skin, curvy, thick thighs
+Zelda Mistmoor, fortune teller | red hair, medium hair, side braid, swept bangs, purple eyes, fair skin, slim

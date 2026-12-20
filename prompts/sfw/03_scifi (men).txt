@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of scifi for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Cyrus Novak | starship captain, confident smile, crossed arms, white and cyan uniform, long coat, black boots
+Ezra Quantrell | space engineer, grin, holding wrench, orange jumpsuit, tool belt, black gloves, boots
+Magnus Voidwalker | space marine, serious, standing, holding helmet under arm, grey futuristic armor, blue cape

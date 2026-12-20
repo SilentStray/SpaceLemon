@@ -1,0 +1,7 @@
+# The men of pirate: who they are and how they look, without clothes or pose.
+# Name, job | look. The look of a man has adult man in it
+
+--- CHARACTERS ---
+Percival Saltbeard, captain | adult man, male focus, grey hair, short hair, undercut, grey eyes, pale skin, beard, slim, glasses
+Rafael Stormtide, navigator | adult man, male focus, white hair, long hair, parted bangs, grey eyes, fair skin, clean-shaven, tall male, broad shoulders
+Rufus Cannonby, gunner | adult man, male focus, white hair, medium hair, curly hair, amber eyes, dark skin, beard, toned male, glasses

@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of noir for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Vincent Graymoor | noir detective, serious, adjusting hat, beige trench coat, grey fedora, white shirt, black necktie
+Raymond Castellane | nightclub owner, smirk, holding cane, black pinstripe suit, red necktie, black shoes
+Desmond Harlow | jazz pianist, closed eyes, hand on own chin, white dinner jacket, black bow tie, black trousers

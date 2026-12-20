@@ -1,0 +1,8 @@
+# Outfits, expressions and poses of winter_holiday for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Nicholas Frostbeard | gift bringer, laughing, holding sack over shoulder, red santa suit, white fur trim, santa hat, black boots
+Bjorn Snowfell | ski instructor, grin, holding ski poles, red ski jacket, black ski pants, goggles on head, gloves
+Jack Pinecrest | lumberjack, confident smile, holding axe over shoulder, plaid shirt, fur-lined vest, blue jeans, brown boots, beanie
+Emmett Cocoabrook | cabin host, gentle smile, holding mug, white knitted sweater, grey trousers, red scarf

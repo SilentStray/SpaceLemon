@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of mom_wife for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Patrick Hearthwell | house husband, happy, holding frying pan, pink apron, white shirt, rolled up sleeves, beige trousers, slippers
+Warren Gardenby | home gardener, light smile, holding watering can, green apron, plaid shirt, blue jeans, rubber boots
+Nathaniel Homestead | family cook, gentle smile, holding casserole dish, blue cardigan, white t-shirt, oven mitts, grey trousers

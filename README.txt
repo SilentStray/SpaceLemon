@@ -41,6 +41,8 @@ Create   Make new characters, one or several at once. They go into the library w
            Existing   click the card to see all characters with their faces. Search by name, theme, or only those with a picture
            New        invent a character
            Several    many pictures in one go
+         Men: New, then Man. They have looks, outfits and poses of their own, and their own files: "02_fantasy (men).txt". What
+         makes somebody a man are the words adult man in the look. Their outfits are for sfw; other ratings use the same ones.
          Then choose the theme, rating and outfit. Any of them go together. When you choose a character, their own theme is chosen
          too. If you had chosen another theme, that one stays. New characters
          that you keep join the lists, so you can mix them too.
@@ -145,7 +147,8 @@ Sheets   Make a character sheet from a theme, then print or export it. Click a c
 Wallpaper  Draws a character from the library with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
          the looks and clothes of the library picture and gets a new pose. Check the draft, press Finish, then save it.
-         prompts\backgrounds.txt has the list. Name [themes] | tags. "Fits the theme" uses the themes between the brackets.
+         prompts\backgrounds.txt has the list. Name [themes] | tags. The themes between the brackets
+         decide for which characters it is offered, here and in Create.
 Detailers  The close-up repairs done when a character is finished. Switch them on or off, change their order and strength,
          or add your own with a YOLO detection model (.pt). Only add files from a source you trust.
 Advanced  Another model instead of WAI Illustrious v16.0, which the app is designed for, Set up models, and LoRAs: switch them on, set the strength, the

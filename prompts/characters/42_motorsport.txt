@@ -1,0 +1,14 @@
+# The characters of motorsport: who they are and how they look, without clothes or pose.
+# Name, job | look
+
+--- CHARACTERS ---
+Danica Redline, racing driver | blonde hair, medium hair, side braid, swept bangs, grey eyes, tan, curvy
+Roxanne Torque, mechanic | blonde hair, short hair, bob cut, blunt bangs, amber eyes, dark skin, tall female
+Simone Apexford, team principal | brown hair, hair bun, sidelocks, hair between eyes, red eyes, tan, athletic, freckles
+Kira Burnout, drift racer | green hair, long hair, twin braids, parted bangs, brown eyes, dark skin, curvy, thick thighs, beauty mark
+Valentina Corsa, motorcycle racer | silver hair, medium hair, curly hair, swept bangs, grey eyes, dark skin, slim
+Joanna Pitlane, pit crew | orange hair, long hair, wavy hair, hair between eyes, purple eyes, dark skin, curvy, thick thighs, freckles
+Mika Turbo, kart champion | pink hair, long hair, twin braids, parted bangs, blue eyes, tan, athletic, beauty mark
+Bridget Checkers, race starter | blue hair, long hair, twin braids, swept bangs, grey eyes, pale skin, athletic, beauty mark
+Leona Rallystone, rally co-driver | black hair, long hair, high ponytail, parted bangs, amber eyes, tan, athletic, mole under eye
+Paige Throttle, race commentator | red hair, long hair, twin braids, parted bangs, grey eyes, fair skin, curvy, thick thighs, freckles

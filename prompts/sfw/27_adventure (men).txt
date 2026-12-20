@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of adventure for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Callum Trailford | explorer, grin, holding map, brown leather jacket, beige shirt, fedora, khaki trousers, brown boots
+Nikolai Peakov | mountaineer, determined, standing, holding ice axe, orange jacket, climbing harness, black pants, hiking boots
+Arthur Relicson | archaeologist, curious, on one knee, holding brush, white shirt, rolled up sleeves, suspenders, khaki pants

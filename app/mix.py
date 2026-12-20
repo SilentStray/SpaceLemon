@@ -29,6 +29,7 @@ LOOK = re.compile(r"^(?!(?:showing|blowing|playing|spreading|holding|touching|gr
     r"\(?(?:(?:huge|large|medium|small|gigantic|big|flat|perky|sagging|heavy|massive|enormous|saggy) )?breasts(?::[\d.]+)?\)?|flat chest",
     r"(?:(?:very )?dark|pale|tanned|olive|light|fair|brown|colored|blue|green|gr[ea]y|red|purple|pink|white|golden)[ -](?:skin|skinned)(?: female)?|tan|tanned|freckles|body freckles|beauty mark|mole(?: .*)?|facial mark|forehead mark|scar(?: .*)?|"
     r"(?!.*pubic)(?:[\w]+ )*tattoos?|birthmark|vitiligo|gyaru|kogal",
+    r"adult man|male focus|mature male|old man|(?:muscular|toned|tall|slim) male|(?:large )?pectorals|(?:(?:full|short|long|thick|neat|trimmed|braided|grey|white|black|brown|red|blonde) )*(?:beard|mustache|goatee|stubble|sideburns)|facial hair|clean-shaven|bald|"
     r"curvy|thick thighs|wide hips|plump|muscular(?: female)?|toned|abs|slim|slender|petite|tall(?: female)?|narrow waist|chubby|voluptuous|hourglass figure|athletic|skinny|(?:big|huge|large) ass|bubble butt|broad shoulders|mature female|thick eyebrows|long legs|(?:thick|full) lips",
     r"(?:pointy|elf|long pointy|cat|fox|wolf|rabbit|bunny|dog|cow|horse|mouse|tiger|lion|bear|raccoon|sheep|goat|deer|animal|squirrel|dragon|leopard) ears|(?:[\w-]+ )*(?:horns?|antlers|halo)|fangs?|(?:[\w-]+ )*tails?|(?!.*(?:like|arms)\b)(?:[\w-]+ )*wings|scales|gills|"
     r"glasses|round eyewear|(?:semi-rimless|black-framed) eyewear|eyepatch|(?:prosthetic|mechanical) arms?|cyborg",
@@ -77,9 +78,16 @@ def _read(path, stamp):
     return rows, {k: " ".join(v).strip().strip(",") for k, v in parts.items()}
 
 
+MEN = re.compile(r" \(men\)$", re.I)  # "02_fantasy (men).txt" belongs to fantasy as well. Who is a man is told by the look, not by the file
+
+
+def for_men(file):
+    return bool(MEN.search(os.path.splitext(file)[0]))
+
+
 def theme_of(file, rating=""):
     ends = "|".join(re.escape(x) for x in (rating, *store.RATINGS[::-1]) if x)
-    return re.sub(r"^\d+_", "", re.sub(f"_({ends})$", "", os.path.splitext(file)[0], flags=re.I))
+    return re.sub(r"^\d+_", "", re.sub(f"_({ends})$", "", MEN.sub("", os.path.splitext(file)[0]), flags=re.I))
 
 
 def _files():
@@ -153,6 +161,8 @@ class Data:
                     p["look"] = ", ".join([*tags(p["look"]), *(x for x in mine if x not in tags(p["look"]))])
                     rows[name] = ", ".join(x for x in tags(text) if x not in mine)
         self.scenes = {k: v for k, v in self.scenes.items() if v}
+        for p in self.people.values():
+            p["man"] = store.man(p["look"])
 
 
 _last, _looked = (None, None), -9.0
@@ -184,20 +194,26 @@ def shared(theme, rating):
     return common, negative
 
 
-def outfits(theme, rating):
-    """{name: outfit} of a theme. A rating that has none for it uses the sfw ones."""
+def own_outfits(theme, rating, man=False):
+    """{name: outfit} that the lists have for this theme and rating: those of the men, or those of the women."""
     d = data()
-    return d.scenes.get((theme, rating)) or d.scenes.get((theme, "sfw")) or {}
+    return {n: x for n, x in d.scenes.get((theme, rating), {}).items() if d.people.get(base(n), {}).get("man", False) == man}
+
+
+def outfits(theme, rating, man=False):
+    """{name: outfit} of a theme. A rating that has none for it uses the sfw ones."""
+    return own_outfits(theme, rating, man) or own_outfits(theme, "sfw", man)
 
 
 def outfit(name, theme, rating, want="", look=""):
     """(whose, outfit). An outfit of somebody else brings what belongs to its role, such as the ears of an elf, unless the look has its own. want: '' is her own, if she has one in this theme, otherwise a new one; 'auto': a new one, made from the words of the theme ('auto:7' gives number 7 again);
     'random': the one of somebody else; or the name of somebody."""
-    pool = outfits(theme, rating)
+    man = store.man(look or data().people.get(name, {}).get("look"))
+    pool = outfits(theme, rating, man)
     got = ""
     if want.startswith("auto") and want not in pool or not want and name not in pool or not pool:
         got = want if re.fullmatch(r"auto:\d{1,9}", want) else f"auto:{random.randrange(1, 10 ** 9)}"
-        who, scene = invent.make(theme, rating, got[5:])
+        who, scene = invent.make(theme, rating, got[5:], man)
     else:
         who = want if want in pool else name if not want else random.choice([n for n in pool if base(n) in store.people_of(store.current())] or list(pool))
         scene = pool[who]
@@ -235,8 +251,9 @@ def label(name, theme, rating, d=None):
 def mix(name, theme, rating, want="", text="", whole=False):
     """text: the prompt of a new character, instead of a name. whole: it still has clothes and a pose in it, that make way for the outfit."""
     common, negative = shared(theme, rating)
-    pool = outfits(theme, rating)
-    out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": (theme, rating) not in data().scenes, "label": "",
+    man = store.man(data().people.get(name, {}).get("look") if name else text)
+    pool = outfits(theme, rating, man)
+    out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": not own_outfits(theme, rating, man), "man": man, "label": "",
            "outfits": [{"name": n, "job": data().people.get(base(n), {}).get("job", "")} for n in pool]}
     if name:
         p = person(name)
@@ -249,10 +266,10 @@ def mix(name, theme, rating, want="", text="", whole=False):
 
 
 # ---------------------------------------------------------------- writing
-def _add(folder, theme, line, head, rating=""):
+def _add(folder, theme, line, head, rating="", man=False):
     d = os.path.join(store.settings()["prompts"], folder)
     os.makedirs(d, exist_ok=True)
-    f = next((x for x in sorted(os.listdir(d)) if x.lower().endswith(".txt") and x.lower() != "rating.txt" and theme_of(x, rating) == theme), f"{theme}.txt")
+    f = next((x for x in sorted(os.listdir(d)) if x.lower().endswith(".txt") and x.lower() != "rating.txt" and theme_of(x, rating) == theme and for_men(x) == man), f"{theme}{' (men)' if man else ''}.txt")
     p, lines = os.path.join(d, f), []
     if os.path.exists(p):
         with open(p, encoding="utf-8-sig") as t:
@@ -283,9 +300,9 @@ def learn(name, theme, rating, prompt, job=""):
         look, scene = split(store.booru(prompt).replace("|", " "), name)
         if not look:
             return False
-        _add("characters", theme, f"{name}{', ' + job if job else ''} | {look}", "--- CHARACTERS ---")
+        _add("characters", theme, f"{name}{', ' + job if job else ''} | {look}", "--- CHARACTERS ---", man=store.man(look))
         if scene:
-            _add(rating, theme, f"{name} | {scene}", "--- OUTFITS ---", rating)
+            _add(rating, theme, f"{name} | {scene}", "--- OUTFITS ---", rating, store.man(look))
     return True
 
 
@@ -301,7 +318,7 @@ def export(to):
     d, names = data(), {}
     for kind, f, _, _ in _files():
         if kind not in KEEP and f.lower() != "rating.txt":
-            names.setdefault(theme_of(f, kind), re.sub(f"_{re.escape(kind)}$", "", f[:-4], flags=re.I))
+            names.setdefault(theme_of(f, kind), re.sub(f"_{re.escape(kind)}$", "", MEN.sub("", f[:-4]), flags=re.I))
     def put(folder, file, text):
         os.makedirs(os.path.join(to, folder), exist_ok=True)
         with open(os.path.join(to, folder, file), "x", encoding="utf8") as out:

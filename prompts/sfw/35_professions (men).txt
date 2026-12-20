@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of professions for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Theodore Mercywell | surgeon, gentle smile, crossed arms, blue scrubs, white lab coat, stethoscope, name tag
+Noah Blazeworth | firefighter, determined, holding helmet under arm, yellow firefighter jacket, black trousers, black boots
+Simon Gavelton | lawyer, confident smile, holding briefcase, charcoal suit, blue necktie, white shirt, black shoes

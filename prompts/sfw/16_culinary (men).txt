@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of culinary for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Matteo Basilico | chef, confident smile, crossed arms, white chef jacket, chef hat, red neckerchief, black trousers
+Hugo Crumbwell | baker, happy, holding bread, white shirt, rolled up sleeves, beige apron, flat cap
+Soren Saltmarsh | sushi chef, serious, holding kitchen knife, blue chef uniform, white headband, black apron

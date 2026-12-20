@@ -1,0 +1,14 @@
+# The characters of roaring_twenties: who they are and how they look, without clothes or pose.
+# Name, job | look
+
+--- CHARACTERS ---
+Vivienne Goldleaf, flapper | brown hair, medium hair, side braid, swept bangs, brown eyes, pale skin, curvy, thick thighs
+Josephine Larkspur, jazz singer | orange hair, medium hair, curly hair, parted bangs, grey eyes, dark skin, curvy, thick thighs
+Dorothea Quill, reporter | green hair, medium hair, side braid, blunt bangs, red eyes, dark skin, slim, mole under eye
+Mabel Fairbanks, pilot | purple hair, medium hair, curly hair, parted bangs, grey eyes, pale skin, athletic, freckles
+Lucille Ravenscourt, casino owner | brown hair, medium hair, curly hair, blunt bangs, amber eyes, tan, curvy, thick thighs, freckles
+Harriet Bloomsbury, bartender | pink hair, long hair, high ponytail, parted bangs, blue eyes, tan, athletic, mole under eye
+Estelle Marchetti, film star | blonde hair, long hair, high ponytail, blunt bangs, blue eyes, fair skin, curvy, thick thighs, beauty mark
+Winifred Sharpe, private investigator | blonde hair, medium hair, curly hair, hair between eyes, blue eyes, fair skin, slim, beauty mark
+Opal Rutherford, golfer | green hair, medium hair, side braid, hair between eyes, brown eyes, pale skin, curvy, thick thighs
+Cordelia Vance, art deco dancer | green hair, short hair, bob cut, parted bangs, blue eyes, tan, curvy, thick thighs, freckles

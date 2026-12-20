@@ -204,7 +204,7 @@ async def set_loras(request):
 
 @routes.get("/api/wallpapers")
 async def wallpapers(request):
-    return web.json_response({"saved": await work(wall.saved), "scenes": await work(wall.scenes), "shapes": [{"name": n, "sizes": [{"w": w, "h": h, "note": t} for w, h, t in s]} for n, s in wall.SIZES]})
+    return web.json_response({"saved": await work(wall.saved), "scenes": await work(wall.offered), "shapes": [{"name": n, "sizes": [{"w": w, "h": h, "note": t} for w, h, t in s]} for n, s in wall.SIZES]})
 
 
 @routes.post("/api/wallpapers")
@@ -256,7 +256,7 @@ async def option(request):
 async def setup(request):
     """What the screens need once at the start."""
     s = await work(store.settings)
-    return web.json_response({"ratings": await work(store.ratings), "template": s["template"], "standard": store.TEMPLATE, "theme_template": s["theme_template"], "theme_standard": store.THEME_TEMPLATE, "scenes": await work(wall.scenes),
+    return web.json_response({"ratings": await work(store.ratings), "template": s["template"], "standard": store.TEMPLATE, "template_man": s["template_man"], "standard_man": store.TEMPLATE_MAN, "theme_template": s["theme_template"], "theme_standard": store.THEME_TEMPLATE, "scenes": await work(wall.offered),
                               "sizes": [{"name": k, "w": w, "h": h, "note": sheets.cricut_note({"name": k})} for k, (w, h) in sheets.SIZES.items()]})
 
 
@@ -273,7 +273,7 @@ async def template(request):
         raise store.Problem("The template is empty.")
     if store.YOUNG.search(store.booru(t)):
         raise store.Problem("The template has a word for a child or teenager. These characters are adults only, so take it out.")
-    await work(partial(store.save_settings, **{"theme_template" if theme else "template": t}))
+    await work(partial(store.save_settings, **{"theme_template" if theme else "template_man" if r.get("man") else "template": t}))
     return web.json_response({"template": t})
 
 
@@ -281,7 +281,7 @@ async def template(request):
 async def name(request):
     n, names = max(1, min(50, int(request.query.get("n") or 1))), []
     for _ in range(n):
-        names.append(await work(store.random_name, names))
+        names.append(await work(store.random_name, names, request.query.get("man") == "1"))
     return web.json_response({"name": names[0], "names": names})
 
 
@@ -388,7 +388,7 @@ async def save_theme(request):
 
 @routes.get("/api/people")
 async def people(request):
-    return web.json_response([{k: p[k] for k in ("name", "theme", "job")} for p in (await work(lambda: store.people_of(store.current()))).values()])
+    return web.json_response([{k: p[k] for k in ("name", "theme", "job", "man")} for p in (await work(lambda: store.people_of(store.current()))).values()])
 
 
 @routes.get("/api/mix")

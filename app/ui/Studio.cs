@@ -73,7 +73,7 @@ partial class Studio : Window
     public static Studio Me;
     public string View = "create"; public List<LibItem> Lib = new List<LibItem>(); public List<Job> Jobs = new List<Job>(), Fix = new List<Job>(); public List<Sheet> Sheets = new List<Sheet>(); public Sheet Sheet;
     public List<string> Ratings = new List<string>(); public SortedDictionary<string, string> Themes = new SortedDictionary<string, string>(StringComparer.Ordinal); public bool Ready, Preview = true, Review = true, Crop, Play = true;
-    string template = "", standard = "", themeTemplate = "", themeStandard = "", pick; List<SizeRow> sizes = new List<SizeRow>(); readonly Dictionary<string, Form> forms = new Dictionary<string, Form>(); readonly Dictionary<string, string> redo = new Dictionary<string, string>(); readonly HashSet<string> ticks = new HashSet<string>();
+    string template = "", standard = "", templateMan = "", standardMan = "", themeTemplate = "", themeStandard = "", pick; List<SizeRow> sizes = new List<SizeRow>(); readonly Dictionary<string, Form> forms = new Dictionary<string, Form>(); readonly Dictionary<string, string> redo = new Dictionary<string, string>(); readonly HashSet<string> ticks = new HashSet<string>();
     readonly Dictionary<string, PromptInfo> prompts = new Dictionary<string, PromptInfo>(); readonly HashSet<Action> live = new HashSet<Action>(); readonly Dictionary<string, double> scrolls = new Dictionary<string, double>();
     readonly StackPanel nav = new StackPanel { Orientation = Orientation.Horizontal }; readonly Grid root = new Grid(); readonly ContentControl left = new ContentControl(), centre = new ContentControl(), right = new ContentControl(); readonly Border leftBox, rightBox; readonly ColumnDefinition leftCol = new ColumnDefinition(), rightCol = new ColumnDefinition();
     readonly Border toast; readonly DispatcherTimer toastTimer = new DispatcherTimer(); readonly Button engineButton; readonly DockPanel header; readonly Dictionary<string, CheckBox> switches = new Dictionary<string, CheckBox>();
@@ -120,7 +120,7 @@ partial class Studio : Window
         say("Starting the app");
         try { await Program.StartUp(); } catch (Problem e) { Trouble(e.Message); return; }
         say("Opening your library");
-        var setup = await Api.Get<Setup>("/api/setup"); Ratings = setup.ratings; template = setup.template; standard = setup.standard; themeTemplate = setup.theme_template; themeStandard = setup.theme_standard; sizes = setup.sizes; Scenes = setup.scenes ?? new List<Scene>();
+        var setup = await Api.Get<Setup>("/api/setup"); Ratings = setup.ratings; template = setup.template; standard = setup.standard; templateMan = setup.template_man; standardMan = setup.standard_man; themeTemplate = setup.theme_template; themeStandard = setup.theme_standard; sizes = setup.sizes; Scenes = setup.scenes ?? new List<Scene>();
         editor = new Editor(this); detailers = new Detailers(this);
         await Task.WhenAll(LoadLibs(), LoadLib(), LoadSheets()); await LoadThemes(); say("Checking the model files"); await LoadFiles(); if (!files.ready) View = "setup"; await Poll(); Started = true; say("Ready"); Render();
     }
@@ -473,15 +473,18 @@ partial class Studio : Window
     /// What the server gets
     public string SceneText() { if (Back != "own") return Back == "" || Back == "auto" ? Back : Scenes.FirstOrDefault(x => x.name == Back)?.prompt ?? BackText; if (BackText.Trim() == "") throw new Problem("Describe the background first, or choose another one."); return BackText.Trim(); }
     /// The background a picture was made with, back in the form
-    public void UseScene(string text) { text = text ?? ""; var known = Scenes.FirstOrDefault(x => x.prompt == text); Back = text == "" ? "" : known?.name ?? "own"; if (text != "" && known == null) BackText = text; }
+    /// The backgrounds that belong to all of these themes
+    public static List<Scene> ScenesOf(List<Scene> all, IEnumerable<string> themes) { var want = themes.ToList(); return all.Where(x => want.All(t => x.themes.Contains(t))).ToList(); }
+    public void UseScene(string text, string theme) { text = text ?? ""; var known = ScenesOf(Scenes, new[] { theme }).FirstOrDefault(x => x.prompt == text); Back = text == "" ? "" : known?.name ?? "own"; if (text != "" && known == null) BackText = text; }
     /// Background and cropping belong together: a picture with a background always shows the whole character
-    FrameworkElement BackField()
+    FrameworkElement BackField(params string[] themes)
     {
+        var fit = ScenesOf(Scenes, themes); if (Back != "" && Back != "auto" && Back != "own" && !fit.Any(x => x.name == Back)) Back = "auto"; // another theme was chosen since
         var crop = Tick("Allow cropping", false, v => { if (Back != "") return; Crop = v; Run(() => Api.Do("/api/option", new { key = "crop", value = v })); }, "On: a character that runs off the picture is kept, with a straight edge where it was cut off. Off: the prompt asks for the whole body, and a character that is still cut off is completed, or drawn again if too much is missing");
         var why = Soft("Off with a background: the prompt asks for the whole character."); var own = Field("Background in words", Area(BackText, 2, v => BackText = v, "For example: city, night, neon lights, rain"), "Short words separated by commas. {rain|snow} picks one at random");
         void show() { bool was = Crop; crop.IsEnabled = Back == ""; crop.IsChecked = Back == "" && was; Crop = was; why.Visibility = Back == "" ? Visibility.Collapsed : Visibility.Visible; own.Visibility = Back == "own" ? Visibility.Visible : Visibility.Collapsed; }
-        var pick = Pick(new[] { ("", "None: cut out, transparent"), ("auto", "Fits the theme") }.Concat(Scenes.Select(x => (x.name, x.name))).Concat(new[] { ("own", "Write my own") }), Back == "" || Back == "auto" || Back == "own" || Scenes.Any(x => x.name == Back) ? Back : Back = "", v => { Back = v; show(); }, "Background");
-        show(); return Col(10, Line("Background", pick, "None gives a cut-out character for sheets and stickers. With a background the character is drawn in a complete scene, and the picture is saved whole."), own, crop, why);
+        var pick = Pick(new[] { ("", "None: cut out, transparent"), ("auto", "Fits the theme") }.Concat(fit.Select(x => (x.name, x.name))).Concat(new[] { ("own", "Write my own") }), Back, v => { Back = v; show(); }, "Background");
+        show(); return Col(10, Line("Background", pick, "None gives a cut-out character for sheets and stickers. The list has the backgrounds that belong to the theme. With a background the character is drawn in a complete scene, and the picture is saved whole."), own, crop, why);
     }
     public string FaceLevel = "normal"; public bool SameClothes = true;
     FrameworkElement ClothesField(MixInfo c, bool redraw)
@@ -532,19 +535,19 @@ partial class Studio : Window
         bool isOld = old != null; TextBox seed = Box(v.seed, x => v.seed = x);
         var amount = Field("How much to change: 0.3 a little, 0.5 clearly, 0.7 a lot", Box(v.amount, x => v.amount = x)); amount.Visibility = v.mode == "redraw" ? Visibility.Visible : Visibility.Collapsed;
         var stand = PoseField(() => v.pose, x => v.pose = x, old); stand.Visibility = v.mode == "redraw" ? Visibility.Collapsed : Visibility.Visible;
-        var shape = ShapeField(); shape.Visibility = stand.Visibility; var back = BackField(); back.Visibility = stand.Visibility;
+        var shape = ShapeField(); shape.Visibility = stand.Visibility; var back = BackField(string.IsNullOrEmpty(theme) ? new string[0] : new[] { theme }); back.Visibility = stand.Visibility;
         var many = Box(v.count, x => v.count = x); many.Width = 60; many.HorizontalAlignment = HorizontalAlignment.Left; AutomationProperties.SetName(many, "How many pictures");
         var begin = !isOld ? null : Line("Start from", Pick(new[] { ("new", "Scratch: a new picture"), ("redraw", "This picture, with changes") }, v.mode, x => { v.mode = x; amount.Visibility = x == "redraw" ? Visibility.Visible : Visibility.Collapsed; back.Visibility = shape.Visibility = stand.Visibility = x == "redraw" ? Visibility.Collapsed : Visibility.Visible; }, "Start from"));
         var more = new Expander { Header = isOld ? "More options" : "Advanced: seed, shared prompt, negative prompt", IsExpanded = v.open, Content = Col(isOld ? FaceField(faceName ?? "", faceImg) : null, isOld ? begin : null, isOld ? amount : null, isOld ? back : null, isOld ? shape : null, isOld ? stand : null, Field("Seed (empty: random)", seed, "The number behind the randomness. The same seed and prompt give the same picture. Leave it empty for something new."), p.seed != null ? Bar(B($"Use this picture's seed ({p.seed})", () => seed.Text = p.seed.ToString(), "plain")) : null, Field("Shared prompt", Area(v.common, 4, x => v.common = x), "Added to every picture with this rating: the drawing style and the background. {prompt} marks where the prompt above goes."), Field("Negative prompt", Area(v.negative, 5, x => v.negative = x), "What should not be in the picture."), extra) };
         more.Expanded += (s, e) => v.open = true; more.Collapsed += (s, e) => v.open = false;
         return Col(10, p.source == "none" ? Note("This picture has no saved prompt. Write one to make a new version.") : null, isOld ? null : H3(fresh ? "3. Describe the character" : "3. Check the prompt"), Field("Prompt", Area(v.prompt, 5, x => v.prompt = x), "Short words separated by commas: hair, eyes, clothes, expression, pose. Suggestions appear while you type."),
-            fresh ? Bar(B("Save as my template", async () => { template = (await Api.Post<Named>("/api/template", new { text = v.prompt })).template; Toast("Saved as your template."); }, "plain", "New characters start with this prompt from now on"), B("Load my template", () => { if (MayReplace(v.prompt)) { v.prompt = template; Render(); } }, "plain"), B("Load standard template", () => { if (MayReplace(v.prompt)) { v.prompt = standard; Render(); } }, "plain")) : null,
+            fresh ? Bar(B("Save as my template", async () => { var t = (await Api.Post<Named>("/api/template", new { text = v.prompt, man = mMan })).template; if (mMan) templateMan = t; else template = t; Toast("Saved as your template."); }, "plain", "New characters start with this prompt from now on"), B("Load my template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? templateMan : template; Render(); } }, "plain"), B("Load standard template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? standardMan : standard; Render(); } }, "plain")) : null,
             isOld ? null : H3("4. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld ? null : ClothesField(worn, true),
             isOld ? null : back, isOld ? null : shape, isOld ? null : stand, isOld ? null : more,
             Bar(Fit(B(Ready ? button : "Engine is starting", async () =>
             {
                 string s = v.seed.Trim(); if (s != "" && !s.All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), rating, v.prompt, v.common, v.negative, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
+                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, v.prompt, v.common, v.negative, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
                 if (!isOld && ForSheet() != null) foreach (var id in made.jobs) placed[id] = mPlace.Value;
                 await Poll(); if (isOld) Render();
             }, "main", null, Ready), button, "Engine is starting"), B("Reset", () => { if (!Dialog.Sure("Put the prompt and options back? What you changed here is lost.", "Reset")) return; forms.Remove(key); Render(); }, "plain", "Puts the prompt and options back")), isOld ? more : null);

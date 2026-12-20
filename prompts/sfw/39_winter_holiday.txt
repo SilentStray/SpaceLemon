@@ -1,0 +1,14 @@
+# Outfits, expressions and poses of winter_holiday, for sfw. Anybody can wear them.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Noelle Frostwick | gift maker, happy, standing, holding gift box, red santa dress, white fur trim, santa hat, black boots
+Ingrid Snowdahl | skier, grin, standing, holding ski poles, blue ski jacket, white ski pants, goggles on head, gloves
+Holly Evergrove | gingerbread baker, smile, holding plate of cookies, green sweater, red apron, plaid skirt
+Petra Winterhall | ice skater, light smile, outstretched arms, standing on one leg, light blue dress, white scarf, ice skates
+Clara Bellweather | carol singer, open mouth, holding songbook, long red coat, white earmuffs, white gloves, brown boots
+Astrid Pinefall | reindeer keeper, gentle smile, walking, holding lantern, brown fur coat, knitted mittens, beanie
+Marnie Coalhearth | cabin host, happy, holding mug, white turtleneck sweater, blue jeans, knitted socks
+Lumi Aurorasdottir | snow queen, confident smile, standing, hand up, long white dress, blue fur cape, silver crown
+Tilly Garland | tree decorator, curious, arms up, holding christmas ornament, striped sweater, green overalls, santa hat
+Greta Sleighwood | sled driver, determined, hands on own hips, standing, red parka, black pants, fur hat, snow boots

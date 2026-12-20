@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of steampunk for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Cedric Cogsworth | steampunk inventor, curious, holding pocket watch, brown waistcoat, white shirt, rolled up sleeves, goggles on head, brown trousers
+Edmund Brassfield | airship captain, confident smile, adjusting hat, long brown coat, top hat, grey trousers, black boots
+Tobias Gearheart | steampunk mechanic, grin, holding wrench, leather apron, striped shirt, suspenders, work gloves

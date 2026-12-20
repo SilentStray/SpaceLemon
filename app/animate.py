@@ -211,7 +211,15 @@ def _item(f):
 
 def suggest(f, r):
     """The prompt for one picture. r: auto = "own" or "other" for a movement that suits it, or text = the words of the person; seconds, loop."""
-    return check(wan.write(**ask(f, r)))
+    text = check(wan.write(**ask(f, r)))
+    return _his(text) if store.man(_prompt(f)["prompt"]) else text
+
+
+def _his(text):
+    """The movements are written about women: the same about a man."""
+    for a, b in ((r"\bshe\b", "he"), (r"\bherself\b", "himself"), (r"\bhers\b", "his"), (r"\bher(?=\s+(?!and\b|with\b|to\b|in\b|from\b|as\b|on\b|at\b|while\b)\w)", "his"), (r"\bher\b", "him"), (r"\bwoman\b", "man")):
+        text = re.sub(a, lambda m: b.capitalize() if m[0][0].isupper() else b, text, flags=re.I)
+    return text
 
 
 def _words(f, other=False):
@@ -224,7 +232,7 @@ def _words(f, other=False):
     if other and x["rating"] == "sfw":  # another movement that suits this picture, not the pose of somebody else
         return [], True
     if not words:
-        pool = [w for w in (_acts(s) for s in mix.outfits(x["theme"], x["rating"]).values()) if w and set(w) != set(mine)]
+        pool = [w for w in (_acts(s) for s in mix.outfits(x["theme"], x["rating"], store.man(p["prompt"])).values()) if w and set(w) != set(mine)]
         words = random.choice(pool) if pool else mine
     return words, own
 
@@ -252,8 +260,10 @@ def job(f, r):
     p = _prompt(f)
     clothes = wear.parts(p["prompt"])[0] if p["source"] in ("picture", "list") else []
     text = suggest(f, r) if r.get("auto") or r.get("improve") else check(r.get("text"))
-    done = text.startswith("An adult woman")  # says what she wears already
+    done = text.startswith(("An adult woman", "An adult man"))  # says what she wears already
     more = [adds(x["rating"]), "She wears: " + ", ".join(clothes) + "." if clothes and not done else ""]
+    if store.man(p["prompt"]):
+        text, more = _his(text) if re.search(r"\bman\b", _his(text), re.I) else "An adult man. " + _his(text), [_his(y) for y in more]
     check(" ".join(more) or "-")
     return {"kind": "anim", "adds": " ".join(y for y in more if y), "library": store.current()["id"], "old": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"], "stem": _job(f)["stem"] if _job(f) else os.path.splitext(os.path.basename(path))[0],
             "prompt": text, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],

@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of gothic for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Lucian Darkmere | gothic nobleman, light smile, standing, holding wine glass, black tailcoat, red waistcoat, white cravat, black boots
+Damian Ravenholt | gothic musician, closed eyes, hand on own chest, black velvet coat, frilled shirt, silver cross necklace
+Ambrose Nightshade | raven keeper, serious, holding lantern, long black cloak, black vest, grey trousers, black gloves

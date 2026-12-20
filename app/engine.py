@@ -527,8 +527,10 @@ class Engine:
             if len(want) > 100:
                 raise store.Problem(f"That is {len(want)} pictures at once. The most is 100, so choose fewer.")
             if fresh and not texts[0].strip():  # nobody described them: a random look for each, and an outfit, since the look has no clothes
-                texts[0], keep = store.LOOK, keep or "auto"
+                texts[0], keep = store.LOOK_MAN if r.get("man") else store.LOOK, keep or "auto"
             if fresh:
+                if r.get("man") and not store.man(texts[0]):
+                    texts[0] = "adult man, male focus, " + texts[0]
                 store.final_prompt(texts[0], "", "")  # every choice is checked, also the ones that are not picked
             # what is picked at random for a new character stays the same in all her pictures
             looks, todo, where = {x: store.choose(texts[0].replace("{name}", x)) for x in names} if fresh else {}, [], []
@@ -547,6 +549,8 @@ class Engine:
             if not theme or not name:
                 raise store.Problem("Give the character a name and a theme first.")
             texts[0] = texts[0].replace("{name}", parts[0])
+            if r.get("man") and not store.man(texts[0]) and texts[0].strip():  # the form is set to a man
+                texts[0] = "adult man, male focus, " + texts[0]
             todo = [("_".join(x for x in (name, store.slug(rating), theme, title) if x), *texts)]
         if rating not in (store.known() if old else store.ratings()):
             raise store.Problem("Choose a rating, so the character is saved in the right folder.")
@@ -647,6 +651,8 @@ class Engine:
         if model not in store.models():
             raise store.Problem(f"The model {model} was not found. Choose another one in Advanced.")
         text = str(r.get("prompt") or "").strip() or str(r.get("fallback") or "").strip() or "clean details"
+        if store.man(r.get("fallback")) and not store.man(text):
+            text = "adult man, " + text
         plain = not await asyncio.get_running_loop().run_in_executor(None, lambda: wear.scenic(edit.picture(r.get("image"))))
         full, neg = store.final_prompt(text, edit.COMMON if plain else wall.drop(edit.COMMON, wall.PLAIN), edit.NEGATIVE)
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else random.randrange(1, 2 ** 48)

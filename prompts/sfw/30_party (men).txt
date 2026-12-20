@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of party for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Oscar Confettison | party host, laughing, holding champagne flute, purple sequin jacket, white shirt, black trousers, party hat
+Freddie Balloonstone | party guest, happy, holding balloon, yellow shirt, blue bow tie, grey trousers, sneakers
+Ellis Toastwell | party magician, smirk, holding magic wand, black tailcoat, red bow tie, black top hat, white gloves

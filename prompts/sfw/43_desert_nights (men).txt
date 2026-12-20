@@ -1,0 +1,8 @@
+# Outfits, expressions and poses of desert_nights for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Karim Dunewell | caravan guard, serious, holding scimitar, blue robe, white turban, brown leather belt, boots
+Tariq Starcrest | astronomer, curious, holding astrolabe, dark blue robe, gold sash, white headscarf
+Rashid Goldspice | merchant, happy, spread arms, orange robe, green vest, red turban, gold rings
+Zahir Moonwell | prince, confident smile, hand on own chest, white and gold tunic, sapphire brooch, red cape, gold crown

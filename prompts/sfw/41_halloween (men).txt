@@ -1,0 +1,8 @@
+# Outfits, expressions and poses of halloween for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Vladimir Nightvale | vampire, smirk, holding cape, black tailcoat, red waistcoat, black high-collar cape, white cravat
+Mortimer Graves | gravedigger, serious, holding shovel, long grey coat, black scarf, black hat, boots
+Jack Hollowgourd | pumpkin king, grin, holding jack-o'-lantern, orange and black striped suit, green bow tie, top hat
+Conall Howlett | werewolf, determined, paw pose, ripped plaid shirt, brown trousers, leather bracers

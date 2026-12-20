@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of beach for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Noel Sandbar | lifeguard, confident smile, crossed arms, red tank top, red shorts, whistle around neck, sandals
+Dylan Breakwater | surfer, happy, holding surfboard, black and blue wetsuit, necklace
+Mateo Palmera | beach bartender, one eye closed, holding coconut drink, blue hawaiian shirt, white shorts, sunglasses on head, sandals

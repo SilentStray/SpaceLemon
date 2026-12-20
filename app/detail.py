@@ -97,7 +97,7 @@ def apply(g, j, rows):
             g[p]["inputs"].update(always_add=r["prompt"], negative=r["avoid"], confidence=r["confidence"])
         else:
             n, q = f"9{i:02}0", f"9{i:02}"
-            text = ", ".join(x for x in (r["prompt"], j["prompt"] if r["own"] else "") if x)
+            text = ", ".join(x for x in ("adult man" if store.man(j["prompt"]) else "", r["prompt"], j["prompt"] if r["own"] else "") if x)
             full, neg = store.final_prompt(text, edit.COMMON, r["avoid"])
             g[q + "1"] = {"class_type": "UltralyticsDetectorProvider", "inputs": {"model_name": r["model"]}}
             g[q + "2"] = {"class_type": "CLIPTextEncode", "inputs": {"text": full, "clip": ["4", 0]}}

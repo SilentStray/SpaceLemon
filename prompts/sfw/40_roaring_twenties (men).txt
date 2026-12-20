@@ -1,0 +1,8 @@
+# Outfits, expressions and poses of roaring_twenties for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Jay Winterbourne | millionaire, confident smile, holding champagne flute, cream suit, gold waistcoat, white bow tie, two-tone shoes
+Louis Trumpeter | jazz musician, closed eyes, playing trumpet, black pinstripe suit, white shirt, black fedora
+Archibald Finch | aviator, grin, hands on own hips, brown leather jacket, white scarf, aviator cap, beige trousers, brown boots
+Frank Malloy | bootlegger, smirk, holding crate, white shirt, suspenders, flat cap, grey trousers

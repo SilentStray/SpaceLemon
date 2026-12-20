@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of sports for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Marcus Fieldhurst | basketball player, grin, holding basketball, red tank top, red shorts, headband, sneakers
+Joel Swiftwater | runner, determined, running, blue tank top, black shorts, running shoes, wristbands
+Henrik Goldstrom | fencer, confident smile, standing, holding foil, white fencing uniform, white gloves

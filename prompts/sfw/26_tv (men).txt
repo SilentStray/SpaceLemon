@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of tv for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Bennett Primetime | talk show host, happy, holding microphone, blue suit, white shirt, red necktie
+Dean Hartwell | action star, confident smile, hands on own hips, red jacket, white t-shirt, aviator sunglasses, blue jeans
+Graham Newsome | news anchor, serious, holding paper, grey suit, white shirt, striped necktie

@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of work for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Duncan Girderson | construction worker, grin, hands on own hips, orange safety vest, grey t-shirt, hard hat, blue jeans, work boots
+Stefan Sparkes | electrician, serious, holding cable, blue overalls, white t-shirt, tool belt, work gloves
+Barnaby Timberlake | carpenter, light smile, holding wooden plank, plaid shirt, rolled up sleeves, leather apron, brown trousers

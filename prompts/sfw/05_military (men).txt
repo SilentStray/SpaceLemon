@@ -1,0 +1,7 @@
+# Outfits, expressions and poses of military for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Gareth Steelman | military officer, serious, salute, olive uniform, peaked cap, black belt, black boots
+Dominic Falkner | fighter pilot, confident smile, holding helmet under arm, green flight suit, aviator sunglasses, combat boots
+Victor Stahl | field medic, gentle smile, on one knee, holding medical bag, khaki uniform, armband, backpack

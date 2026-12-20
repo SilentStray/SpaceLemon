@@ -7,7 +7,7 @@ class Problem : Exception { public Problem(string t) : base(t) { } }
 // What the app sends and receives. The names are those of the Python side.
 public class Page { public string name; public double w, h; public Page Copy() => new Page { name = name, w = w, h = h }; }
 public class SizeRow { public string name, note; public double w, h; }
-public class Setup { public List<string> ratings; public string template, standard, theme_template, theme_standard; public List<Scene> scenes; public List<SizeRow> sizes; }
+public class Setup { public List<string> ratings; public string template, standard, theme_template, theme_standard, template_man, standard_man; public List<Scene> scenes; public List<SizeRow> sizes; }
 public class PackRow { public string name; public int files, prompts, there; public bool @new; }
 public class Pack { public List<PackRow> ratings; public int left; public List<string> choices; }
 public class Packed { public List<string> ratings; public int files, prompts, left; }
@@ -27,7 +27,7 @@ public class Job
 }
 public class State { public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
 public class PromptInfo { public string prompt, common, negative, source, model, shape, scene; public long? seed; public Pose pose; }
-public class Person { public string name, theme, job; }
+public class Person { public string name, theme, job; public bool man; }
 public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated { public List<Moved> moved; public List<string> left; }
