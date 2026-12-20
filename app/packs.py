@@ -99,7 +99,7 @@ def _read(paths):
     sure = {x.lower() for x in (*store.ratings(), *store.RATINGS)}
     got, left = {}, 0
     for where, raw in every:
-        folder = where[-2] if len(where) > 1 else ""
+        folder = store.inner(where[-2]) if len(where) > 1 else ""
         if folder.lower() in mix.KEEP or "__MACOSX" in where:
             continue
         name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", where[-1]).strip(" .")

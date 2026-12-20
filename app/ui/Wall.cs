@@ -44,7 +44,7 @@ partial class Studio
                     var pics = Lib.Where(x => (wTheme == "" || x.theme == wTheme) && (wRating == "" || x.rating == wRating) && x.name.IndexOf(wFind.Trim(), StringComparison.OrdinalIgnoreCase) >= 0).OrderByDescending(x => wOn.Contains(x.f)).ThenBy(x => x.name, StringComparer.CurrentCultureIgnoreCase).ToList();
                     foreach (var x in pics.Take(wPics))
                     {
-                        var b = B(Col(3, Pics.Show(Thumb(x.f), 200, 104, x.name), One(x.name)), () => { if (!wOn.Remove(x.f)) wOn.Add(x.f); fill(); total(); }, "card", $"{x.name}, {x.theme}, {x.rating}"); b.Width = 104; b.Margin = new Thickness(0, 0, 6, 6); if (wOn.Contains(x.f)) b.BorderBrush = Brush("lemon"); AutomationProperties.SetName(b, x.name); who.Children.Add(b);
+                        var b = B(Col(3, Pics.Show(Thumb(x.f), 200, 104, x.name), One(x.name)), () => { if (!wOn.Remove(x.f)) wOn.Add(x.f); fill(); total(); }, "card", $"{x.name}, {x.theme}, {Rated(x.rating)}"); b.Width = 104; b.Margin = new Thickness(0, 0, 6, 6); if (wOn.Contains(x.f)) b.BorderBrush = Brush("lemon"); AutomationProperties.SetName(b, x.name); who.Children.Add(b);
                     }
                     if (pics.Count > wPics) who.Children.Add(Plain("Show more", () => { wPics += 60; fill(); }, $"There are {pics.Count} pictures")); if (pics.Count == 0) who.Children.Add(Soft(Lib.Count == 0 ? "Save a character to the library first." : "No picture fits these filters.")); return;
                 }
@@ -52,7 +52,7 @@ partial class Studio
                 foreach (var g in rows) // the picture that was chosen, else a favourite, else the newest
                 {
                     var x = g.FirstOrDefault(y => wOn.Contains(y.f)) ?? g.FirstOrDefault(y => y.fav) ?? g.OrderByDescending(y => y.t).First();
-                    var t = HeadTick(Face(x.name), x.name, wOn.Contains(x.f), on => { wOn.Remove(x.f); if (on) wOn.Add(x.f); total(); }); t.ToolTip = $"{x.theme}, {x.rating}"; t.Width = 158; t.Margin = new Thickness(0, 3, 4, 3); who.Children.Add(t);
+                    var t = HeadTick(Face(x.name), x.name, wOn.Contains(x.f), on => { wOn.Remove(x.f); if (on) wOn.Add(x.f); total(); }); t.ToolTip = $"{x.theme}, {Rated(x.rating)}"; t.Width = 158; t.Margin = new Thickness(0, 3, 4, 3); who.Children.Add(t);
                 }
                 if (rows.Count == 0) who.Children.Add(Soft(Lib.Count == 0 ? "Save a character to the library first." : "No character fits these filters."));
             }
@@ -108,11 +108,11 @@ partial class Studio
                 : Col(Look(Draft(j), j.title + " (draft)", 190), Soft($"Quick draft. Finish adds detail and makes it {j.w} x {j.h}."), string.IsNullOrEmpty(j.error) ? null : Note(j.error, "bad"),
                     new Expander { Header = j.whole ? "Change the background in words" : "Change the character's prompt", IsExpanded = redo.ContainsKey(j.id), Content = Area(redo.TryGetValue(j.id, out var t) ? t : j.prompt, 4, v => redo[j.id] = v) },
                     Bar(B("Finish", async () => { await Act(j.id, "finish"); await after(); }, "main", "Adds detail, improves face, eyes and hands, and makes it the size you chose"), B("Regenerate", async () => { await Redraw(j); await after(); }, "", "Draws another draft with the same background in words"), B("Discard", async () => { if (!SureDrop(j)) return; await Act(j.id, "discard"); await after(); })));
-            now.Children.Add(card(T(j.title, "text", 14, true), Soft($"{j.theme}, {j.rating}, {j.w} x {j.h}"), body));
+            now.Children.Add(card(T(j.title, "text", 14, true), Soft($"{j.theme}, {Rated(j.rating)}, {j.w} x {j.h}"), body));
         }
         var old = new WrapPanel();
         foreach (var x in walls.saved.Take(wShown))
-            old.Children.Add(card(LookSmall(x), T(x.name, "text", 14, true), Soft($"{x.theme}, {x.rating}, {x.w} x {x.h}"), Bar(B("Show in folder", () => Api.Do("/api/wallpapers/show", new { x.f }), "", "Opens the folder in Windows with this wallpaper selected"), B("Other size", () => { wOn.Clear(); wOn.Add("wall:" + x.f); wHow = "whole"; wScene = ""; Render(); Toast("Choose the new shape and size on the left, and press Generate."); }), B("Remove wallpaper", async () =>
+            old.Children.Add(card(LookSmall(x), T(x.name, "text", 14, true), Soft($"{x.theme}, {Rated(x.rating)}, {x.w} x {x.h}"), Bar(B("Show in folder", () => Api.Do("/api/wallpapers/show", new { x.f }), "", "Opens the folder in Windows with this wallpaper selected"), B("Other size", () => { wOn.Clear(); wOn.Add("wall:" + x.f); wHow = "whole"; wScene = ""; Render(); Toast("Choose the new shape and size on the left, and press Generate."); }), B("Remove wallpaper", async () =>
             {
                 if (!Dialog.Sure($"Remove this wallpaper of {x.name}? It moves to the folder data\\removed.", "Remove")) return;
                 await Api.Do("/api/wallpapers/remove", new { x.f }); await LoadWalls(); DrawWalls(); Toast("The wallpaper is removed.");

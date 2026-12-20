@@ -987,6 +987,14 @@ class Rules(unittest.TestCase):
         self.assertNotIn("cosy", store.ratings())
         self.assertNotIn("cherry_blossom", store.themes())
 
+    def test_names_of_ratings(self):
+        self.assertEqual([store.shown(x) for x in (*store.RATINGS, "cosy")], ["PG", "PG13", "R", "18+", "cosy"])
+        self.assertEqual([store.inner(x) for x in ("pg", "PG-13", "R", "18+", "sfw", "cosy")], ["sfw", "nsfw", "nsfw+", "nsfw++", "sfw", "cosy"])
+        with self.assertRaises(store.Problem):
+            rules.new("rating", "PG", "sfw")
+        self.assertEqual(rules.new("rating", "R", "sfw"), "nsfw+")
+        self.assertIn("nsfw+", store.ratings())
+
     def test_look_has_no_clothes(self):
         p = next(x for x in mix.data().people.values() if not x["man"])
         look, out = mix.save_look(p["name"], "red hair, green eyes, (huge breasts:1.2), glasses, blue coat, sitting, smile")

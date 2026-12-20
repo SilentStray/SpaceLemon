@@ -199,7 +199,7 @@ def save(s):
         raise store.Problem("That is more than 40 pages. Split it into smaller sheets.")
     ratings = {store.rating_of(x["sticker"]) for x in slots if x and "sticker" in x}
     if len(ratings) > 1:
-        raise store.Problem("Ratings can't share a sheet: " + " and ".join(sorted(ratings)) + ".")
+        raise store.Problem("Ratings can't share a sheet: " + " and ".join(store.shown(x) for x in sorted(ratings)) + ".")
     new = {"id": s.get("id") or uuid.uuid4().hex[:10], "name": (str(s.get("name") or "").strip() or "Character sheet")[:80],
            "rating": next(iter(ratings), s.get("rating") or ""), "height": height, "border": border, "sticker": bool(s.get("sticker", True)),
            "colour": colour_of(s.get("colour")), "page": page, "per": per, "slots": slots, "changed": time.time()}
@@ -232,7 +232,7 @@ def auto(name, theme, rating, chars, logos, height, border, page=None, sticker=T
     for i in range(0, max(1, len(files)), per):
         some = files[i:i + per]
         slots += some + [None] * (per - len(some)) + [{"logo": True}] * two
-    return save({"name": name or f"{theme} {rating}", "rating": rating, "slots": slots, "height": height, "border": border, "sticker": sticker, "colour": colour, "page": page, "per": total})
+    return save({"name": name or f"{theme} {store.shown(rating)}", "rating": rating, "slots": slots, "height": height, "border": border, "sticker": sticker, "colour": colour, "page": page, "per": total})
 
 
 def users_of(rel, but=None):

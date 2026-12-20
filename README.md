@@ -5,7 +5,7 @@
 [![Test](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/test.yml/badge.svg?branch=develop)](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/test.yml)
 [![Release](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/edgeofsanity76/SpaceLemon/actions/workflows/release.yml)
 
-> **⚠️ 18+: contains moderate nudity as standard.** The app is for adults. It comes with two ratings: *sfw*, with clothed characters, and *nsfw*, with moderate nudity such as topless characters. You choose the rating for every picture, and the app starts with *sfw*. All characters are adults. The AI model can also draw more than you asked for now and then, so check every picture before you share it.
+> **⚠️ 18+: contains moderate nudity as standard.** The app is for adults. It comes with two ratings: *PG*, with clothed characters, and *PG13*, with moderate nudity such as topless characters. You choose the rating for every picture, and the app starts with *PG*. These are the app's own names, not film ratings: PG13 is for adults only too. All characters are adults. The AI model can also draw more than you asked for now and then, so check every picture before you share it.
 
 Create your own anime characters, and turn them into character sheets, stickers and wallpapers.
 Everything is drawn on your own computer. There is no subscription, and your pictures stay with you.
@@ -60,7 +60,7 @@ The app never downloads anything before you say yes. It shows the website and li
 ## Your first character
 
 1. In **Create**, click **Choose a character** and pick one from the list. Or press **New** to invent one.
-2. Choose a theme, such as *fantasy*, and the rating *sfw*.
+2. Choose a theme, such as *fantasy*, and the rating *PG*.
 3. Press **Generate**. A quick draft appears.
 4. Like it? Press **Finish**. Not quite? Press the round arrow for another one.
 5. Press **Save to library**.
@@ -87,7 +87,7 @@ Press **New theme** or **New rating** to make your own. It starts as a copy of o
 
 ## Adding prompt files for other ratings
 
-A rating decides how revealing a picture is. The app comes with *sfw* and *nsfw*. You can add more from files:
+A rating decides how revealing a picture is. The app comes with *PG* and *PG13*. You can add more from files:
 
 1. In **Create**, press **Import prompts** at the top (the arrow pointing down).
 2. Choose a zip file or text files, or a folder.
@@ -95,7 +95,7 @@ A rating decides how revealing a picture is. The app comes with *sfw* and *nsfw*
 
 The new rating then appears in the **Rating** list. Your own lines stay as they are, unless you tick **Replace files that are already here**.
 
-### Optional: nsfw+ and nsfw++ (18+)
+### Optional: R and 18+ (nsfw+ and nsfw++)
 
 > **⚠️ 18+ only.** These prompt files contain sexually explicit text. Do not download them if you are under 18, or if this is not allowed where you live. All characters are adults.
 
@@ -103,7 +103,7 @@ The new rating then appears in the **Rating** list. Your own lines stay as they 
 
 ### Make your own pack
 
-Do you want to make a pack yourself? Use a folder for each rating, with a text file for each theme inside. Every line is `Name | outfit, expression, pose`. The optional file `rating.txt` holds the prompt that all pictures of that rating share.
+Do you want to make a pack yourself? Use a folder for each rating (*sfw* is PG, *nsfw* PG13, *nsfw+* R and *nsfw++* 18+), with a text file for each theme inside. Every line is `Name | outfit, expression, pose`. The optional file `rating.txt` holds the prompt that all pictures of that rating share.
 
 ## From character to sticker
 

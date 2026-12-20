@@ -329,9 +329,11 @@ def new(kind, name, like):
         name = store.save_theme(name, mix.data().themes.get(like, "") or str(name), True)
     else:
         name = " ".join(str(name or "").split())
+        if store.inner(name) not in (name, *store.ratings()):  # one of the standard ratings that is not here, such as R
+            name = store.inner(name)
         if not re.fullmatch(r"[^\W_][\w+ -]{0,39}", name) or store.YOUNG.search(re.sub(r"[_-]", " ", name)) or name.lower() in (*mix.KEEP, "con", "nul", "aux", "prn"):
             raise store.Problem("Give the rating a name with letters and numbers.")
-        if store.slug(name).lower() in {store.slug(x).lower() for x in store.known()} or name.lower() in store.themes():
+        if store.slug(name).lower() in {store.slug(x).lower() for x in store.ratings()} or store.inner(name) != name or name.lower() in store.themes():
             raise store.Problem(f"There is already a rating or theme called {name}.")
         both = shared(like)
         os.makedirs(os.path.join(store.settings()["prompts"], name))

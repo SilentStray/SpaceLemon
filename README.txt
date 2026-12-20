@@ -42,7 +42,7 @@ Create   Make new characters, one or several at once. They go into the library w
            New        invent a character
            Several    many pictures in one go
          Men: New, then Man. They have looks, outfits and poses of their own, and their own files: "02_fantasy (men).txt". What
-         makes somebody a man are the words adult man in the look. Their outfits are for sfw; other ratings use the same ones.
+         makes somebody a man are the words adult man in the look. Their outfits are for PG; other ratings use the same ones.
          Then choose the theme, rating and outfit. Any of them go together. When you choose a character, their own theme is chosen
          too. If you had chosen another theme, that one stays. New characters
          that you keep join the lists, so you can mix them too.
@@ -55,10 +55,12 @@ Create   Make new characters, one or several at once. They go into the library w
          The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.
-         You can always change the text before you generate. A rating without outfits for a theme uses the sfw ones. A theme
+         You can always change the text before you generate. A rating without outfits for a theme uses the PG ones. A theme
          without any outfits gets everyday clothes.
          The look you type stays when the outfit changes.
-         The ratings are the folders inside prompts\. The app comes with sfw and nsfw.
+         The ratings are the folders inside prompts\. The app comes with PG and PG13.
+         Names in the app and in folders: PG = sfw, PG13 = nsfw, R = nsfw+, 18+ = nsfw++. These are the app's own names,
+         not film ratings: everything from PG13 up is for adults only.
          Import prompts (top of Create) adds prompt files for other ratings: a zip file, a folder or
          text files. You see what is in it first. Your own lines stay, unless you choose to replace them;
          then the old files go to data\removed.
@@ -150,7 +152,7 @@ Backup   The disk button at the top copies all you made to a folder you choose, 
 Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, with the timing
          of hand-drawn anime: a drawing stays longer where little happens. Or with fewer drawings, or evenly with 12 or 8 a second. "Suggested for" writes the prompt from the picture
          itself: the looks and clothes, what the character holds and how they stand, their expression and what their prompt says they do.
-         "Another" gives another movement; for ratings other than sfw it takes the expression and pose of somebody else in the list
+         "Another" gives another movement; for ratings other than PG it takes the expression and pose of somebody else in the list
          of that theme and rating. Or choose a ready-made movement, or write your own. The
          prompt is written the way AniSora learned them: who is in
          the picture, then the movement step by step, then the hair and clothes, with a fixed camera. Longer animations get more steps. Switch off "Complete my text" to use your text as it is. The prompt is the movement, what the

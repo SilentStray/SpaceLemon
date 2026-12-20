@@ -18,6 +18,7 @@ DATA = os.environ.get("STUDIO_DATA") or os.path.join(HOME, "data")  # another fo
 EXPORTS = os.path.join(DATA if os.environ.get("STUDIO_DATA") else HOME, "Cricut sheets")
 ENGINE = os.path.join(HOME, "engine", "ComfyUI")
 RATINGS = ("sfw", "nsfw", "nsfw+", "nsfw++")
+SHOWN = dict(zip(RATINGS, ("PG", "PG13", "R", "18+")))  # what people read. Folders, files and lists keep the short names
 DEFAULT_MODEL = "waiIllustriousSDXL_v160.safetensors"
 AGE_NEGATIVE = "(child, loli, shota, teen, aged down, childlike:1.4)"
 YOUNG = re.compile(r"\b(child|children|childlike|kid|kids|loli|lolicon|shota|teen|teenage|teenager|toddler|baby|"
@@ -278,6 +279,15 @@ def ratings():
     root = settings()["prompts"]
     found = [d.name for d in os.scandir(root) if d.is_dir() and re.fullmatch(r"[^\W_][\w+ -]{0,39}", d.name) and d.name.lower() not in ("characters", "themes", "rules") and not YOUNG.search(re.sub(r"[_-]", " ", d.name))]
     return [r for r in RATINGS if r in found] + sorted((r for r in found if r not in RATINGS), key=str.lower) or ["sfw"]
+
+
+def shown(rating):
+    return SHOWN.get(rating, rating)
+
+
+def inner(name):
+    """The folder name of a rating, also when somebody wrote the name that people read."""
+    return next((k for k, v in SHOWN.items() if v.lower() == name.lower().replace("-", "")), name)
 
 
 def known():

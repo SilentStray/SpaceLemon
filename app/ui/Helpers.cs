@@ -496,7 +496,9 @@ static class U
         c.PreviewMouseWheel += (s, e) => { if (c.IsDropDownOpen) return; e.Handled = true; (VisualTreeHelper.GetParent(c) as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent }); };  // the wheel scrolls the panel, it does not change the choice
         return c;
     }
-    public static IEnumerable<(string, string)> Same(IEnumerable<string> list) => list.Select(x => (x, x));
+    /// The name of a rating for people. Folders and files keep the short one
+    public static string Rated(string r) => r == "sfw" ? "PG" : r == "nsfw" ? "PG13" : r == "nsfw+" ? "R" : r == "nsfw++" ? "18+" : r ?? "";
+    public static IEnumerable<(string, string)> Same(IEnumerable<string> list) => list.Select(x => (x, Rated(x)));
     public static ScrollViewer Scroll(UIElement inside, double pad = 14) => new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Visible, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = new Border { Padding = new Thickness(pad), Child = inside, Background = Brushes.Transparent } };
     public static IEnumerable<DependencyObject> Under(DependencyObject e)
     {

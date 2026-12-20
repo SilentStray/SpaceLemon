@@ -39,12 +39,12 @@ partial class Studio
         {
             FrameworkElement list = rKind == "character" ? (FrameworkElement)Col(10, Chosen(rWho, rLook?.theme ?? "", () => { var n = AskCharacter(rWho); if (n == null) return; rWho = n; rMan = People.First(p => p.name == n).man; Render(); }),
                     Soft("A character only says how somebody looks: face, hair, body. Clothes, actions and poses come from the theme. How much is shown comes from the rating."), Bar(B("New character", () => { mLabel = "new"; mOutfit = "auto"; mVer = null; mGen = null; Go("create"); }, "plain", "Opens Create, where you invent a new character")))
-                : Col(8, Bar(B("New " + rKind, () => NewRules(null), "plain", $"Makes a {rKind} of your own, starting from one that is here"), B("Duplicate", () => NewRules(rName), "", $"Makes a new {rKind} that starts with the words of {rName}"),
+                : Col(8, Bar(B("New " + rKind, () => NewRules(null), "plain", $"Makes a {rKind} of your own, starting from one that is here"), B("Duplicate", () => NewRules(rName), "", $"Makes a new {rKind} that starts with the words of {Rated(rName)}"),
                         B("Remove " + rKind, RemoveRules, "", rules?.own == true ? $"Takes {rName} away. Its files go to the folder data\\removed" : $"This {rKind} came with prompt lists, so it can't be removed", rules?.own == true)),
                     Col(2, rows.Select(x =>
                     {
                         string n = x.name; var dot = T(x.edited ? "edited" : "", "soft", 12); dot.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(dot, Dock.Right);
-                        var b = B(new DockPanel { Children = { dot, T(n, n == rName ? "lemon" : "text", 14, n == rName) } }, () => { if (n == rName) return; rName = n; Render(); }, "plain", $"Shows the words of {n}" + (x.edited ? ". You changed this one" : "")); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Margin = new Thickness(0); AutomationProperties.SetName(b, n); AutomationProperties.SetItemStatus(b, n == rName ? "on" : ""); return (object)b;
+                        var b = B(new DockPanel { Children = { dot, T(Rated(n), n == rName ? "lemon" : "text", 14, n == rName) } }, () => { if (n == rName) return; rName = n; Render(); }, "plain", $"Shows the words of {Rated(n)}" + (x.edited ? ". You changed this one" : "")); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Margin = new Thickness(0); AutomationProperties.SetName(b, Rated(n)); AutomationProperties.SetItemStatus(b, n == rName ? "on" : ""); return (object)b;
                     }).ToArray()));
             var side = Col(12, H2("Prompts"), Tabs(rKind, k => { if (k == rKind) return; rKind = k; rName = ""; Render(); }, ("theme", "Themes", "What characters wear and do"), ("rating", "Ratings", "How much is shown"), ("character", "Looks", "How a character looks")), list);
             Put(Keep(side, "rules:" + rKind), 290, rKind == "character" ? LookPage() : RulePage(), ruleSide = ruleSide ?? Scroll(ruleTalk), ActualWidth < 1420 ? 300 : 350, true); DrawTalk(); if (shown == null) Run(Example);
@@ -60,7 +60,7 @@ partial class Studio
     {
         var sex = Tabs(rMan ? "man" : "woman", v => { if (rMan == (v == "man")) return; rMan = v == "man"; Render(); }, ("woman", "Women", "The words for women"), ("man", "Men", "The words for men")); sex.Width = 190;
         var tools = Bar(sex, B("Undo", UndoRules, "", "Takes back your last change", Undone.Count > 0), B("Start again", ResetRules, "", "Puts back the words and frequencies that the app worked out from the prompt lists", rules.edited), HelpButton("rules")); DockPanel.SetDock(tools, Dock.Right);
-        var title = Col(1, H2(rName), Soft(rKind == "theme" ? "What characters wear and do in this theme. Changes are saved at once." : "How much is shown, and how. Changes are saved at once."));
+        var title = Col(1, H2(Rated(rName)), Soft(rKind == "theme" ? "What characters wear and do in this theme. Changes are saved at once." : "How much is shown, and how. Changes are saved at once."));
         var groups = new WrapPanel { Margin = new Thickness(0, 8, 0, 4) };
         foreach (var (k, n, tip, count) in rules.groups.Select(g => (g.key, g.name, g.tip, g.terms.Count(t => t.level > 0))).Concat(rKind == "rating" ? new[] { ("fixed", "Shared prompt", "Words in front of and behind every prompt of this rating, and the negative prompt", -1) } : new (string, string, string, int)[0]))
         {
@@ -145,7 +145,7 @@ partial class Studio
     void UndoRules() { if (Undone.Count == 0) return; rules.groups = Api.Js.Deserialize<List<RuleGroup>>(Undone.Pop()); Store(true); }
     async Task ResetRules()
     {
-        if (!Dialog.Sure($"Put back the words and frequencies that came with {rName}, for {(rMan ? "men" : "women")}? Your own version moves to the folder data\\removed.", "Put back")) return;
+        if (!Dialog.Sure($"Put back the words and frequencies that came with {Rated(rName)}, for {(rMan ? "men" : "women")}? Your own version moves to the folder data\\removed.", "Put back")) return;
         await ruleSaving; await Api.Do("/api/rules/reset", new { kind = rKind, name = rName, man = rMan }); ruleUndo.Remove(rKey); rKey = ""; Render(); Toast("The words that came with it are back.");
     }
     void NewRules(string like)

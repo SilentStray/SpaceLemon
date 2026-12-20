@@ -322,7 +322,7 @@ class Editor
             save = Col(10, H3("Save"), d.job != "" ? null : Field("Rating", S.RatingPick(rating, v => rating = v)), Bar(d.job != "" ? (object)B(d.solid ? "Save the draft" : "Save the picture", () => Save(), "main")
                 : d.sheet != "" ? new[] { B("Save and put on the sheet", () => Save(d.sheet), "main"), B("Save to the library only", () => Save()) } : new[] { B("Save as a new version", () => Save(), "main"), B("Save and remove old", async () => { if (Dialog.Sure("Save the edited picture and move the old one to the folder data\\removed?", "Save and remove old")) await Save("", true); }, "", "The old picture moves to the folder data\\removed") }, B("Close", Close, "plain")));
         }
-        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in the library yet" : $"{d.old.Split('/')[0]}, {d.rating}")), busy.Select(S.Progress), bad != null ? Note(bad.error, "bad") : null, now, part, clear, save));
+        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in the library yet" : $"{d.old.Split('/')[0]}, {Rated(d.rating)}")), busy.Select(S.Progress), bad != null ? Note(bad.error, "bad") : null, now, part, clear, save));
     }
     public void Draw()
     {
