@@ -12,8 +12,7 @@ public class PackRow { public string name; public int files, prompts, there; pub
 public class Pack { public List<PackRow> ratings; public int left; public List<string> choices; }
 public class Packed { public List<string> ratings; public int files, prompts, left; }
 public class AnimRow { public string name, prompt; public List<string> ratings; }
-public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; public string reader; }
-public class Wrote { public string prompt, saw, end, caption; }
+public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; }
 public class StripInfo { public string key; public int n, cols, w, h; public double fps; }
 public class LibItem { public string f, name, rating, theme; public double t, anim; public bool head, face, fav, favp; public double When => Math.Max(t, anim); }
 public class Slot { public string sticker; public bool logo; }

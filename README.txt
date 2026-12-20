@@ -112,11 +112,12 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          one zip file. Choose which ratings go along, and whether the prompts do. For a few pictures: tick them, then Export.
          Exports go to "Exported characters" and never replace an older one.
 Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, in 12 drawings a
-         second, as in anime, or 8. "Suggested for" makes a movement from the prompts of the
-         rating: the expression and pose of the picture. The button beside it takes those of somebody else in the list of that theme and
-         rating. Or choose a ready-made movement, or write your own. Florence, a
-         model that describes pictures, looks at the picture first, and the prompt is written by the advice of the makers of the video
-         model: movement first, short, fixed camera. Switch off "Write the prompt with Florence" to use your text as it is. The prompt is the movement, what the
+         second, as in anime, or 8. "Suggested for" writes the prompt from the picture
+         itself: the looks and clothes, what the character holds and how they stand, their expression and what their prompt says they do.
+         "Another" gives another movement; for ratings other than sfw it takes the expression and pose of somebody else in the list
+         of that theme and rating. Or choose a ready-made movement, or write your own. The
+         prompt is written the way AniSora learned them: who is in
+         the picture, then the movement step by step, then the hair and clothes, with a fixed camera. Longer animations get more steps. Switch off "Complete my text" to use your text as it is. The prompt is the movement, what the
          rating adds and the clothes of the picture. The result waits in Create. "Save animation" puts it beside the picture as a
          .webp file with the same name; it moves, exports and goes away with the picture. "Play animations" in the Library
          switches them on or off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
@@ -137,6 +138,8 @@ Detailers  The close-up repairs done when a character is finished. Switch them o
          or add your own with a YOLO detection model (.pt). Only add files from a source you trust.
 Advanced  Another model instead of WAI Illustrious v16.0, which the app is designed for, Set up models, and LoRAs: switch them on, set the strength, the
          trigger words, and whether they are used for characters, wallpapers or both.
+         LoRAs for animations have their own list. They must be made for Wan 2.2 I2V 14B (Wan 2.1 14B often works too). Two files
+         with high and low in their names are used as one. They count for new animations, at most 3 at a time.
 
 Prompts take booru tags (long_hair, blue_eyes) and suggest them while you type. New characters start from your template.
 Mouse wheel: zooms in the Edit screen and in the whole picture. Drag to move.

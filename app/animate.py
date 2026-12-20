@@ -154,69 +154,26 @@ def missing():
     return [v for k, v in VIDEO.items() if not os.path.isfile(os.path.join(m, WHERE[k], v))]
 
 
-READERS = ("Florence-2-large-PromptGen-v2.0", "Florence-2-base-PromptGen-v2.0")
-SAW = {}  # what Florence saw: {picture and its time: (words, caption)}
-
-
-def reader():
-    """The Florence model that looks at the pictures, if it is there."""
-    e = store.ENGINE
-    if os.path.isfile(os.path.join(e, "custom_nodes", "comfyui-florence2", "nodes.py")):
-        return next((m for m in READERS if os.path.isfile(os.path.join(e, "models", "LLM", m, "model.safetensors"))), "")
-    return ""
-
-
-def _key(f):
-    return f, os.stat(picture(f)).st_mtime_ns
+HAIR = re.compile(r"\b(hair|ponytail|twintails|braids?|bun|bob cut)\b", re.I)
 
 
 def ask(f, r):
-    """What the writer (wan.py) needs to know, besides what Florence sees."""
+    """What the writer (wan.py) needs to know."""
     x, p = _item(f), _prompt(f)
-    known = ", ".join(mix.tags(store.booru(store.choose(p["prompt"])))) if p["source"] in ("picture", "list") else ""
-    out = {"known": known, "loop": r.get("loop") is True, "room": max(40, wan.MOST - len((_end(x["rating"])).split()))}
+    tags, sure = mix.tags(store.booru(store.choose(p["prompt"]))), p["source"] in ("picture", "list")
+    known = ", ".join(tags if sure else [t for t in tags if HAIR.search(t)] if p["source"] == "look" else [])  # look: only the character is known, not this outfit
+    out = {"known": known, "loop": r.get("loop") is True, "room": max(40, wan.MOST - len((adds(x["rating"])).split())),
+           "clothes": wear.parts(p["prompt"])[0] if sure else [], "seconds": _seconds(r), "pick": random.randrange(1, 10 ** 6) if r.get("auto") == "other" else 0}
     if r.get("auto"):
         return {**out, "acts": _words(f, r["auto"] == "other")[0]}
     return {**out, "idea": check(r.get("text"))}
 
 
-def _end(rating):
-    """What comes after every written prompt."""
-    return " ".join(x for x in (adds(rating), wan.END) if x)
-
-
-def looking(g, f, page, asked, end):
-    """Adds Florence and the writer to a graph. Node 43 gives the prompt."""
-    N = lambda c, **i: {"class_type": c, "inputs": i}
-    g["40"] = N("Florence2ModelLoader", model=reader(), precision="fp16")
-    for k, task, most in (("41", "prompt_gen_tags", 130), ("42", "more_detailed_caption", 600)):
-        g[k] = N("Florence2Run", image=page, florence2_model=["40", 0], text_input="", task=task, fill_mask=False, keep_model_loaded=True, do_sample=False, num_beams=3, max_new_tokens=most)
-    g["43"] = N("StudioPrompt", words=["41", 2], caption=["42", 2], ask=json.dumps(asked), end=end)
-    return g
-
-
-def white(f, name, folder):
-    """The picture on white, for Florence."""
-    with Image.open(picture(f)) as im:
-        im = im.convert("RGBA")
-    im.thumbnail((1024, 1024), Image.LANCZOS)
-    out = Image.new("RGBA", im.size, "white")
-    out.alpha_composite(im)
-    out.convert("RGB").save(os.path.join(folder, name))
-    return name
-
-
-def seen(f, got=None):
-    """Keeps or gives what Florence saw in a picture: (words, caption) or None."""
-    if got:
-        SAW[_key(f)] = (got["words"][0], got["caption"][0])
-    return SAW.get(_key(f))
-
-
-def written(f, r):
-    """The prompt as text, once Florence has looked: {prompt, saw, end}"""
-    a, (words, caption) = ask(f, r), seen(f)
-    return {"prompt": check(wan.write(words=words, caption=caption, **a)), "saw": wan.say(wan.look(words, caption, a["known"])), "caption": wan.told(caption), "end": wan.END}
+def _seconds(r):
+    try:
+        return min(5, max(1, float(r.get("seconds") or 3)))
+    except (TypeError, ValueError):  # still being typed
+        return 3
 
 
 JOBS, DRAFTS = {}, ""  # the new characters in Create, set by the engine
@@ -252,12 +209,9 @@ def _item(f):
     return x
 
 
-def suggest(f, other=False):
-    """The same as plain text, without Florence."""
-    words, own = _words(f, other)
-    if not words:
-        return "She stands and breathes gently, blinks and smiles. Her hair and clothes sway."
-    return ("She moves gently and naturally: " if own else "She changes to this, then goes back to how she started: ") + ", ".join(words) + ". She blinks, and her hair and clothes move along."
+def suggest(f, r):
+    """The prompt for one picture. r: auto = "own" or "other" for a movement that suits it, or text = the words of the person; seconds, loop."""
+    return check(wan.write(**ask(f, r)))
 
 
 def _words(f, other=False):
@@ -267,6 +221,8 @@ def _words(f, other=False):
     mine = _acts(mix.split(store.choose(p["prompt"]), x["name"])[1]) if p["source"] in ("picture", "list") else []
     words = [] if other else mine
     own = bool(words)
+    if other and x["rating"] == "sfw":  # another movement that suits this picture, not the pose of somebody else
+        return [], True
     if not words:
         pool = [w for w in (_acts(s) for s in mix.outfits(x["theme"], x["rating"]).values()) if w and set(w) != set(mine)]
         words = random.choice(pool) if pool else mine
@@ -295,16 +251,12 @@ def job(f, r):
         raise store.Problem("That picture is no longer in the library.")
     p = _prompt(f)
     clothes = wear.parts(p["prompt"])[0] if p["source"] in ("picture", "list") else []
-    improve = bool(r.get("improve") and reader())
-    text = "" if improve else check(suggest(f, r["auto"] == "other") if r.get("auto") else r.get("text"))
-    asked = ask(f, r) if improve else None
-    if improve and seen(f):
-        text, improve = written(f, r)["prompt"], False
-    done = improve or text.startswith("An adult woman")  # Wan's advice: do not describe what the picture shows, such as the clothes
+    text = suggest(f, r) if r.get("auto") or r.get("improve") else check(r.get("text"))
+    done = text.startswith("An adult woman")  # says what she wears already
     more = [adds(x["rating"]), "She wears: " + ", ".join(clothes) + "." if clothes and not done else ""]
     check(" ".join(more) or "-")
     return {"kind": "anim", "adds": " ".join(y for y in more if y), "library": store.current()["id"], "old": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"], "stem": _job(f)["stem"] if _job(f) else os.path.splitext(os.path.basename(path))[0],
-            "prompt": text, "ask": asked if improve else None, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],
+            "prompt": text, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],
             "seconds": seconds, "rate": rate, "loop": r.get("loop") is True, "large": bool(r.get("large"))}
 
 
@@ -330,10 +282,11 @@ def page(j, folder):
 
 def graph(j, folder, upscaler):
     name, w, h = page(j, folder)
+    extra = " ".join([*(x["words"].rstrip(".") + "." for x in j.get("loras") or [] if x["words"]), j["adds"]])  # the words LoRAs need
     every = RATES[j["rate"]]
     n = max(5, int(round(j["seconds"] * j["rate"] * every / 4)) * 4 + 1)
     N = lambda c, **i: {"class_type": c, "inputs": i}
-    text = j["prompt"] + " " + j["adds"] + " " + wan.END + " " + wan.SCORES
+    text = j["prompt"] + " " + extra + " " + wan.END + " " + wan.scores(j["prompt"])
     if not re.search(r"\badult\b", j["prompt"], re.I):
         text = "An adult woman. " + text
     g = {"1": N("UNETLoader", unet_name=VIDEO["high"], weight_dtype="default"), "2": N("UNETLoader", unet_name=VIDEO["low"], weight_dtype="default"),
@@ -348,13 +301,8 @@ def graph(j, folder, upscaler):
     g["15"] = N("VAEDecode", samples=["14", 0], vae=["8", 0])
     g["16"] = N("UpscaleModelLoader", model_name=upscaler)
     g["37"] = N("StudioAnimation", images=["15", 0], upscale_model=["16", 0], every=every, fps=j["rate"], loop=j["loop"], folder=j["id"])
-    look = bool(j.get("ask"))
-    if look:
-        g["44"] = N("LoadImage", image=white(j["old"], j["id"] + "_look.png", folder))
-        looking(g, j["old"], ["44", 0], j["ask"], (j["adds"] + " " + wan.END + " " + wan.SCORES).strip())
-        g["9"]["inputs"]["text"] = ["43", 0]
     # what each step is called, its nodes, and its share of the time: one bar for the whole process
-    steps = {"Looking at the picture and loading" if look else "Loading the video model": ("1", "2", "5", "6", "7", "8", "9", "10", "11", "16", "40", "41", "42", "43", "44"), "Preparing the movement": ("12",), "Drawing the movement": ("13",), "Drawing the details": ("14",),
+    steps = {"Loading the video model": ("1", "2", "5", "6", "7", "8", "9", "10", "11", "16", *(n for n, x in g.items() if "Lora" in x["class_type"])), "Preparing the movement": ("12",), "Drawing the movement": ("13",), "Drawing the details": ("14",),
              "Making the pictures": ("15",), "Enlarging, cutting out and saving": ("37",)}
     return g, {k: [label, round(sum(SHARE[:i]), 3), SHARE[i]] for i, (label, ids) in enumerate(steps.items()) for k in ids}
 

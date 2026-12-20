@@ -27,7 +27,6 @@ SOURCES = {  # folder in the engine: (GitHub project, commit, what to leave out)
     "ComfyUI_IPAdapter_plus": ("cubiq/ComfyUI_IPAdapter_plus", "a0f451a5113cf9becb0847b92884cb10cbdec0ef", r"^(examples|\.github)(/|$)"),
     "comfyui-impact-pack": ("ltdrdata/ComfyUI-Impact-Pack", "ad44765f91c158c6a721e0871c8c5f6ad499b0a2", r"^(docs|example_workflows|notebook|tests|troubleshooting|wildcards|js|\.github)(/|$)"),
     "comfyui-impact-subpack": ("ltdrdata/ComfyUI-Impact-Subpack", "50c7b71a6a224734cc9b21963c6d1926816a97f1", r"^\.github(/|$)"),
-    "comfyui-florence2": ("kijai/ComfyUI-Florence2", "9ece3de914214c5f581d725167bc9d0eeb0d1120", r"^\.github(/|$)"),
 }
 KEEP = r"^(comfy|comfy_extras|comfy_api|comfy_execution|comfy_config|app|alembic_db|utils|middleware|api_server)/|^[^/]+\.(py|toml|ini)$|^(LICENSE|requirements\.txt)$"
 SPARE = re.compile(r"^torch/(include|share|test)/|^[^/]+/tests?/|/__pycache__/|\.pdb$|\.pyc$|^bin/")

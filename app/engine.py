@@ -236,13 +236,6 @@ class Engine:
                     continue
             if j["phase"] == "anim" and h["status"]["status_str"] == "success" and h["outputs"].get("37", {}).get("animation"):
                 p = os.path.join(DRAFTS, j["id"], h["outputs"]["37"]["animation"][0])
-                wrote = h["outputs"].get("43")
-                if wrote:  # the prompt that was written for this picture: the next try uses it too
-                    try:
-                        animate.seen(j["old"], wrote)
-                    except (OSError, store.Problem):  # the picture went away meanwhile
-                        pass
-                    j.update(prompt=wrote["prompt"][0], ask=None)
                 j.update(stage=animate.LAST[0], step=list(animate.LAST[1:]), part=0)
                 for n, size in enumerate(animate.COPIES, 1):  # so it plays at once
                     await asyncio.get_running_loop().run_in_executor(None, animate.strip, p, size)
@@ -346,7 +339,8 @@ class Engine:
     def build(self, j):
         """The work for one step of one picture, with the LoRAs. Finishing a draft uses the ones it was drawn with."""
         if j["phase"] == "anim":
-            return self.plan(j)
+            j["loras"] = loras.chosen("anim")
+            return loras.put_video(self.plan(j), j)
         if j["phase"] != "finish":
             j["loras"] = loras.chosen(j.get("kind"))
         plain = j["full"]
@@ -612,36 +606,6 @@ class Engine:
             self.jobs[j["id"]] = j
             made.append(j["id"])
         return made
-
-    async def write(self, r):
-        """Florence looks at one picture and the prompt is written. Empty when the engine is busy: then it is written when the animation starts."""
-        f, off = r.get("f"), asyncio.get_running_loop().run_in_executor
-        if not animate.reader():
-            raise store.Problem("The Florence model is not in the engine's models folder, LLM.")
-        asked = await off(None, animate.ask, f, r)
-        if not await off(None, animate.seen, f):
-            if not self.ready or self.live():
-                return {"prompt": "", "saw": "", "end": ""}
-            name = uuid.uuid4().hex[:12] + "_look.png"
-            try:
-                await off(None, animate.white, f, name, INPUT)
-                g = animate.looking({"44": {"class_type": "LoadImage", "inputs": {"image": name}}}, f, ["44", 0], asked, "")
-                code, a = await self.post("/prompt", {"prompt": g, "client_id": self.client})
-                if code != 200:
-                    raise store.Problem("The engine could not look at the picture.")
-                for _ in range(400):
-                    h = (await self.get("/history/" + a["prompt_id"])).get(a["prompt_id"])
-                    if h:
-                        break
-                    await asyncio.sleep(.2)
-                got = h and h["outputs"].get("43")
-                if not got:
-                    raise store.Problem("Florence could not read this picture. The movement is used as it is.")
-                await off(None, animate.seen, f, got)
-            finally:
-                if os.path.isfile(os.path.join(INPUT, name)):
-                    os.remove(os.path.join(INPUT, name))
-        return await off(None, animate.written, f, r)
 
     async def animate(self, r):
         """r: files, text, seconds, rate, loop, large, seed. One animation for each picture."""

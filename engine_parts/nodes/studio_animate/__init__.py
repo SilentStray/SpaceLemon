@@ -1,6 +1,4 @@
 """The last step of an animation: picks the drawings, enlarges them, takes the plain background away and saves one moving picture."""
-import importlib.util
-import json
 import os
 
 import cv2
@@ -117,22 +115,3 @@ class StudioAnimation:
 
 
 NODE_CLASS_MAPPINGS = {"StudioAnimation": StudioAnimation}
-
-
-class StudioPrompt:
-    """Writes the prompt from what Florence saw (app/wan.py), and hands what it saw back to the app."""
-    @classmethod
-    def INPUT_TYPES(cls):
-        return {"required": {"words": ("STRING", {"forceInput": True}), "caption": ("STRING", {"forceInput": True}), "ask": ("STRING", {"default": "{}"}), "end": ("STRING", {"default": ""})}}
-
-    RETURN_TYPES, FUNCTION, OUTPUT_NODE, CATEGORY = ("STRING",), "give", True, "studio"
-
-    def give(self, words, caption, ask, end):
-        spec = importlib.util.spec_from_file_location("studio_wan", os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 4, "app", "wan.py"))
-        wan = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(wan)
-        text = wan.write(words=words, caption=caption, **json.loads(ask))
-        return {"ui": {"words": [str(words)], "caption": [str(caption)], "prompt": [text]}, "result": ((text + " " + end).strip(),)}
-
-
-NODE_CLASS_MAPPINGS["StudioPrompt"] = StudioPrompt

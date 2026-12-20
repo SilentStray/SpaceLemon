@@ -648,7 +648,7 @@ def folders():
     m = os.path.join(ENGINE, "models")
     return [("Models", os.path.join(m, "checkpoints"), "SDXL and Illustrious models (.safetensors)"),
             *[("Models in the old ComfyUI", d, "Can be chosen in Advanced") for d in settings()["model_folders"] if os.path.isdir(d)],
-            ("LoRAs", os.path.join(m, "loras"), "LoRAs for SDXL and Illustrious (.safetensors). Switch them on in Advanced"),
+            ("LoRAs", os.path.join(m, "loras"), "LoRAs (.safetensors): for SDXL and Illustrious, and for animations those for Wan 2.2 I2V 14B. Switch them on in Advanced"),
             ("Detector files for detailers", os.path.join(m, "ultralytics", "bbox"), "YOLO models (.pt)"),
             ("All engine models", m, "Enlarging, cutting out and the rest")]
 

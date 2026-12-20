@@ -160,4 +160,4 @@ The **?** button in the app explains every screen. Point at an icon to see what 
 
 Found a problem, or have an idea? [Open an issue](https://github.com/edgeofsanity76/SpaceLemon/issues), or add **dustersevensix** on Discord.
 
-The app is built on [ComfyUI](https://github.com/Comfy-Org/ComfyUI), [ComfyUI IPAdapter plus](https://github.com/cubiq/ComfyUI_IPAdapter_plus), the [Impact Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and [Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack), and [ComfyUI Florence2](https://github.com/kijai/ComfyUI-Florence2). Press the **i** at the top right of the app for the full list, with the makers of the models and their licences.
+The app is built on [ComfyUI](https://github.com/Comfy-Org/ComfyUI), [ComfyUI IPAdapter plus](https://github.com/cubiq/ComfyUI_IPAdapter_plus), the [Impact Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and [Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack). Press the **i** at the top right of the app for the full list, with the makers of the models and their licences.

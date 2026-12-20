@@ -401,5 +401,70 @@ class Shapes(unittest.TestCase):
         self.assertAlmostEqual(q["points"][1][1], .9)
 
 
+class AnimationPrompts(unittest.TestCase):
+    LOOK = "orange hair, ponytail, holding a lantern, standing, red coat, white shirt, boots"
+
+    def test_from_the_picture(self):
+        """Looks, what she holds, steps in order and a change of the face, also when the prompt does not say what happens."""
+        import wan
+        text = wan.write(known=self.LOOK, clothes=["red coat", "white shirt", "boots"], loop=False)
+        for part in ("An adult woman with an orange ponytail", "wearing a red coat, a white shirt and boots", "is standing", "holding a lantern", "First, she", "Then she", "Finally, "):
+            self.assertIn(part, text)
+        self.assertEqual(text, wan.write(known=self.LOOK, clothes=["red coat", "white shirt", "boots"], loop=False))
+        self.assertGreater(len({wan.write(known=self.LOOK, pick=n) for n in range(12)}), 3)
+
+    def test_length_and_own_words(self):
+        import wan
+        short, long = (wan.write(known=self.LOOK, seconds=n) for n in (2, 5))
+        self.assertLess(len(short.split()), len(long.split()))
+        self.assertLessEqual(len(wan.write(known=self.LOOK, clothes=["red coat", "white shirt", "boots"], seconds=5, room=70).split()), 70)
+        own = wan.write(idea="She waves at the viewer.", known=self.LOOK)
+        self.assertIn("She waves at the viewer.", own)
+        self.assertEqual(wan.write(idea=own, known=self.LOOK), own)
+
+    def test_reads_well(self):
+        import wan
+        for known in ("red hair, hair bun, sitting, holding up a beaker", "black hair, determined", "", "blue hair, looking back, white jacket"):
+            text = wan.write(known=known)
+            for bad in (",,", "  ", " ,", "{", "of strands"):
+                self.assertNotIn(bad, text)
+        self.assertIn("holding a beaker", wan.write(known="red hair, hair bun, sitting, holding up a beaker"))
+
+    def test_scores(self):
+        import wan
+        self.assertIn("motion score: 4.0", wan.scores("She dances on the spot."))
+        self.assertIn("motion score: 3.0", wan.scores("She waves."))
+
+
+class AnimationLoras(unittest.TestCase):
+    def test_names(self):
+        import loras
+        for name, want in {"Spin_high_noise.safetensors": "high", "12Low noise-Wind.safetensors": "low", "WindHighWan2_2.safetensors": "high", "Walk-22-L-e8.safetensors": "low", "Turn_HN_75.safetensors": "high",
+                           "slow_motion.safetensors": "", "highlight.safetensors": "", "Flower glow.safetensors": ""}.items():
+            self.assertEqual(loras.half(name)[0], want, name)
+
+    def test_each_half_gets_its_own_file(self):
+        import loras
+        old = loras.files
+        loras.files = lambda kind="sdxl": dict.fromkeys(["12High noise-Wind.safetensors", "40Low noise-Wind.safetensors", "Spin.safetensors", "Jump_low_noise.safetensors"] if kind == "wan" else [], "")
+        try:
+            got = loras.pairs()
+            self.assertEqual(sorted(got), ["12High noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"])
+            g = {n: {"class_type": "UNETLoader", "inputs": {}} for n in "12"}
+            g.update({"5": {"class_type": "M", "inputs": {"model": ["1", 0]}}, "6": {"class_type": "M", "inputs": {"model": ["2", 0]}}})
+            loras.put_video(g, {"loras": [{"file": f, "strength": .8, "words": ""} for f in sorted(got)]})
+
+            def chain(node):
+                out, n = [], g[node]["inputs"]["model"][0]
+                while g[n]["class_type"] != "UNETLoader":
+                    out.append(g[n]["inputs"]["lora_name"])
+                    n = g[n]["inputs"]["model"][0]
+                return n, out[::-1]
+            self.assertEqual(chain("5"), ("1", ["12High noise-Wind.safetensors", "Spin.safetensors"]))
+            self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
+        finally:
+            loras.files = old
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -474,17 +474,13 @@ async def generate(request):
 @routes.get("/api/animations")
 async def animations(request):
     """What can be chosen, and what each rating adds."""
-    return web.json_response({"items": await work(animate.presets), "adds": {r: await work(animate.adds, r) for r in await work(store.known)}, "reader": await work(animate.reader)})
-
-
-@routes.get("/api/animations/suggest")
-async def suggest_animation(request):
-    return web.json_response({"prompt": await work(animate.suggest, request.query["f"], bool(request.query.get("other")))})
+    return web.json_response({"items": await work(animate.presets), "adds": {r: await work(animate.adds, r) for r in await work(store.known)}})
 
 
 @routes.post("/api/animations/write")
 async def write_animation(request):
-    return web.json_response(await E.write(await request.json()))
+    r = await request.json()
+    return web.json_response({"prompt": await work(animate.suggest, r["f"], r)})
 
 
 @routes.post("/api/animations")

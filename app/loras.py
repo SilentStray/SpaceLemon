@@ -8,8 +8,12 @@ from functools import lru_cache
 import store
 
 USES = ("all", "characters", "wallpapers")
+ANIM = "animations"  # LoRAs for the video model. They are always used for animations, and only there
 # made for other ways of drawing than the ones the app uses: they would only spoil the picture
-OTHER = re.compile(r"ip-?adapter|dmd2|hyper-?sd|lightning|turbo|\blcm\b|\d+[ _-]?steps?\b", re.I)
+OTHER = re.compile(r"ip-?adapter|dmd2|hyper-?sd|lightning|turbo|\blcm\b|\d+[ _-]?steps?\b|lightx2v|distill|causvid|accvid|fusionx|self-?forcing|noise_model_rank", re.I)
+# the video model has two halves, and a LoRA for it is often two files: how their names say which is which
+HALF = (re.compile(r"(?P<half>(?i:high|low))[ _-]?(?i:noise)|(?<![A-Za-z])(?P<word>high|low|High|Low|HIGH|LOW)(?![a-z])|(?<=[a-z0-9])(?P<hump>High|Low)(?![a-z])"),
+        re.compile(r"(?<![A-Za-z])(?P<half>HN|LN|hn|ln|H|L)(?![A-Za-z])"))
 
 
 def folders():
@@ -19,34 +23,66 @@ def folders():
 
 
 @lru_cache(maxsize=2000)
-def _fits(path, stamp):
-    """Made for SDXL, as Illustrious is. Only the list of parts at the start of the file is read."""
+def _kind(path, stamp):
+    """What it is made for: "sdxl", as Illustrious is, "wan" for the video model, or "". Only the list of parts at the start of the file is read."""
     try:
         with open(path, "rb") as f:
             n = struct.unpack("<Q", f.read(8))[0]
             if n > 60_000_000:
-                return False
+                return ""
             head = json.loads(f.read(n))
     except (OSError, ValueError, struct.error):
-        return False
+        return ""
+    if any(re.search(r"blocks[._]\d+[._]cross_attn", k) for k in head):
+        deep = {v["shape"][-1] for k, v in head.items() if "cross_attn" in k and re.search(r"lora_A|lora_down|\.down\.", k) and v.get("shape")}
+        return "wan" if not deep or 5120 in deep else ""  # the 14B model; the small ones are 3072 and 1536
     made = str((head.pop("__metadata__", None) or {}).get("ss_base_model_version") or "")
     if not any(k.startswith(("lora_unet", "unet.", "lora_te")) for k in head):
-        return False
+        return ""
     wide = {v["shape"][-1] for k, v in head.items() if "attn2" in k and "to_k" in k and len(v.get("shape") or []) >= 2}
     if 2048 in wide:
-        return True
-    return not wide & {768, 1024} and (made.startswith("sdxl") or any("te2_" in k for k in head))
+        return "sdxl"
+    return "sdxl" if not wide & {768, 1024} and (made.startswith("sdxl") or any("te2_" in k for k in head)) else ""
 
 
-def files():
+def files(kind="sdxl"):
     """{name as the engine knows it: full path}"""
     out = {}
     for d in folders():
         for r, _, fs in os.walk(d):
             for f in fs:
                 p = os.path.join(r, f)
-                if f.lower().endswith(".safetensors") and not OTHER.search(f) and _fits(p, os.path.getmtime(p)):
+                if f.lower().endswith(".safetensors") and not OTHER.search(f) and _kind(p, os.path.getmtime(p)) == kind:
                     out.setdefault(os.path.relpath(p, d), p)
+    return out
+
+
+def half(name):
+    """("high", "low" or "", the name without that word, is it certain)"""
+    stem = os.path.splitext(os.path.basename(name))[0]
+    for sure, p in ((True, HALF[0]), (False, HALF[1])):
+        m = p.search(stem)
+        if m:
+            rest = re.sub(r"[ _-]{2,}", " ", stem[:m.start()] + " " + stem[m.end():]).strip(" _-")
+            return ("high" if next(x for x in m.groups() if x)[0] in "hH" else "low"), rest, sure
+    return "", stem, True
+
+
+def pairs():
+    """The LoRAs for the video model: {file: {name, high, low}}. Two files that belong together are one."""
+    groups = {}
+    for f in sorted(files("wan")):
+        h, rest, sure = half(f)
+        key = os.path.dirname(f).lower(), re.sub(r"^\d+|[^a-z0-9]", "", rest.lower()) if h else f
+        groups.setdefault(key, []).append((h, rest, sure, f))
+    out = {}
+    for g in groups.values():
+        high, low = [x for x in g if x[0] == "high"], [x for x in g if x[0] == "low"]
+        if len(high) == len(low) == 1:
+            out[high[0][3]] = {"name": high[0][1] or low[0][1] or "LoRA", "high": high[0][3], "low": low[0][3]}
+            continue
+        for h, _, sure, f in g:  # one file: for both halves, unless its name clearly says which one
+            out[f] = {"name": os.path.splitext(os.path.basename(f))[0], "high": f if h != "low" or not sure else "", "low": f if h != "high" or not sure else ""}
     return out
 
 
@@ -60,12 +96,19 @@ def _known_words(path):
 
 
 def load():
-    """Every LoRA that fits the model: [{file, name, on, strength, use, words, missing}]. The ones in use come first."""
-    have, mine, out = files(), {x["file"]: x for x in store.settings().get("loras") or []}, []
+    """Every LoRA that fits one of the models: [{file, name, on, strength, use, words, missing, note}]. The ones in use come first."""
+    have, mine, out, paths = files(), {x["file"]: x for x in store.settings().get("loras") or []}, [], files("wan")
+    video = pairs()
+    for f in video:
+        x = mine.pop(f, None) or {"file": f, "on": False, "strength": .8, "words": _known_words(paths[f])}
+        v = video[f]
+        note = "" if v["high"] and v["low"] and v["high"] != v["low"] else "One file, used for the whole movement." if v["high"] and v["low"] else \
+            f"Only the {'high' if v['high'] else 'low'} noise file is here. Put the {'low' if v['high'] else 'high'} noise file beside it for the full effect."
+        out.append({**x, "use": ANIM, "name": v["name"], "missing": False, "note": note})
     for f in {**dict.fromkeys(mine), **dict.fromkeys(have)}:
         x = mine.get(f) or {"file": f, "on": False, "strength": .8, "use": "all", "words": _known_words(have[f])}
         if f in have or x["on"]:
-            out.append({**x, "name": os.path.splitext(os.path.basename(f))[0], "missing": f not in have})
+            out.append({**x, "name": os.path.splitext(os.path.basename(f))[0], "missing": f not in have, "note": ""})
     return sorted(out, key=lambda x: (not x["on"], x["name"].lower()))
 
 
@@ -84,10 +127,12 @@ def save(rows):
         words = " ".join(str(r.get("words") or "").split())[:500].strip(" ,")
         if words:
             store.final_prompt(words, "", "")  # the same rules as for every prompt
-        out.append({"file": was["file"], "on": bool(r.get("on")), "strength": round(k, 2), "use": r.get("use") if r.get("use") in USES else "all", "words": words})
+        out.append({"file": was["file"], "on": bool(r.get("on")), "strength": round(k, 2), "use": ANIM if was["use"] == ANIM else r.get("use") if r.get("use") in USES else "all", "words": words})
     keep = {x["file"]: x for x in store.settings().get("loras") or []}
     keep.update({x["file"]: x for x in out})
-    if sum(x["on"] for x in keep.values()) > 8:
+    if sum(x["on"] and x["use"] == ANIM for x in keep.values()) > 3:
+        raise store.Problem("Use at most 3 LoRAs for animations at the same time. They take a lot of memory.")
+    if sum(x["on"] and x["use"] != ANIM for x in keep.values()) > 8:
         raise store.Problem("Use at most 8 LoRAs at the same time. More than 3 or 4 usually spoil the picture.")
     store.save_settings(loras=list(keep.values()))
     return load()
@@ -95,8 +140,8 @@ def save(rows):
 
 def chosen(kind):
     """What a new picture uses: [{file, strength, words}]"""
-    use = "wallpapers" if kind == "wall" else "characters"
-    rows = [x for x in store.settings().get("loras") or [] if x["on"] and x["strength"] and x["use"] in ("all", use)]
+    use = ANIM if kind == "anim" else "wallpapers" if kind == "wall" else "characters"
+    rows = [x for x in store.settings().get("loras") or [] if x["on"] and x["strength"] and x["use"] in ((use,) if use == ANIM else ("all", use))]
     return [{k: x[k] for k in ("file", "strength", "words")} for x in rows]
 
 
@@ -104,6 +149,27 @@ def words(j, text):
     """The prompt with the words of the LoRAs in front."""
     new = [x["words"] for x in j.get("loras") or [] if x["words"]]
     return ", ".join([*new, text]) if new else text
+
+
+def put_video(g, j):
+    """The same for an animation: each half of the video model gets its own file."""
+    rows = j.get("loras") or []
+    if not rows:
+        return g
+    have = pairs()
+    for half_, node in (("high", "1"), ("low", "2")):
+        model = [node, 0]
+        users = [(x, k) for x in g.values() for k, v in x["inputs"].items() if v == [node, 0]]
+        for i, x in enumerate(rows):
+            if x["file"] not in have:
+                raise store.Problem(f"The LoRA {os.path.basename(x['file'])} was not found. Switch it off in Advanced, or put the file back.")
+            if have[x["file"]][half_]:
+                n = f"3{node}{i}"
+                g[n] = {"class_type": "LoraLoaderModelOnly", "inputs": {"model": model, "lora_name": have[x["file"]][half_], "strength_model": x["strength"]}}
+                model = [n, 0]
+        for x, k in users:
+            x["inputs"][k] = model
+    return g
 
 
 def put(g, j):
