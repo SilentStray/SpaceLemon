@@ -3,7 +3,7 @@
 characters/*.txt       Name, job | how she looks                     the file is her own theme
 themes/*.txt           tags that everybody in the theme gets
 rules/*.txt            which words a theme or rating uses, and how often (rules.py). Only those that were edited
-<rating>/rating.txt    the shared prompt and the negative of the rating
+<rating>/rating.txt    the shared prompt of the rating. A negative in it is not used: there is one for everything (store.negative)
 <rating>/*.txt         Name | outfit, expression and pose            from this theme, for this rating
 
 A prompt is: look + an outfit of the theme for the rating, inside the shared prompt of the rating with the theme's tags.
@@ -184,16 +184,15 @@ def data():
 
 
 # ---------------------------------------------------------------- mixing
-def shared(theme, rating, man=None):
-    """(shared prompt, negative) of a rating, with the theme's tags in it, and without what the rules never want."""
+def shared(theme, rating):
+    """(shared prompt, negative): the prompt of the rating with the theme's tags in it, and the one negative of everything."""
     d = data()
-    common, negative = d.shared.get((theme, rating)) or d.shared.get(rating) or d.shared.get((theme, "sfw")) or d.shared.get("sfw") or (store.COMMON, "")
+    common, _ = d.shared.get((theme, rating)) or d.shared.get(rating) or d.shared.get((theme, "sfw")) or d.shared.get("sfw") or (store.COMMON, "")
     extra = d.themes.get(theme)
     if extra:
         a, mark, b = common.partition(store.MARK)
         common = ", ".join(x for x in (p.strip().strip(",").strip() for p in ((a, store.MARK, extra, b) if mark else (a, extra))) if x)
-    have = {x.lower() for x in tags(negative)}
-    return common, ", ".join([*([negative.strip(" ,")] if negative.strip(" ,") else []), *(x for x in rules.never(theme, rating, man) if x.lower() not in have)])
+    return common, store.negative()
 
 
 def own_outfits(theme, rating, man=False):
@@ -253,7 +252,7 @@ def label(name, theme, rating, d=None):
 def mix(name, theme, rating, want="", text="", whole=False):
     """text: the prompt of a new character, instead of a name. whole: it still has clothes and a pose in it, that make way for the outfit."""
     man = store.man(data().people.get(name, {}).get("look") if name else text)
-    common, negative = shared(theme, rating, man)
+    common, negative = shared(theme, rating)
     pool = outfits(theme, rating, man)
     out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": not own_outfits(theme, rating, man), "man": man, "label": "",
            "outfits": [{"name": n, "job": data().people.get(base(n), {}).get("job", "")} for n in pool]}

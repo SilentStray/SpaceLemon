@@ -71,7 +71,7 @@ static class Program
 }
 
 /// What was typed for one sticker, kept until it is replaced
-class Form { public Pose pose; public string prompt = "", common = "", negative = "", seed = "", mode = "new", amount = "0.5", count = "1", rating = ""; public bool open; public string first; }
+class Form { public Pose pose; public string prompt = "", common = "", how = "", own = "", seed = "", mode = "new", amount = "0.5", count = "1", rating = ""; public bool open; public string first; }
 
 partial class Studio : Window
 {
@@ -279,7 +279,7 @@ partial class Studio : Window
                     foreach (var x in items)
                     {
                         var p = await PromptOf(x.f); if (string.IsNullOrWhiteSpace(p.prompt)) { none.Add(x.name); continue; }
-                        await Api.Post<Started>("/api/generate", new { old = x.f, sheet = "", theme = x.theme, x.rating, p.prompt, p.common, p.negative, mode = "new", p.pose, shape = p.shape ?? "", scene = p.scene ?? "", crop = Crop, face = face ? FaceLevel == "off" ? "normal" : FaceLevel : "off", clothes = SameClothes, count = n, review = check }); sent++;
+                        await Api.Post<Started>("/api/generate", new { old = x.f, sheet = "", theme = x.theme, x.rating, p.prompt, p.common, p.negative_how, p.negative_own, mode = "new", p.pose, shape = p.shape ?? "", scene = p.scene ?? "", crop = Crop, face = face ? FaceLevel == "off" ? "normal" : FaceLevel : "off", clothes = SameClothes, count = n, review = check }); sent++;
                     }
                 }
                 finally { await Poll(); }
@@ -540,6 +540,13 @@ partial class Studio : Window
         FrameworkElement h = string.IsNullOrEmpty(img) ? null : Head(img, name ?? "", 38); if (h != null) h.HorizontalAlignment = HorizontalAlignment.Center;
         return Line("Face", Beside(pick, h), "New pictures follow the face of this character, so they stay the same person. A character without a picture gets a face first, and all pictures follow that one. Choose a lower setting if a new hairstyle in the prompt does not show up.");
     }
+    /// The negative prompt is the same for everything. Here words can be added, or others used, for this picture only
+    FrameworkElement NegativeField(string how, string own, Action<string, string> changed)
+    {
+        var words = Area(own, 3, v => { own = v; changed(how, own); }, "For example: hat, glasses"); AutomationProperties.SetName(words, "Negative prompt for this picture"); words.Visibility = how == "" ? Visibility.Collapsed : Visibility.Visible;
+        var pick = Pick(new[] { ("", "Standard"), ("add", "Standard, and these words"), ("replace", "Only these words") }, how, v => { how = v; changed(how, own); words.Visibility = v == "" ? Visibility.Collapsed : Visibility.Visible; if (v != "") words.Focus(); }, "Negative prompt");
+        return Col(6, Line("Negative", pick, "What should not be in the picture. Standard is the one negative prompt for everything; you edit it in Advanced. Add words to it, or use only your own. Your choice is saved with the picture."), words);
+    }
     /// The list of ratings
     public ComboBox RatingPick(string value, Action<string> changed)
     {
@@ -570,7 +577,7 @@ partial class Studio : Window
     /// The prompt form. old = an existing sticker; otherwise label() and theme of a new one
     FrameworkElement PromptForm(string key, PromptInfo p, string button, string old, string sheet, string theme, string rating, Func<string> label, bool fresh, string faceName = null, string faceImg = null, MixInfo worn = null, object[] extra = null)
     {
-        if (!forms.TryGetValue(key, out var v)) forms[key] = v = new Form { prompt = p.prompt ?? "", common = p.common ?? "", negative = p.negative ?? "", rating = rating ?? "", pose = p.pose, first = p.prompt ?? "" };
+        if (!forms.TryGetValue(key, out var v)) forms[key] = v = new Form { prompt = p.prompt ?? "", common = p.common ?? "", how = p.negative_how ?? "", own = p.negative_own ?? "", rating = rating ?? "", pose = p.pose, first = p.prompt ?? "" };
         if (old == null && v.prompt == v.first && v.first != (p.prompt ?? "")) v.prompt = v.first = p.prompt ?? "";  // nothing was typed yet, and the clothes are known now
         bool isOld = old != null; TextBox seed = Box(v.seed, x => v.seed = x);
         var amount = Field("How much to change: 0.3 a little, 0.5 clearly, 0.7 a lot", Box(v.amount, x => v.amount = x)); amount.Visibility = v.mode == "redraw" ? Visibility.Visible : Visibility.Collapsed;
@@ -578,16 +585,16 @@ partial class Studio : Window
         var shape = ShapeField(); shape.Visibility = stand.Visibility; var back = BackField(string.IsNullOrEmpty(theme) ? new string[0] : new[] { theme }); back.Visibility = stand.Visibility;
         var many = Box(v.count, x => v.count = x); many.Width = 60; many.HorizontalAlignment = HorizontalAlignment.Left; AutomationProperties.SetName(many, "How many pictures");
         var begin = !isOld ? null : Line("Start from", Pick(new[] { ("new", "Scratch: a new picture"), ("redraw", "This picture, with changes") }, v.mode, x => { v.mode = x; amount.Visibility = x == "redraw" ? Visibility.Visible : Visibility.Collapsed; back.Visibility = shape.Visibility = stand.Visibility = x == "redraw" ? Visibility.Collapsed : Visibility.Visible; }, "Start from"));
-        var more = new Expander { Header = isOld ? "More options" : "Advanced: seed, shared prompt, negative prompt", IsExpanded = v.open, Content = Col(isOld ? FaceField(faceName ?? "", faceImg) : null, isOld ? begin : null, isOld ? amount : null, isOld ? back : null, isOld ? shape : null, isOld ? stand : null, Field("Seed (empty: random)", seed, "The number behind the randomness. The same seed and prompt give the same picture. Leave it empty for something new."), p.seed != null ? Bar(B($"Use this picture's seed ({p.seed})", () => seed.Text = p.seed.ToString(), "plain")) : null, Field("Shared prompt", Area(v.common, 4, x => v.common = x), "Added to every picture with this rating: the drawing style and the background. {prompt} marks where the prompt above goes."), Field("Negative prompt", Area(v.negative, 5, x => v.negative = x), "What should not be in the picture."), extra) };
+        var more = new Expander { Header = isOld ? "More options" : "Advanced: seed, shared prompt", IsExpanded = v.open, Content = Col(isOld ? FaceField(faceName ?? "", faceImg) : null, isOld ? begin : null, isOld ? amount : null, isOld ? back : null, isOld ? shape : null, isOld ? stand : null, Field("Seed (empty: random)", seed, "The number behind the randomness. The same seed and prompt give the same picture. Leave it empty for something new."), p.seed != null ? Bar(B($"Use this picture's seed ({p.seed})", () => seed.Text = p.seed.ToString(), "plain")) : null, Field("Shared prompt", Area(v.common, 4, x => v.common = x), "Added to every picture with this rating: the drawing style and the background. {prompt} marks where the prompt above goes."), isOld ? NegativeField(v.how, v.own, (h, o) => { v.how = h; v.own = o; }) : null, extra) };
         more.Expanded += (s, e) => v.open = true; more.Collapsed += (s, e) => v.open = false;
         return Col(10, p.source == "none" ? Note("This picture has no saved prompt. Write one to make a new version.") : null, isOld ? null : H3(fresh ? "3. Describe the character" : "3. Check the prompt"), Field("Prompt", Area(v.prompt, 5, x => v.prompt = x), "Short words separated by commas: hair, eyes, clothes, expression, pose. Suggestions appear while you type."),
             fresh ? Bar(B("Save as my template", async () => { var t = (await Api.Post<Named>("/api/template", new { text = v.prompt, man = mMan })).template; if (mMan) templateMan = t; else template = t; Toast("Saved as your template."); }, "plain", "New characters start with this prompt from now on"), B("Load my template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? templateMan : template; Render(); } }, "plain"), B("Load standard template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? standardMan : standard; Render(); } }, "plain")) : null,
             isOld ? null : H3("4. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld ? null : ClothesField(worn, true),
-            isOld ? null : back, isOld ? null : shape, isOld ? null : stand, isOld ? null : more,
+            isOld ? null : back, isOld ? null : shape, isOld ? null : stand, isOld ? null : NegativeField(v.how, v.own, (h, o) => { v.how = h; v.own = o; }), isOld ? null : more,
             Bar(Fit(B(Ready ? button : "Engine is starting", async () =>
             {
                 string s = v.seed.Trim(); if (s != "" && !s.All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, v.prompt, v.common, v.negative, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
+                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, v.prompt, v.common, negative_how = v.how, negative_own = v.own, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
                 if (!isOld && ForSheet() != null) foreach (var id in made.jobs) placed[id] = mPlace.Value;
                 await Poll(); if (isOld) Render();
             }, "main", null, Ready), button, "Engine is starting"), B("Reset", () => { if (!Dialog.Sure("Put the prompt and options back? What you changed here is lost.", "Reset")) return; forms.Remove(key); Render(); }, "plain", "Puts the prompt and options back")), isOld ? more : null);

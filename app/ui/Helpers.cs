@@ -19,7 +19,7 @@ public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape, scene;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
     public string quality, auto; public double? seconds; public double left; public int place, redoing; public bool redo, better;
     public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
@@ -27,9 +27,9 @@ public class Job
     public bool Done => status == "done";
 }
 public class State { public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public string prompt, common, negative, source, model, shape, scene; public long? seed; public Pose pose; }
+public class PromptInfo { public string prompt, common, negative_how, negative_own, source, model, shape, scene; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
-public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
+public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated { public List<Moved> moved; public List<string> left; }
 public class Halted { public int stopped; }
@@ -41,6 +41,7 @@ public class Kept { public string kept; }
 public class Started { public List<string> jobs; }
 public class LibRow { public string id, name, path; public int pictures, people; }
 public class LibList { public string open; public List<LibRow> items; }
+public class NegativeInfo { public string text, standard; }
 public class Named { public string name; public List<string> ratings, names; public string template; }
 public class TagRow { public string tag; public long n; }
 public class FolderRow { public string name, path, about; public int files; }
@@ -107,7 +108,7 @@ static class Glyph
         Tell("Redraw", "Redraws only the marked part");
         Tell("Undo removal", "Brings back what Remove background or Clean the hair took away");
         Tell("Erase marked", "Makes the marked part transparent. Key: Delete"); Tell("Paint marked", "Fills the marked part with the paint colour");
-        Tell("Save all", "Saves every finished picture and animation here to the library"); Tell("Close saved", "Takes the saved pictures off this page. They stay in the library"); Tell("Close", "Takes it off this page. It stays in the library");
+        Tell("Save all", "Saves every finished picture and animation here to the library, and clears them from this page"); Tell("Close saved", "Takes the saved pictures off this page. They stay in the library"); Tell("Close", "Takes it off this page. It stays in the library");
         Tell("Regenerate selected", "Draws the selected pictures again at once, with their own prompt and a new seed. The old ones stay until you replace them");
         Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
         Add("E70F", "Edit theme"); Add("E7B3", "Edit rating"); Add("E8C8", "Duplicate"); Add("E8D2", "Prompts"); Add("E74D", "Remove theme", "Remove rating"); Add("E777", "Start again");

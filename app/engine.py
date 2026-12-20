@@ -642,7 +642,7 @@ class Engine:
 
     async def generate(self, r):
         """r: old (sticker to replace), or theme + label, or theme + labels (a batch from the list);
-        prompt, common, negative, rating, seed, mode, amount, count, sheet, review, pose.
+        prompt, common, negative_how ('', add or replace) and negative_own (the words for that), rating, seed, mode, amount, count, sheet, review, pose.
         face: off, light, normal or strong. Follows the face of the picture in the library.
         A batch has people (from the lists) or names (new, with the prompt; without one everybody gets a random look), and themes, ratings, own_theme (also in her own theme),
         outfit ('' her own if the theme has one, otherwise a new one; 'auto' a new one; 'random' the one of somebody in the theme), extra (added to every prompt),
@@ -650,7 +650,9 @@ class Engine:
         self.need_ready()
         where = None  # where: the theme and rating of each character, if they differ
         old, rating, theme = r.get("old") or "", r.get("rating"), store.slug(r.get("theme")).lower()
-        texts = [r.get(k) or "" for k in ("prompt", "common", "negative")]
+        how, own = (str(r.get("negative_how") or ""), str(r.get("negative_own") or "")) if "negative_how" in r or not old else (lambda p: (p["negative_how"], p["negative_own"]))(store.prompt_of(old))
+        how = how if how in ("add", "replace") else ""
+        texts = [r.get("prompt") or "", r.get("common") or "", store.negative(how, own)]
         if old:
             store.sticker_path(old)
             theme = old.split("/")[0]
@@ -680,7 +682,7 @@ class Engine:
             # what is picked at random for a new character stays the same in all her pictures
             looks, todo, where = {x: store.choose(texts[0].replace("{name}", x)) for x in names} if fresh else {}, [], []
             for x, t, g in want:
-                c, n = mix.shared(t, g, store.man(looks[x] if fresh else mix.person(x)["look"]))
+                c, n = mix.shared(t, g)[0], texts[2]
                 if fresh:
                     scene = mix.outfit("", t, g, keep, mix.split(looks[x], x)[0])[1] if keep in ("random", "auto") else ""
                     todo.append((f"{store.slug(x)}_{store.slug(g)}_{t}", mix.join(mix.split(looks[x], x)[0], scene) if scene else looks[x], c, n))
@@ -746,7 +748,7 @@ class Engine:
             if i == 0:
                 first = random.randrange(1, 2 ** 48) if seed is None else seed
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
-                 "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n,
+                 "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n, "negative_how": how, "negative_own": own if how else "",
                  "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
                  "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene,
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
@@ -801,7 +803,7 @@ class Engine:
         if store.man(r.get("fallback")) and not store.man(text):
             text = "adult man, " + text
         plain = not await asyncio.get_running_loop().run_in_executor(None, lambda: wear.scenic(edit.picture(r.get("image"))))
-        full, neg = store.final_prompt(text, edit.COMMON if plain else wall.drop(edit.COMMON, wall.PLAIN), edit.NEGATIVE)
+        full, neg = store.final_prompt(text, edit.COMMON if plain else wall.drop(edit.COMMON, wall.PLAIN), store.negative())
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else random.randrange(1, 2 ** 48)
         made, loop = [], asyncio.get_running_loop()
         im, marked = await loop.run_in_executor(None, lambda: (edit.picture(r.get("image")), edit.picture(r.get("mask"))))

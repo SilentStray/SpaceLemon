@@ -20,6 +20,11 @@ ENGINE = os.path.join(HOME, "engine", "ComfyUI")
 RATINGS = ("sfw", "nsfw", "nsfw+", "nsfw++")
 SHOWN = dict(zip(RATINGS, ("PG", "PG13", "R", "18+")))  # what people read. Folders, files and lists keep the short names
 DEFAULT_MODEL = "waiIllustriousSDXL_v160.safetensors"
+# the one negative prompt of everything that is drawn. Another text can be written in Advanced
+NEGATIVE = ("ai-generated, worst quality, worst aesthetic, bad quality, normal quality, average quality, oldest, old, early, very displeasing, displeasing, adversarial noise, what, off-topic, text, artist name, signature, username, logo, "
+            "watermark, copyright name, copyright symbol, low quality, lowres, jpeg artifacts, compression artifacts, blurry, artistic error, bad anatomy, bad hands, bad feet, disfigured, deformed, extra digits, fewer digits, missing fingers, "
+            "censored, unfinished, bad proportions, bad perspective, monochrome, sketch, concept art, unclear, 2koma, 4koma, letterboxed, speech bubble, cropped, [doesnotexist], wet, sweat, futa, long legs, out of proportion, bad proportions, "
+            "child like, loli")
 AGE_NEGATIVE = "(child, loli, shota, teen, aged down, childlike:1.4)"
 YOUNG = re.compile(r"\b(child|children|childlike|kid|kids|loli|lolicon|shota|teen|teenage|teenager|toddler|baby|"
                    r"schoolgirl|school uniform|aged[ -]down|underage|young girl|little girl|preteen|tween|toddlercon|lolidom|shotacon|"
@@ -65,7 +70,7 @@ def write_json(path, value):
 
 def settings():
     s = {"library": os.path.join(HOME, "library"), "prompts": os.path.join(HOME, "prompts"), "wallpapers": os.path.join(HOME, "wallpapers"),
-         "model_folders": [], "own_model": "", "loras": [],
+         "model_folders": [], "own_model": "", "negative": "", "loras": [],
          "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
     s.update(read_json(os.path.join(DATA, "settings.json"), {}))
     for k, own in (("library", os.path.join(HOME, "library")), ("prompts", os.path.join(HOME, "prompts"))):  # folder is gone: use the app's own
@@ -73,6 +78,22 @@ def settings():
             s[k] = own
             os.makedirs(s[k], exist_ok=True)
     return s
+
+
+def negative(how="", own=""):
+    """The negative prompt: the one for everything, with words added ('add'), or other words in its place ('replace')."""
+    all_, own = settings()["negative"] or NEGATIVE, " ".join(str(own or "").split()).strip(" ,")[:6000]
+    if how == "replace":
+        if not own:
+            raise Problem("Write the negative prompt for this picture, or choose the standard one.")
+        return own
+    return f"{all_}, {own}" if how == "add" and own else all_
+
+
+def save_negative(text):
+    """'' is the one that came with the app."""
+    text = " ".join(str(text or "").split()).strip(" ,")[:6000]
+    save_settings(negative="" if text == NEGATIVE else text)
 
 
 def model():
@@ -480,7 +501,7 @@ def set_rating(rel, rating):
     source = meta.pop("source", "")
     if meta.get("prompt"):  # the shared part belongs to the rating, unless the person wrote their own
         if source != "picture" or meta.get("common") == mix.shared(theme, was)[0]:
-            meta["common"], meta["negative"] = mix.shared(theme, rating)
+            meta["common"] = mix.shared(theme, rating)[0]
     if rating not in RATINGS and rating not in settings().get("ratings", []):
         save_settings(ratings=[*settings().get("ratings", []), rating])
     d = os.path.join(settings()["library"], theme, name, rating)
@@ -596,7 +617,8 @@ def save_theme(name, prompt, new):
 
 def prompt_of(rel):
     p = _prompt_of(rel)
-    return {**p, "common": str(p.get("common") or "").replace("{sticker}", MARK)}
+    how, own = p.get("negative_how") or "", p.get("negative_own") or ""  # older pictures had a negative of their rating: they get the one for everything now
+    return {**p, "negative": negative(how, own), "negative_how": how, "negative_own": own, "common": str(p.get("common") or "").replace("{sticker}", MARK)}
 
 
 def _prompt_of(rel):
@@ -606,7 +628,7 @@ def _prompt_of(rel):
         raw = im.info.get("spacelemon")
     if raw:
         try:
-            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative", "seed", "model", "pose", "shape", "scene")}}
+            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene")}}
         except ValueError:
             pass
     m = FILE.match(os.path.splitext(os.path.basename(path))[0])
@@ -738,7 +760,8 @@ def whole(prompt, negative):
     """The same prompts, with the emphasis on the whole body and nothing that asks for less."""
     tags = [x.strip() for x in _unframed(prompt).split(",")]
     at = next((i + 1 for i, x in enumerate(tags) if x.lower() in ("adult woman", "adult man")), 0)
-    return ", ".join([*tags[:at], WHOLE, *tags[at:]]), f"{NOT_CUT}, {_unframed(negative)}"
+    kept = ["cropped"] if re.search(r"(?:^|,)\s*cropped\s*(?:,|$)", negative) else []  # this one the person asks for
+    return ", ".join([*tags[:at], WHOLE, *tags[at:]]), ", ".join(x for x in (NOT_CUT, _unframed(negative), *kept) if x)
 
 
 def final_prompt(text, common, negative):

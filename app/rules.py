@@ -306,20 +306,20 @@ def reset(kind, name, man):
 
 
 def shared(rating):
-    """The shared prompt and the negative of a rating, as its file has them."""
-    return mix.data().shared.get(rating) or mix.data().shared.get("sfw") or (store.COMMON, "")
+    """The shared prompt of a rating, as its file has it."""
+    return (mix.data().shared.get(rating) or mix.data().shared.get("sfw") or (store.COMMON, ""))[0]
 
 
-def save_shared(rating, prompt, negative):
+def save_shared(rating, prompt):
     _check("rating", rating)
-    prompt, negative = (" ".join(str(x or "").split())[:6000] for x in (prompt, negative))
+    prompt = " ".join(str(prompt or "").split())[:6000]
     if not prompt:
         raise store.Problem("Write what every picture of this rating should have.")
     if store.YOUNG.search(store.booru(prompt)):
         raise store.Problem("These characters are adults only. Take out the word for a child or teenager.")
     if "{prompt}" not in prompt:
         prompt = "{prompt}, " + prompt
-    mix.write(os.path.join(store.settings()["prompts"], rating, "rating.txt"), f"# What every {rating} picture gets. {{prompt}} marks where the character goes.\n\n--- COMMON PROMPT ---\n{prompt}\n\n--- NEGATIVE ---\n{negative}\n")
+    mix.write(os.path.join(store.settings()["prompts"], rating, "rating.txt"), f"# What every {rating} picture gets. {{prompt}} marks where the character goes.\n\n--- COMMON PROMPT ---\n{prompt}\n")
 
 
 def new(kind, name, like):
@@ -337,7 +337,7 @@ def new(kind, name, like):
             raise store.Problem(f"There is already a rating or theme called {name}.")
         both = shared(like)
         os.makedirs(os.path.join(store.settings()["prompts"], name))
-        save_shared(name, *both)
+        save_shared(name, both)
     for man in (False, True):
         _write(kind, name, man, {k: g if k != "world" else {**g, "terms": {x: v for x, v in g["terms"].items() if v != ALWAYS}} for k, g in rules(kind, like, man).items()})
     return name
@@ -369,13 +369,6 @@ def remove(kind, name):
 
 
 # ---------------------------------------------------------------- using them
-def never(theme, rating, man=None):
-    """Words that must not be in a picture of this theme and rating."""
-    sexes = (False, True) if man is None else (man,)
-    found = [x for m in sexes for k, n in (("theme", theme), ("rating", rating)) if n for g, v in rules(k, n, m).items() if g != "dress" for x, f in v["terms"].items() if f == NEVER]
-    return list(dict.fromkeys(found))
-
-
 def fit(scene, theme, rating, man):
     """An outfit from the lists, made to follow the rules: without what is never there, with what is always there."""
     sets = [rules("theme", theme, man), rules("rating", rating, man)]
@@ -507,9 +500,9 @@ def listing():
 
 def look(kind, name, man):
     _check(kind, name)
-    got, both = rules(kind, name, man), shared(name) if kind == "rating" else ("", "")
+    got, both = rules(kind, name, man), shared(name) if kind == "rating" else ""
     return {"groups": [{"key": k, "name": n, "tip": tip, "often": got[k]["often"], "min": got[k]["min"], "max": got[k]["max"], "terms": [{"text": x, "level": v} for x, v in got[k]["terms"].items()]} for k, n, tip in GROUPS[kind]],
-            "prompt": both[0], "negative": both[1], "edited": os.path.isfile(_path(kind, name, man)), "own": may_remove(kind, name)}
+            "prompt": both, "edited": os.path.isfile(_path(kind, name, man)), "own": may_remove(kind, name)}
 
 
 def example(theme, rating, man, seed, name=""):
@@ -519,5 +512,5 @@ def example(theme, rating, man, seed, name=""):
     p = mix.data().people.get(name) or {}
     man = bool(p["man"]) if p else man
     _, scene = make(theme, rating, seed, man)
-    common, negative = mix.shared(theme, rating, man)
+    common, negative = mix.shared(theme, rating)
     return {"look": p.get("look", ""), "scene": scene, "common": common, "negative": negative, "shares": shares(theme, rating, man), "man": man}

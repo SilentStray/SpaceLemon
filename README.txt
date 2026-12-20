@@ -36,7 +36,7 @@ Create   Make new characters, one or several at once. They go into the library w
          A picture is a mix of three things:
            Character  who it is and how they look: body, hair, eyes, marks
            Theme      the outfits, expressions and poses, and tags that everybody in the theme gets
-           Rating     which outfits of the theme are used, and the shared prompt and negative
+           Rating     which outfits of the theme are used, and the shared prompt
          Start with who you want to draw, at the top:
            Existing   click the card to see all characters with their faces. Search by name, theme, or only those with a picture
            New        invent a character
@@ -55,6 +55,8 @@ Create   Make new characters, one or several at once. They go into the library w
          The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.
+         There is one negative prompt for everything. Edit it in Advanced. Negative, in Create, adds words to it or
+         uses only yours, for that picture.
          You can always change the text before you generate. A rating without outfits for a theme uses the PG ones. A theme
          without any outfits gets everyday clothes.
          The look you type stays when the outfit changes.
@@ -209,7 +211,7 @@ Where things are
     characters\         Name, job | look. The file is the theme they come from
     themes\             tags for everybody in a theme
     rules\              themes and ratings you changed in the Prompts tab: each word with how often it is used
-    sfw\, nsfw\ ...     one folder for each rating, with rating.txt (shared prompt and negative) and
+    sfw\, nsfw\ ...     one folder for each rating, with rating.txt (shared prompt) and
                         for each theme: Name | outfit, expression, pose
   data\detailers.json   the detailers
   data\poses\           the poses you saved

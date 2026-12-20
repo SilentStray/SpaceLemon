@@ -144,7 +144,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"],
@@ -262,6 +262,17 @@ async def option(request):
         raise store.Problem("Unknown setting.")
     store.save_settings(**{r["key"]: bool(r.get("value"))})
     return web.json_response({})
+
+
+@routes.get("/api/negative")
+async def get_negative(request):
+    return web.json_response({"text": await work(store.negative), "standard": store.NEGATIVE})
+
+
+@routes.post("/api/negative")
+async def set_negative(request):
+    await work(store.save_negative, (await request.json()).get("text"))
+    return web.json_response({"text": await work(store.negative), "standard": store.NEGATIVE})
 
 
 @routes.get("/api/setup")
@@ -428,7 +439,7 @@ async def change_rules(request):
     if what == "save":
         await work(rules.save, kind, name, man, r.get("groups"))
     elif what == "shared":
-        await work(rules.save_shared, name, r.get("prompt"), r.get("negative"))
+        await work(rules.save_shared, name, r.get("prompt"))
     elif what == "reset":
         await work(rules.reset, kind, name, man)
     elif what == "new":
@@ -814,6 +825,8 @@ async def keep_job(j, r):
         await work(E.forget, j)
         return {"f": f, "note": ""}
     meta = {k: j[k] for k in ("prompt", "common", "negative", "seed", "model", "mode")}
+    if j.get("negative_how"):
+        meta.update(negative_how=j["negative_how"], negative_own=j["negative_own"])
     if j.get("pose"):
         meta["pose"] = j["pose"]
     if j.get("shape"):
@@ -920,7 +933,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", "shape", "scene") if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene") if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

@@ -683,7 +683,6 @@ class Men(unittest.TestCase):
         self.assertIn("childlike", neg)
         woman = store.final_prompt("red hair", c, n)
         self.assertIn("1girl, solo, adult woman", woman[0])
-        self.assertIn("1boy", woman[1])
         with self.assertRaises(store.Problem):
             store.final_prompt("adult man, young boy", c, n)
 
@@ -926,7 +925,6 @@ class Rules(unittest.TestCase):
         self.assertGreater(n["moon brooch"], 4 * n["star brooch"])
         self.assertGreater(n["star brooch"], 3)
         self.assertEqual(rules.example("fantasy", "sfw", False, "1")["shares"]["silver crown"], 100)
-        self.assertIn("sun brooch", mix.shared("fantasy", "sfw")[1])
 
     def test_group_that_is_never_used(self):
         self.change("theme", "fantasy", shoes=lambda g: g.update(often=0))
@@ -967,7 +965,7 @@ class Rules(unittest.TestCase):
         with self.assertRaises(store.Problem):
             rules.new("rating", "teen", "sfw")
         with self.assertRaises(store.Problem):
-            rules.save_shared("sfw", "{prompt}, child", "")
+            rules.save_shared("sfw", "{prompt}, child")
 
     def test_new_theme_and_rating(self):
         self.assertEqual(rules.new("theme", "Cherry Blossom", "fantasy"), "cherry_blossom")
@@ -986,6 +984,22 @@ class Rules(unittest.TestCase):
         rules.remove("theme", "cherry_blossom")
         self.assertNotIn("cosy", store.ratings())
         self.assertNotIn("cherry_blossom", store.themes())
+
+    def test_one_negative_prompt(self):
+        self.assertEqual({mix.shared(t, r)[1] for t in ("fantasy", "gothic") for r in store.ratings()}, {store.NEGATIVE})
+        self.assertEqual(store.negative("add", "hat, glasses"), store.NEGATIVE + ", hat, glasses")
+        self.assertEqual(store.negative("replace", "hat"), "hat")
+        with self.assertRaises(store.Problem):
+            store.negative("replace", " ")
+        store.save_negative("blurry, text")
+        try:
+            self.assertEqual((store.negative(), mix.mix("", "fantasy", "sfw", "auto", "red hair")["negative"]), ("blurry, text",) * 2)
+            self.assertIn("childlike", store.final_prompt("red hair", "", store.negative("replace", "hat"))[1])  # adults, whatever was written
+        finally:
+            store.save_negative("")
+        self.assertEqual(store.negative(), store.NEGATIVE)
+        sent = store.whole(*store.final_prompt("red hair", "", store.negative()))[1].split(", ")
+        self.assertEqual([x for x in store.NEGATIVE.split(", ") if x not in sent], [])  # every word reaches the engine
 
     def test_names_of_ratings(self):
         self.assertEqual([store.shown(x) for x in (*store.RATINGS, "cosy")], ["PG", "PG13", "R", "18+", "cosy"])

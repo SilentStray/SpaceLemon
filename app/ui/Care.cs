@@ -89,7 +89,7 @@ partial class Studio
             async Task go(string how)
             {
                 var p = await PromptOf(f); if (string.IsNullOrWhiteSpace(p.prompt)) throw new Problem("The prompt of this picture is not known. Use Create new version and write one."); d.Close();
-                await Api.Post<Started>("/api/generate", new { old = f, sheet = "", theme = x.theme, x.rating, p.prompt, p.common, p.negative, mode = "new", p.pose, shape = p.shape ?? "", scene = p.scene ?? "", crop = Crop, face = againFace ? FaceLevel == "off" ? "normal" : FaceLevel : "off", clothes = SameClothes, count = 1, review = false, auto = how }); await Poll(); Render();
+                await Api.Post<Started>("/api/generate", new { old = f, sheet = "", theme = x.theme, x.rating, p.prompt, p.common, p.negative_how, p.negative_own, mode = "new", p.pose, shape = p.shape ?? "", scene = p.scene ?? "", crop = Crop, face = againFace ? FaceLevel == "off" ? "normal" : FaceLevel : "off", clothes = SameClothes, count = 1, review = false, auto = how }); await Poll(); Render();
             }
             var pic = Pics.Show(Thumb(f), 200, 120, x.name); pic.Margin = new Thickness(0, 0, 14, 0); DockPanel.SetDock(pic, Dock.Left);
             var two = Row(Fat("Save as new", "The old picture stays. You keep both", () => go("new"), true), Fat("Overwrite", "The new one takes its place" + (sheets_ ? ", also on your sheets" : "") + (x.anim > 0 ? ". Its animation goes too" : ""), () => go("replace"), false));

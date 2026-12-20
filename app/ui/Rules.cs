@@ -6,14 +6,14 @@ public class RuleRow { public string name; public bool edited, own; }
 public class RuleList { public List<RuleRow> themes, ratings; }
 public class RuleTerm { public string text; public int level; }
 public class RuleGroup { public string key, name, tip; public int often, min, max; public List<RuleTerm> terms; }
-public class RuleSet { public List<RuleGroup> groups; public string prompt, negative; public bool edited, own; }
+public class RuleSet { public List<RuleGroup> groups; public string prompt; public bool edited, own; }
 public class RuleExample { public string look, scene, common, negative; public Dictionary<string, int> shares; }
 public class LookInfo { public string name, theme, job, look; public bool man; public List<string> @out; }
 
 partial class Studio
 {
     static readonly string[] Often = { "Never", "Rarely", "Normal", "Regularly", "Always" };
-    static readonly string[] OftenTip = { "Is never used, and goes into the negative prompt", "Now and then", "The usual amount", "About three times as often as normal", "In every picture" };
+    static readonly string[] OftenTip = { "Is never used", "Now and then", "The usual amount", "About three times as often as normal", "In every picture" };
     string rKind = "theme", rName = "", rGroup = "", rTheme = "", rRating = "sfw", rWho = "", rFind = "", rKey = ""; bool rMan; int rSeed = 1; RuleSet rules; RuleExample shown; LookInfo rLook; RuleList ruleList;
     readonly Dictionary<string, Stack<string>> ruleUndo = new Dictionary<string, Stack<string>>(); Task ruleSaving = Task.CompletedTask; int exampleTurn;
     readonly ContentControl ruleBoard = new ContentControl { Focusable = false }, ruleHead = new ContentControl { Focusable = false }, ruleTalk = new ContentControl { Focusable = false };
@@ -62,7 +62,7 @@ partial class Studio
         var tools = Bar(sex, B("Undo", UndoRules, "", "Takes back your last change", Undone.Count > 0), B("Start again", ResetRules, "", "Puts back the words and frequencies that the app worked out from the prompt lists", rules.edited), HelpButton("rules")); DockPanel.SetDock(tools, Dock.Right);
         var title = Col(1, H2(Rated(rName)), Soft(rKind == "theme" ? "What characters wear and do in this theme. Changes are saved at once." : "How much is shown, and how. Changes are saved at once."));
         var groups = new WrapPanel { Margin = new Thickness(0, 8, 0, 4) };
-        foreach (var (k, n, tip, count) in rules.groups.Select(g => (g.key, g.name, g.tip, g.terms.Count(t => t.level > 0))).Concat(rKind == "rating" ? new[] { ("fixed", "Shared prompt", "Words in front of and behind every prompt of this rating, and the negative prompt", -1) } : new (string, string, string, int)[0]))
+        foreach (var (k, n, tip, count) in rules.groups.Select(g => (g.key, g.name, g.tip, g.terms.Count(t => t.level > 0))).Concat(rKind == "rating" ? new[] { ("fixed", "Shared prompt", "Words in front of and behind every prompt of this rating", -1) } : new (string, string, string, int)[0]))
         {
             bool on = k == rGroup && rFind == ""; var text = new StackPanel { Orientation = Orientation.Horizontal, Children = { T(n, on ? "dark" : "text", 13, on) } }; if (count >= 0) { var c = T(count.ToString(), on ? "dark" : "soft", 11); c.Margin = new Thickness(6, 2, 0, 0); text.Children.Add(c); }
             var b = B(text, () => { rGroup = k; rFind = ""; DrawRuleHead(); DrawBoard(); }, "", tip); b.Padding = new Thickness(10, 5, 10, 5); b.Margin = new Thickness(0, 0, 5, 5); if (on) b.Background = Brush("lemon"); AutomationProperties.SetName(b, n); AutomationProperties.SetItemStatus(b, on ? "on" : ""); groups.Children.Add(b);
@@ -152,7 +152,7 @@ partial class Studio
     {
         string name = "", from = like ?? rName; var all = (rKind == "theme" ? ruleList.themes : ruleList.ratings).Select(x => x.name).ToList();
         new Dialog("New " + rKind, d => Col(14, Field("Name", Box("", v => name = v, rKind == "theme" ? "For example: cherry blossom" : "For example: cosy", 40)), Field("Start with the words of", Pick(Same(all), from, v => from = v, "Start with the words of")),
-            Soft(rKind == "theme" ? "You get a copy of its clothes, actions, poses and frequencies, and can change all of it." : "You get a copy of its words, shared prompt and negative prompt, and can change all of it. The pictures get their own folder in the library."),
+            Soft(rKind == "theme" ? "You get a copy of its clothes, actions, poses and frequencies, and can change all of it." : "You get a copy of its words and shared prompt, and can change all of it. The pictures get their own folder in the library."),
             Bar(B("Create " + rKind, async () => { var r = await Api.Post<Named>("/api/rules/new", new { kind = rKind, name, like = from }); await LoadFolders(); d.Close(); rName = r.name; rKey = ""; Render(); Toast($"The {rKind} {r.name} is ready. You can use it in Create right away."); }, "main", $"Makes the {rKind} and opens it here"), B("Cancel", () => d.Close())))).ShowDialog();
     }
     async Task RemoveRules()
@@ -162,8 +162,8 @@ partial class Studio
     }
     FrameworkElement SharedPage()
     {
-        string prompt = rules.prompt, negative = rules.negative; var page = Col(12, Field("In every picture of this rating", Area(prompt, 7, v => prompt = v)), Soft("{prompt} marks the place of the character, the outfit and the pose. The words of the theme follow it."), Field("Must not be in the picture", Area(negative, 9, v => negative = v)), Soft("Words you put under Never in a group are added to this by themselves."),
-            Bar(B("Save shared prompt", async () => { await Api.Do("/api/rules/shared", new { kind = "rating", name = rName, prompt, negative }); foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); rKey = ""; Render(); Toast("Saved. New pictures with this rating use it."); }, "main", "New pictures with this rating use it")));
+        string prompt = rules.prompt; var page = Col(12, Field("In every picture of this rating", Area(prompt, 7, v => prompt = v)), Soft("{prompt} marks the place of the character, the outfit and the pose. The words of the theme follow it."), Soft("The negative prompt is the same for all ratings. You edit it in Advanced."),
+            Bar(B("Save shared prompt", async () => { await Api.Do("/api/rules/shared", new { kind = "rating", name = rName, prompt }); foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); rKey = ""; Render(); Toast("Saved. New pictures with this rating use it."); }, "main", "New pictures with this rating use it")));
         page.MaxWidth = 900; page.HorizontalAlignment = HorizontalAlignment.Left; return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = page };
     }
 

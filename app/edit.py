@@ -11,7 +11,6 @@ from scipy import ndimage as ndi
 import store
 
 COMMON = "adult woman, masterpiece, best quality, amazing quality, thick outlines, simple background, white background"
-NEGATIVE = "lowres, worst quality, bad quality, bad anatomy, bad hands, extra digits, fewer digits, text, watermark, signature, multiple views"
 
 
 def picture(data, mode="RGBA"):
