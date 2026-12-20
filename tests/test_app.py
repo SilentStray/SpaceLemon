@@ -1,5 +1,6 @@
 """Checks that need no graphics card, no model files and no engine. Run: python -m unittest discover tests -v"""
 import asyncio
+import copy
 import hashlib
 import http.server
 import json
@@ -47,6 +48,33 @@ class Content(unittest.TestCase):
         read = lambda f: open(os.path.join(HOME, f), encoding="utf8")
         with read("VERSION") as v, read("RELEASE_NOTES.md") as n:
             self.assertIn(f"SpaceLemon-Studio-{v.read().strip()}.zip", n.read())
+
+    def test_a_man_gets_the_face_of_a_man(self):
+        with open(os.path.join(HOME, "app", "graph.json"), encoding="utf8") as f:
+            graph = json.load(f)
+        rows = detail.load(graph)
+        own = dict(rows[0], id="0123456789ab", name="Breasts", built_in=False, own=True, prompt="detailed breasts")
+
+        def work(prompt):
+            g = copy.deepcopy(graph)
+            for n in ("49", "50", "55"):
+                g[n]["inputs"]["prompt"] = prompt
+            with mock.patch.object(detail, "files", lambda: [r["model"] for r in rows]):
+                return g, detail.apply(g, {"prompt": prompt, "seed": 1}, rows + [own])
+        g, steps = work("adult man, male focus, grey hair, (blue eyes:1.2), stubble, thick_eyebrows, red jacket, holding cane")
+        face, avoid = (g[g["25"]["inputs"][k][0]]["inputs"]["text"] for k in ("positive", "negative"))
+        for word in ("1boy", "adult man", "masculine face", "grey hair", "blue eyes", "stubble", "thick eyebrows"):
+            self.assertIn(word, face)
+        for word in ("girl", "woman", "female", "beautiful", "jacket", "cane"):
+            self.assertNotIn(word, face)
+        self.assertIn("feminine face", avoid)
+        self.assertIn("childlike", avoid)
+        self.assertIn("holding cane", g["55"]["inputs"]["text"])
+        self.assertEqual([x[0] for x in steps.values()], ["Face", "Eyes", "Hands"])
+        self.assertEqual(work("adult man, from behind")[0]["25"]["inputs"]["bbox_threshold"], 1.0)
+        g, steps = work("adult woman, red hair")
+        self.assertEqual(g["49"]["class_type"], graph["49"]["class_type"])
+        self.assertIn("Breasts", [x[0] for x in steps.values()])
 
     def test_prompts_cover_every_rating(self):
         for r in ("sfw", "nsfw"):

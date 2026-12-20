@@ -2,9 +2,18 @@
 
 ## Download
 
-Get **SpaceLemon-Studio-1.3.0.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
+Get **SpaceLemon-Studio-1.3.1.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
 
 Do you have an older version? See [Updating](#updating) at the end.
+
+## Fixed in 1.3.1
+
+- **Men keep a man's face when a picture is finished.** The Face, Eyes and Hands detailers were told to draw a woman, which gave men make-up, lipstick and softer faces. They now get a prompt for a man, with his own beard, stubble, eyebrows and scars.
+- Detailers you added yourself for female body parts are skipped for men.
+
+Did you finish pictures of men with 1.3.0? Make a new version of them to get the right face.
+
+Everything below was new in 1.3.0, which this version replaces.
 
 ## Highlights
 
@@ -57,4 +66,4 @@ Do you have an older version? See [Updating](#updating) at the end.
 
 If you used Florence, you can delete its folder `engine\ComfyUI\models\LLM` to free space.
 
-**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.2.0...v1.3.0
+**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.2.0...v1.3.1
