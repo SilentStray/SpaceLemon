@@ -106,8 +106,6 @@ class Engine:
         with open(paths, "w", encoding="utf8") as f:
             for i, d in enumerate(x for x in store.settings()["model_folders"] if os.path.isdir(x)):
                 f.write(f"more_{i}:\n    checkpoints: '{d}'\n")
-            for i, d in enumerate(loras.folders()[1:]):
-                f.write(f"lora_{i}:\n    loras: '{d}'\n")
         root = os.path.realpath(os.path.join(store.HOME, "engine"))
         cmd = [os.path.join(root, "python", "python.exe"), "-s", os.path.join(root, "ComfyUI", "main.py"), "--port", str(PORT),
                "--offline", "--disable-auto-launch", "--disable-metadata", "--disable-dynamic-vram", "--use-sage-attention",

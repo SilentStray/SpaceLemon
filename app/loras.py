@@ -16,10 +16,9 @@ HALF = (re.compile(r"(?P<half>(?i:high|low))[ _-]?(?i:noise)|(?<![A-Za-z])(?P<wo
         re.compile(r"(?<![A-Za-z])(?P<half>HN|LN|hn|ln|H|L)(?![A-Za-z])"))
 
 
-def folders():
-    """The app's own folder, and the one beside each folder with models."""
-    beside = [os.path.join(os.path.dirname(d.rstrip("\\/")), "loras") for d in store.settings()["model_folders"]]
-    return [os.path.join(store.ENGINE, "models", "loras"), *[d for d in beside if os.path.isdir(d)]]
+def folder():
+    """Only the app's own folder. LoRAs of another ComfyUI are not used."""
+    return os.path.join(store.ENGINE, "models", "loras")
 
 
 @lru_cache(maxsize=2000)
@@ -48,12 +47,12 @@ def _kind(path, stamp):
 def files(kind="sdxl"):
     """{name as the engine knows it: full path}"""
     out = {}
-    for d in folders():
-        for r, _, fs in os.walk(d):
-            for f in fs:
-                p = os.path.join(r, f)
-                if f.lower().endswith(".safetensors") and not OTHER.search(f) and _kind(p, os.path.getmtime(p)) == kind:
-                    out.setdefault(os.path.relpath(p, d), p)
+    d = folder()
+    for r, _, fs in os.walk(d):
+        for f in fs:
+            p = os.path.join(r, f)
+            if f.lower().endswith(".safetensors") and not OTHER.search(f) and _kind(p, os.path.getmtime(p)) == kind:
+                out.setdefault(os.path.relpath(p, d), p)
     return out
 
 
