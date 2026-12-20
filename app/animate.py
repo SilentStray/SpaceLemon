@@ -19,7 +19,8 @@ import wear
 VIDEO = {"high": "Wan2_2-I2V_AniSoraV3_2_HIGH_14B_fp8_e4m3fn_scaled_KJ.safetensors", "low": "Wan2_2-I2V_AniSoraV3_2_LOW_14B_fp8_e4m3fn_scaled_KJ.safetensors",  # AniSora V3.2: Wan 2.2, trained on anime
          "text": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "vae": "wan_2.1_vae.safetensors"}
 WHERE = {"high": "diffusion_models", "low": "diffusion_models", "text": "text_encoders", "vae": "vae"}
-RATES = {12: 1, 8: 2}  # drawings a second, as in anime: on twos and on threes -> every how many frames of the model one is kept
+PACES = ("drawn", "few")  # the timing of hand-drawn anime, see timing.py
+RATES = {12: 1, 8: 2, 16: 1}  # 16: the model's own, for PACES. drawings a second, as in anime: on twos and on threes -> every how many frames of the model one is kept
 SIZES = {False: ((512, 832), (576, 736), (640, 640), (736, 576), (832, 512)), True: ((640, 1040), (720, 928), (800, 800), (928, 720), (1040, 640))}
 BACKS = ((0, 200, 70), (30, 80, 255), (255, 0, 200))
 STEPS, FIRST = 8, 3  # as its makers run it; the first model draws while more than 90% is noise
@@ -255,8 +256,9 @@ def _acts(scene):
 def job(f, r):
     """What is the same for every try of one animation."""
     path = picture(f)
-    rate, seconds = int(r.get("rate") or 12), float(r.get("seconds") or 3)
-    if rate not in RATES or not 1 <= seconds <= 5:
+    pace = r["rate"] if r.get("rate") in PACES else ""
+    rate, seconds = 16 if pace else int(r.get("rate") or 12), float(r.get("seconds") or 3)
+    if rate not in RATES or rate == 16 and not pace or not 1 <= seconds <= 5:
         raise store.Problem("An animation is 1 to 5 seconds long, with 12 or 8 drawings a second.")
     x = _item(f)
     if not os.path.isfile(path):
@@ -271,7 +273,7 @@ def job(f, r):
     check(" ".join(more) or "-")
     return {"kind": "anim", "adds": " ".join(y for y in more if y), "library": store.current()["id"], "old": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"], "stem": _job(f)["stem"] if _job(f) else os.path.splitext(os.path.basename(path))[0],
             "prompt": text, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],
-            "seconds": seconds, "rate": rate, "loop": r.get("loop") is True, "large": bool(r.get("large"))}
+            "seconds": seconds, "rate": rate, "pace": pace, "loop": r.get("loop") is True, "large": bool(r.get("large"))}
 
 
 def page(j, folder):
@@ -357,12 +359,14 @@ def strip(path, size):
     got = store.read_json(note, None)
     if got and os.path.isfile(os.path.join(STRIPS, key + ".png")):
         return got
+    stay = []
     with Image.open(path) as im:
         n, time, pics, box = getattr(im, "n_frames", 1), 0, [], None
         for i in range(n):
             im.seek(i)
             one = im.convert("RGBA")
-            time += im.info.get("duration") or 83
+            stay.append(im.info.get("duration") or 83)
+            time += stay[-1]
             if size == "head":
                 box = box or heads.where(one)[0]
                 one = one.crop(box).resize((200, 200), Image.LANCZOS)
@@ -382,5 +386,7 @@ def strip(path, size):
         f.write(out.getvalue())
     os.replace(tmp, os.path.join(STRIPS, key + ".png"))
     got = {"key": key, "n": n, "fps": round(n * 1000 / time, 2), "cols": cols, "w": w, "h": h}
+    if max(stay) > min(stay) * 1.3:  # some drawings stay longer: which one to show on every beat
+        got.update(fps=16, order=[i for i, t in enumerate(stay) for _ in range(max(1, round(t * .016)))])
     store.write_json(note, got)
     return got

@@ -13,7 +13,7 @@ public class Pack { public List<PackRow> ratings; public int left; public List<s
 public class Packed { public List<string> ratings; public int files, prompts, left; }
 public class AnimRow { public string name, prompt; public List<string> ratings; }
 public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; }
-public class StripInfo { public string key; public int n, cols, w, h; public double fps; }
+public class StripInfo { public string key; public int n, cols, w, h; public double fps; public int[] order; }
 public class LibItem { public string f, name, rating, theme; public double t, anim; public bool head, face, fav, favp; public double When => Math.Max(t, anim); }
 public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
@@ -21,7 +21,7 @@ public class Job
 {
     public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape, scene;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
-    public Pose pose; public bool own_face, held, retry; public bool Live => status == "waiting" || status == "working";
+    public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
@@ -104,6 +104,12 @@ static class Glyph
         Tell("Discard", "Throws this one away. The library stays as it is");
         Tell("Remove background", "Takes away the background in the marked part. Undo brings it back");
         Tell("Redraw", "Redraws only the marked part");
+        Tell("Undo removal", "Brings back what Remove background or Clean the hair took away");
+        Tell("Erase marked", "Makes the marked part transparent. Key: Delete"); Tell("Paint marked", "Fills the marked part with the paint colour");
+        Tell("Save all", "Saves every finished picture and animation here to the library"); Tell("Close saved", "Takes the saved pictures off this page. They stay in the library"); Tell("Close", "Takes it off this page. It stays in the library");
+        Tell("Regenerate selected", "Draws the selected pictures again at once, with their own prompt and a new seed. The old ones stay until you replace them");
+        Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
+        Add("E790", "Paint marked"); Add("E75C", "Erase marked"); Add("E7A7", "Undo removal"); Add("E78C", "Save all"); Add("E711", "Close", "Close saved"); Add("E72C", "Regenerate selected"); Add("E91B", "Make wallpapers"); Add("E740", "Other size"); Add("F272", "Magic wand");
         Tell("Clear marks", "Takes your marks away. The picture stays as it is");
         Tell("Save the draft", "Puts the edited picture back in its draft, ready to finish");
         Tell("Save the picture", "Puts the edited picture back with the new characters in Create");
@@ -306,7 +312,7 @@ static class Film
                         {
                             var all = Pics.Decode(await Api.Bytes("/img/strip/" + s.key), 0); var pics = new BitmapSource[s.n];
                             for (int i = 0; i < s.n; i++) { pics[i] = new CroppedBitmap(all, new Int32Rect(i % s.cols * s.w, i / s.cols * s.h, s.w, s.h)); pics[i].Freeze(); }
-                            return new Reel { pics = pics, fps = s.fps };
+                            return new Reel { pics = s.order == null ? pics : s.order.Select(i => pics[i]).ToArray(), fps = s.fps };
                         });
                         have[which] = reel; order.Add(which); if (order.Count > 40) { have.Remove(order[0]); order.RemoveAt(0); }
                     }

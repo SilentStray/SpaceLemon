@@ -20,11 +20,13 @@ import animate
 import detail
 import edit
 import face
+import gaps
 import loras
 import pose
 import mix
 import parts
 import store
+import timing
 import wall
 import wear
 
@@ -244,6 +246,8 @@ class Engine:
                     continue
             if j["phase"] == "anim" and h["status"]["status_str"] == "success" and h["outputs"].get("37", {}).get("animation"):
                 p = os.path.join(DRAFTS, j["id"], h["outputs"]["37"]["animation"][0])
+                if j.get("pace"):
+                    await asyncio.get_running_loop().run_in_executor(None, timing.retime, p, j["pace"])
                 j.update(stage=animate.LAST[0], step=list(animate.LAST[1:]), part=0)
                 for n, size in enumerate(animate.COPIES, 1):  # so it plays at once
                     await asyncio.get_running_loop().run_in_executor(None, animate.strip, p, size)
@@ -275,6 +279,8 @@ class Engine:
                         except (store.Problem, aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
                             self.fail(j, str(e) or "The engine did not answer. Try again.")
                         continue
+                if done == "done" and not j.get("kind") and not j.get("scene"):
+                    await asyncio.get_running_loop().run_in_executor(None, self.tidy, os.path.join(DRAFTS, j["id"], name))
                 j["draft" if done == "review" else "file"] = name
                 warn = "" if j.get("kind") == "wall" or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
                 self.frames.pop(j["id"], None)
@@ -284,6 +290,18 @@ class Engine:
                 e = next((m[1].get("exception_message") for m in h["status"]["messages"] if m[0] == "execution_error"), None)
                 stopped = any(m[0] == "execution_interrupted" for m in h["status"]["messages"])
                 self.fail(j, "Stopped." if stopped else re.sub(r"\bsticker", "character", e.strip()) if e else "No character was found in the picture. Try again with another seed.")
+
+    @staticmethod
+    def tidy(path):
+        """White that was left between curls and strands of hair goes. When anything is wrong the picture stays as it was."""
+        try:
+            with Image.open(path) as im:
+                new, dpi = gaps.clean(im), im.info.get("dpi")
+            if new:
+                new.save(path + ".part", "PNG", **({"dpi": dpi} if dpi else {}))
+                os.replace(path + ".part", path)
+        except (OSError, ValueError, IndexError) as e:
+            print("hair was not cleaned:", e)
 
     @staticmethod
     def may_retry(j):
@@ -702,10 +720,10 @@ class Engine:
             if self.stops != stops:
                 break
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, **x, "seed": seed + i, "model": model, "made": time.time()}
-            if follow != face.OFF:
+            if follow != face.OFF and not j.get("whole"):
                 j.update(face=follow, face_of=await off(None, face.source, j["title"], j["src"]), face_new=None)
             worn = wear.parts(j["prompt"])[0]
-            if store.settings()["clothes"] and worn:
+            if store.settings()["clothes"] and worn and not j.get("whole"):
                 j["wear"] = worn
                 await off(None, wear.picture, store.sticker_path(j["src"]), wear.file(j, INPUT))
             os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
@@ -746,8 +764,10 @@ class Engine:
             j["seed"] = random.randrange(1, 2 ** 48)
             return await self.send(j, "anim")
         if prompt is not None and prompt.strip() != j["prompt"].strip():
-            full, neg = wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
+            full, neg = wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
             j.update(prompt=prompt, full=full, full_negative=neg)
+            if j.get("whole"):
+                j["empty"] = prompt
             if j.get("face_new"):
                 draw = face.first(prompt, j["face_new"]["seed"])
                 if draw["look"] != j["face_new"]["look"]:  # other hair or eyes: the old face would work against it
@@ -825,7 +845,7 @@ class Engine:
         self.jobs.pop(j["id"], None)
         self.frames.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
-        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_look", "_wide", "_strip"):
+        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)

@@ -22,13 +22,18 @@ os.environ["STUDIO_DATA"] = os.path.join(TMP.name, "data")
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HOME, "app"))
 
+import numpy as np  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
+import around  # noqa: E402
 import detail  # noqa: E402
 import face  # noqa: E402
+import gaps  # noqa: E402
 import main  # noqa: E402
 import mix  # noqa: E402
 import packs  # noqa: E402
 import parts  # noqa: E402
 import store  # noqa: E402
+import timing  # noqa: E402
 import wall  # noqa: E402
 
 
@@ -75,6 +80,57 @@ class Content(unittest.TestCase):
         g, steps = work("adult woman, red hair")
         self.assertEqual(g["49"]["class_type"], graph["49"]["class_type"])
         self.assertIn("Breasts", [x[0] for x in steps.values()])
+
+    def test_white_between_the_hair_goes_and_shine_stays(self):
+        im = Image.new("RGBA", (900, 2000))
+        d = ImageDraw.Draw(im)
+        d.rectangle((200, 900, 700, 1900), fill=(250, 250, 252, 255))  # white clothes
+        d.ellipse((200, 100, 700, 900), fill=(150, 60, 40, 255), outline=(30, 15, 10, 255), width=8)
+        d.ellipse((330, 380, 570, 700), fill=(240, 200, 180, 255))
+        d.ellipse((225, 500, 275, 620), fill="white", outline=(30, 15, 10, 255), width=7)  # a gap, with its drawn line
+        d.ellipse((430, 220, 480, 250), fill="white")  # shine: no line
+        out = np.asarray(gaps.clean(im) or im) if gaps.find(im, (200, 130, 700, 630)) is None else None
+        mask = gaps.find(im, (200, 130, 700, 630))
+        self.assertIsNone(out)
+        self.assertTrue(mask[560, 250])
+        self.assertFalse(mask[235, 455])
+        self.assertFalse(mask[900:].any())
+
+    def test_hand_drawn_timing_keeps_the_length_and_holds_still_moments(self):
+        with tempfile.TemporaryDirectory() as t:
+            p, pics = os.path.join(t, "a.webp"), []
+            for i in range(32):
+                im = Image.new("RGBA", (160, 200))
+                ImageDraw.Draw(im).rectangle((20 + max(0, i - 16) * 5, 50, 60 + max(0, i - 16) * 5, 150), fill=(200, 40, 40, 255))
+                pics.append(im)
+            pics[0].save(p, "WEBP", save_all=True, append_images=pics[1:], duration=62, loop=0, lossless=True)
+            n = timing.retime(p, "drawn")
+            stay = []
+            with Image.open(p) as im:
+                for i in range(im.n_frames):
+                    im.seek(i)
+                    im.load()
+                    stay.append(im.info["duration"])
+            self.assertEqual(sum(stay), 2000)
+            self.assertLess(n, 20)
+            self.assertGreater(stay[0], stay[-3])  # the still start is held, the fast end is not
+
+    def test_wallpaper_keeps_the_picture(self):
+        with tempfile.TemporaryDirectory() as t:
+            im = Image.new("RGBA", (300, 600))
+            ImageDraw.Draw(im).rectangle((50, 20, 250, 580), fill=(10, 200, 30, 255))
+            page = around.lay(im, 1920, 1080, "full", .73)
+            x0, y0, x1, y1 = page.getchannel("A").getbbox()
+            self.assertAlmostEqual((x0 + x1) / 2 / 1920, .73, delta=.01)
+            self.assertGreater(y1 - y0, 900)
+            keep, hold, free = (Image.open(os.path.join(t, f)).convert("RGB") for f in around.save(im, t, "a", 1920, 1080, "full", .73, ""))
+            mid = (x0 + x1) // 2, (y0 + y1) // 2
+            self.assertEqual((keep.getpixel(mid), hold.getpixel(mid)[0], free.getpixel(mid)[0]), ((10, 200, 30), 255, 0))
+            self.assertEqual((hold.getpixel((5, 5))[0], free.getpixel((5, 5))[0]), (0, 255))
+            wide = around.lay(Image.new("RGB", (900, 1200), "red"), 2560, 1080, "thigh", .5).getchannel("A")  # with its own background: whole, and soft at the sides only
+            self.assertEqual((wide.getpixel((1280, 0)), wide.getpixel((1280, 540)), wide.getpixel((100, 540))), (255, 255, 0))
+            for p in (keep, hold, free):
+                p.close()
 
     def test_prompts_cover_every_rating(self):
         for r in ("sfw", "nsfw"):
@@ -258,6 +314,11 @@ class Server(unittest.TestCase):
                 self.assertEqual((await c.post("/api/parts/download", json={"ids": ["model"], "agreed": True})).status, 403)
                 r = await c.post("/api/parts/download", json={"ids": ["model"]}, headers={"X-Studio": "1"})
                 self.assertEqual(r.status, 400)
+                main.THERE = lambda: False  # its window was closed: the next window must start its own server
+                try:
+                    self.assertEqual((await c.get("/api/state")).status, 503)
+                finally:
+                    main.THERE = lambda: True
         asyncio.run(go())
 
 

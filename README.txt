@@ -82,7 +82,9 @@ Create   Make new characters, one or several at once. They go into the library w
          "Different clothes each time", or press "Use these clothes" on a character on a sheet. If you discard the first draft, the
          next one becomes the guide.
          "Retry", on the tile of a picture that is being drawn, stops it and starts it again at once with a new seed. Use it when
-         the live preview does not look right. After Finish, "Stop" brings the draft back.
+         the live preview does not look right. After Finish, "Stop" brings the draft back. On a finished picture "Retry" throws it
+         away and draws it again; it asks first.
+         "Save all" saves everything that is finished. Saved pictures stay on the page until you press "Close".
          "Stop all" stops everything that is being made or waiting. "Discard all" throws away the drafts and finished pictures
          you did not save. The library is not touched by either.
          Background: "None" cuts the character out, for sheets and stickers. "Fits the theme", one from the list, or your own
@@ -105,12 +107,18 @@ Edit     Brush over part of a character and redraw only that part, or crop, eras
          stays; the edit is saved as a new version. Drafts can be edited before they are finished.
          Remove background: brush over a part where background was left, also a little over the character, and press it.
          Only the flat background there goes. The slider takes less or more; press the button again after you move it.
+         The arrow beside it brings back what was removed.
+         Magic wand: click an area to mark everything in that colour. Then "Erase marked" (or the Delete key), "Paint marked" or
+         "Redraw". The slider decides how different a colour may be.
+         Clean the hair: takes away white that was left between curls and strands. New pictures get this when they are finished.
 Library  All your characters by name, each with a headshot. Click one to see it, double-click to see only that character's
          pictures. "Show all pictures" switches to all pictures. Filter by theme, rating and character, or search a name.
          Tick pictures (or Ctrl+click, and Shift+click for a row) and press "Put on a character sheet" to make a new sheet
          with them or add them to one you have. Removed ones go to data\removed.
          "Create new version" opens the Create tab with the character, theme, rating and prompt of the picture filled in. Change
          what you like and press Generate. The picture itself stays.
+         "Regenerate selected" draws the ticked pictures again at once, each with its own prompt and a new seed. The results
+         appear in Create, where "Save and remove old" swaps them.
          "Show file" opens the folder in Windows with the picture selected.
          Find by tags: type booru tags in the tag box, with commas between them. You see the pictures whose prompt has all of
          them. A minus leaves pictures out: red hair, -glasses.
@@ -125,8 +133,8 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          Export character: all pictures of a character as transparent PNG files, with a headshot and a text file, in a folder or
          one zip file. Choose which ratings go along, and whether the prompts do. For a few pictures: tick them, then Export.
          Exports go to "Exported characters" and never replace an older one.
-Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, in 12 drawings a
-         second, as in anime, or 8. "Suggested for" writes the prompt from the picture
+Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, with the timing
+         of hand-drawn anime: a drawing stays longer where little happens. Or with fewer drawings, or evenly with 12 or 8 a second. "Suggested for" writes the prompt from the picture
          itself: the looks and clothes, what the character holds and how they stand, their expression and what their prompt says they do.
          "Another" gives another movement; for ratings other than sfw it takes the expression and pose of somebody else in the list
          of that theme and rating. Or choose a ready-made movement, or write your own. The
@@ -150,6 +158,8 @@ The bar at the bottom of the window shows how busy the processor (CPU), memory (
 Wallpaper  Draws a character from the library with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
          the looks and clothes of the library picture and gets a new pose. Check the draft, press Finish, then save it.
+         "Use the picture itself" keeps the library picture exactly as it is and draws the scene around it. A picture with a
+         background is made wider or taller. "Other size" under a saved wallpaper does that too.
          prompts\backgrounds.txt has the list. Name [themes] | tags. The themes between the brackets
          decide for which characters it is offered, here and in Create.
 Detailers  The close-up repairs done when a character is finished. Switch them on or off, change their order and strength,

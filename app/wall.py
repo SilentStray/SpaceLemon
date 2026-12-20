@@ -1,4 +1,4 @@
-"""Wallpapers: a character from the library, drawn together with a background, in the size of a screen."""
+"""Wallpapers: a character from the library, drawn together with a background, in the size of a screen. Or the library picture itself, with a scene drawn around it (around.py)."""
 import io
 import math
 import os
@@ -9,7 +9,9 @@ import time
 from functools import lru_cache
 
 from PIL import Image, ImageFilter
+from PIL.PngImagePlugin import PngInfo
 
+import around
 import detail
 import face
 import mix
@@ -249,6 +251,8 @@ def jobs(r):
         shot = "thigh" if w >= h * 1.2 else "full"
     place = r.get("place") if r.get("place") in PLACES else "centre"
     items, home = {x["f"]: x for x in store.library()}, store.current()["id"]
+    if r.get("whole"):
+        return _whole(files, count, r, w, h, scene, shot, place, rows, items, home)
     for f in files:
         x = items.get(f)
         if not x:
@@ -261,6 +265,50 @@ def jobs(r):
                         "stem": f"{store.slug(x['name'])}_{store.slug(x['rating'])}_{x['theme']}",
                         "prompt": person, "common": common, "negative": negative, "full": full, "full_negative": neg, "empty": empty, "place": place, "mode": "wall", "w": w, "h": h})
     return out
+
+
+def _whole(files, count, r, w, h, scene, shot, place, rows, items, home):
+    """The picture stays as it is, and the scene is drawn around it. A file can also be a saved wallpaper, "wall:..."."""
+    out = []
+    for f in files:
+        if f.startswith("wall:"):
+            x = next((y for y in saved() if "wall:" + y["f"] == f), None)
+            with_ = told(x["f"]) if x else ""
+        else:
+            x = items.get(f)
+            with_ = store.prompt_of(f).get("scene") or "" if x else ""
+        if not x:
+            raise store.Problem("This picture is not there any more.")
+        with Image.open(source(f)) as im:
+            full = im.mode != "RGBA" or im.getchannel("A").getextrema()[0] > 250
+        for _ in range(count):
+            # a picture that has a background keeps it: the rest has to match
+            one = store.choose(scene) if scene else with_ or ("" if full else scene_for(x["theme"], rows))
+            back = ", ".join(y for y in (one, LIGHTS.get(r.get("light") or "", "")) if y)
+            full_, neg = words_around(back)
+            out.append({"kind": "wall", "whole": True, "library": home, "old": "", "src": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"],
+                        "stem": f"{store.slug(x['name'])}_{store.slug(x['rating'])}_{x['theme']}", "prompt": back or "scenery", "common": "", "negative": "", "full": full_, "full_negative": neg, "empty": back,
+                        "shot": shot, "place": place, "mode": "wall", "w": w, "h": h})
+    return out
+
+
+def words_around(back):
+    """(prompt, negative) for what is drawn around a picture that stays as it is"""
+    back = store.booru(back).strip(" ,")
+    if back:
+        store.final_prompt(back, "", "")  # the same check as for every prompt
+    return (f"(no humans:1.2), {back + ', ' if back else ''}scenery, detailed background, beautiful lighting, masterpiece, best quality, amazing quality",
+            f"{around.OTHERS}, {AVOID}, lowres, worst quality, bad quality, blurry")
+
+
+def source(f):
+    return path(f[5:]) if f.startswith("wall:") else store.sticker_path(f)
+
+
+def told(rel):
+    """The words of the background of a saved wallpaper, when they are known."""
+    with Image.open(path(rel)) as im:
+        return im.info.get("background") or ""
 
 
 def calm(g, node):
@@ -296,6 +344,13 @@ def apart(g, j, folder, width, height):
 def graph(g, j, folder, clothes):
     """g: a copy of the standard graph. The first drawing, and after the review: enlarging, more detail, face, eyes and hands, and the exact size."""
     bw, bh = base(j["w"], j["h"])
+    if j.get("whole"):
+        with Image.open(source(j["src"])) as im:
+            out = around.graph(g, j, folder, im.convert("RGBA"), (bw, bh), PLACES[j["place"]])
+        for n in ("13", "73"):
+            if n in out:
+                calm(out, n)
+        return out, {}
     g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = j["full"], j["full_negative"]
     how = {k: v for k, v in g["13"]["inputs"].items() if k in ("steps", "cfg", "sampler_name", "scheduler")}
 
@@ -376,7 +431,10 @@ def keep(j, src):
     with store.lock:
         used = [int(m[1]) for f in os.listdir(d) if (m := re.search(r"_(\d{5})\.png$", f))]
         name = f"{j['stem']}_{j['w']}x{j['h']}_{max(used, default=0) + 1:05}.png"
-        shutil.copyfile(src, os.path.join(d, name))
+        with Image.open(src) as im:  # the words go along, so it can be made wider later
+            note = PngInfo()
+            note.add_text("background", str(j.get("scene") or j.get("empty") or "").replace("(no humans:1.3), ", ""))
+            im.save(os.path.join(d, name), "PNG", pnginfo=note, compress_level=4)
     return "/".join([j["theme"], store.slug(j["title"]), j["rating"], name])
 
 

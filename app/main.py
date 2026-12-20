@@ -4,6 +4,7 @@ import base64
 import ctypes
 import io
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -22,6 +23,7 @@ import engine as eng  # noqa: E402
 import export as export_  # noqa: E402
 import face  # noqa: E402
 import find  # noqa: E402
+import gaps  # noqa: E402
 import heads  # noqa: E402
 import loras  # noqa: E402
 import mix
@@ -43,11 +45,16 @@ async def work(fn, *a):
     return await asyncio.get_running_loop().run_in_executor(None, partial(fn, *a))
 
 
+THERE = lambda: True  # is the window still open?
+
+
 @web.middleware
 async def guard(request, handler):
     """Only this app's own window may use the app, no web page. Problems come back as plain text."""
     if request.host not in HOSTS or "Origin" in request.headers:
         return web.Response(status=403)
+    if not THERE():  # the window was closed: a new one must not hold on to a server that is about to stop
+        return web.Response(status=503)
     if request.method != "GET" and request.headers.get("X-Studio") != "1":
         return web.Response(status=403)
     try:
@@ -137,7 +144,7 @@ async def state(request):
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"],
-                              "jobs": [{**{k: j.get(k) for k in show}, "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
+                              "jobs": [{**{k: j.get(k) for k in show}, "whole": bool(j.get("whole")), "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
 
 
 @routes.get("/api/models")
@@ -553,6 +560,10 @@ async def finish(request):
 @routes.post("/api/jobs/{id}/again")
 async def again(request):
     r = await request.json()
+    if job(request)["status"] == "done":  # the finished picture goes, and what was made from it with it
+        for x in [x for x in E.jobs.values() if x.get("old") == "job:" + job(request)["id"]]:
+            await E.cancel(x)
+            await work(E.forget, x)
     await (E.new_face(job(request)) if r.get("face") else E.again(job(request), r.get("prompt")))
     return web.json_response({})
 
@@ -655,6 +666,11 @@ async def edit_redraw(request):
 async def edit_clear(request):
     """Removes the background inside the marked area."""
     r = await request.json()
+    if r.get("hair"):  # the whole picture: white between the strands
+        new = await work(lambda: gaps.clean(edit.picture(r.get("image"))))
+        if not new:
+            raise store.Problem("No white was found between the hair. Use the magic wand for what you still see.")
+        return web.json_response({"image": await work(edit.png, new)})
     im, marked = await work(edit.picture, r.get("image")), await work(edit.picture, r.get("mask"))
     return web.json_response({"image": await work(lambda: edit.png(edit.unback(im, marked, max(5, min(120, float(r.get("amount") or 30))), bool(r.get("solid")))))})
 
@@ -881,7 +897,15 @@ def watch(pid):
 
 
 async def main():
-    there = watch(int(sys.argv[sys.argv.index("--for") + 1])) if "--for" in sys.argv else lambda: True
+    global THERE
+    if "--for" in sys.argv:
+        THERE = watch(int(sys.argv[sys.argv.index("--for") + 1]))
+    there = THERE
+    for _ in range(40):  # opened again right after closing: the old one needs a moment to stop
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", PORT)):
+                break
+        await asyncio.sleep(.5)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", PORT).start()

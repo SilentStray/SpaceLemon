@@ -17,10 +17,11 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Create characters.** Choose a character, or invent a new one, a woman or a man. Put them in any of 40 themes, from fantasy to feudal Japan, Halloween and motorsport. The app writes the outfit and pose for you, and you can change every word.
 - **Keep them the same person.** New pictures follow the face and clothes of the character.
 - **Add a background.** Keep the character cut out, or have them drawn in a complete scene. Every theme has its own backgrounds.
-- **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels.
+- **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels. Use a picture from your library exactly as it is, and the app draws the scene around it.
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
-- **Repair and edit.** Redraw a hand, change a pose, remove leftover background, crop or paint.
-- **Bring them to life.** Optional: short animations.
+- **Repair and edit.** Redraw a hand, change a pose, remove leftover background, erase or paint an area with the magic wand, or crop.
+- **Replace what went wrong.** Select pictures in the library and draw them all again in one go.
+- **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime.
 
 ![Creating a new picture of a character](docs/create.png)
 
