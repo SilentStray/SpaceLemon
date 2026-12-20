@@ -698,7 +698,7 @@ class Engine:
                     texts[0] = "adult man, male focus, " + texts[0]
                 store.final_prompt(texts[0], "", "")  # every choice is checked, also the ones that are not picked
             # what is picked at random for a new character stays the same in all her pictures
-            looks, todo, where = {x: pick.complete(store.choose(texts[0].replace("{name}", "")), bool(r.get("man"))) for x in names} if fresh else {}, [], []
+            looks, todo, where = (pick.spread(store.choose(texts[0].replace("{name}", "")), names, bool(r.get("man"))) if r.get("spread") else {x: pick.complete(store.choose(texts[0].replace("{name}", "")), bool(r.get("man"))) for x in names}) if fresh else {}, [], []
             for x, t, g in want:
                 c, n = mix.shared(t, g)[0], texts[2]
                 if fresh:

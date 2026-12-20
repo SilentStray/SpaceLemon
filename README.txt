@@ -71,7 +71,8 @@ Create   Make new characters, one or several at once. They go into Characters wh
          Multi, with My characters or New ones: make many pictures in one go, up to 100, in every ticked theme and
          rating. Each character looks the same in all of them. "The theme they belong to" is the one they come from.
          "Pick at random" ticks some for you. New characters can get
-         random names. Leave "Prompt for all of them" empty, and everybody gets a random look and a new outfit. {red|blue|black} in a prompt picks one at random. More options: tags for every prompt, variations
+         random names. Their look: "Same for all" gives everybody the tags you choose. "Spread across them" shares
+         them out: choose red, blonde and black hair, and each gets one. What you don't choose is random. More options: tags for every picture, variations
          (everybody is made once for each line) and poses in turn.
          Face: a new picture of a character who is already in Characters follows their face, so they stay the same
          person in another outfit, theme or rating. Choose how closely; the app remembers it. It uses the face

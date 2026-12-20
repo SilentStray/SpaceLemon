@@ -3,6 +3,7 @@ import asyncio
 import base64
 import copy
 import hashlib
+import random
 import http.server
 import importlib.util
 import io
@@ -944,6 +945,21 @@ class Pieces(unittest.TestCase):
         self.assertEqual((c["look"], c["actions"], c["pose"], c["clothes"], c["special"]), (["(red hair:1.2)", "green eyes"], ["(holding sword:0.8)", "holding bow \\(weapon\\)"], ["(smile:1.4)"], ["red coat"], ["(sparkle:1.2)"]))
         self.assertEqual(mix.split("(red hair:1.2), standing")[0], "(red hair:1.2)")
         self.assertEqual(pick.cut("making a coral necklace, string bikini")["actions"], ["making a coral necklace"])
+
+    def test_spread_shares_the_tags_out(self):
+        names = ["A", "B", "C", "D", "E", "F"]
+        got = pick.spread("red hair, blonde hair, black hair, green eyes", names, False, random.Random(3))
+        hairs = [next(c for c in ("red hair", "blonde hair", "black hair") if c in got[n]) for n in names]
+        self.assertEqual(sorted(hairs), sorted(["red hair", "blonde hair", "black hair"] * 2))  # each twice, in turn
+        for n in names:
+            self.assertIn("green eyes", got[n])  # alone in its group: everybody
+            self.assertEqual(sum(c in got[n] for c in ("red hair", "blonde hair", "black hair")), 1)
+            self.assertTrue(got[n].startswith("adult woman"))
+
+    def test_same_for_all_keeps_one_hair_colour(self):
+        got = pick.complete("red hair, blonde hair", False)
+        self.assertIn("blonde hair", got)
+        self.assertNotIn("red hair", got)
         self.assertIn("(red hair:1.2)", store.final_prompt("(red hair:1.2), green eyes", "", "")[0])
 
     def test_clothes_of_a_saved_outfit_stay_together(self):

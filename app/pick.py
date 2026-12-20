@@ -1,5 +1,6 @@
 """Prompts in pieces: how somebody looks, what they wear, their pose, what they do, and everything else.
 The window shows lists of booru tags for each piece instead of a box to type in. Every tag can have an influence: (red hair:1.2)."""
+import random
 import re
 from functools import lru_cache
 
@@ -151,11 +152,35 @@ def _group(x):
     return next((g[0] for g in LOOKS if any(x in t.split("|") for t in g[3:])), "hair" if HAIR.search(x) else "eyes" if EYES.search(x) else x)
 
 
+ONE = {g[0] for g in LOOKS if g[2]}  # groups that take a single tag, such as hair colour
+
+
 def complete(chosen, man):
     """One of several new characters: what was chosen for all of them, and the rest at random."""
     mine, rest = [x for x in words(chosen) if bare(x).lower() not in WHO], words(store.choose(store.LOOK_MAN if man else store.LOOK))
+    last = {_group(x): x for x in mine if _group(x) in ONE}  # two hair colours for all of them: the last one counts
+    mine = [x for x in mine if _group(x) not in ONE or last[_group(x)] is x]
     have = {_group(x) for x in mine}
     return ", ".join([*(x for x in rest if bare(x).lower() in WHO), *mine, *(x for x in rest if bare(x).lower() not in WHO and _group(x) not in have)])
+
+
+def spread(chosen, names, man, r=random):
+    """Several new characters, with the chosen tags shared out among them. Tags of one group take turns,
+    such as red, blonde and black hair; each character gets one tag of every group that was chosen.
+    A group with a single tag goes to everybody. Everything else is random."""
+    by = {}
+    for x in words(chosen):
+        if bare(x).lower() not in WHO:
+            by.setdefault(_group(x), []).append(x)
+    deal = {}
+    for g, tags in by.items():
+        order = []
+        while len(order) < len(names):  # each tag once before any comes back, in a random order
+            s = tags[:]
+            r.shuffle(s)
+            order += s
+        deal[g] = order
+    return {n: complete(", ".join(deal[g][i] for g in deal), man) for i, n in enumerate(names)}
 
 
 def hold(prompt, look):

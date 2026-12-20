@@ -267,7 +267,14 @@ partial class Studio
         return new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8), Child = new DockPanel { Children = { pic, text } } };
     }
     // what the batch form remembers
-    readonly List<string> mExtra = new List<string>(), mBase = new List<string>(); readonly List<List<string>> mVary = new List<List<string>>(); string mStand = "same", mNames = "", mHow = "5", mNegHow = "", mNegOwn = ""; bool mFine; List<PoseRow> mPoses = new List<PoseRow>();
+    /// Only the last tag of each group that takes one, such as hair colour: for when they are the same for all
+    async Task OneEach(List<string> have, Func<(string theme, string rating, bool man)> of)
+    {
+        var (theme, rating, man) = of();
+        var groups = (await Api.Get<Dictionary<string, List<TagGroup>>>($"/api/choices?theme={Api.Enc(theme ?? "")}&rating={Api.Enc(rating ?? "")}&man={(man ? 1 : 0)}"))["look"].Where(g => g.one);
+        foreach (var g in groups) { var mine = have.Where(x => g.tags.Any(t => string.Equals(Bare(x), t, StringComparison.OrdinalIgnoreCase))).ToList(); foreach (var x in mine.Take(mine.Count - 1)) have.Remove(x); }
+    }
+    readonly List<string> mExtra = new List<string>(), mBase = new List<string>(); readonly List<List<string>> mVary = new List<List<string>>(); string mStand = "same", mShare = "same", mNames = "", mHow = "5", mNegHow = "", mNegOwn = ""; bool mFine; List<PoseRow> mPoses = new List<PoseRow>();
     readonly HashSet<string> mOpen = new HashSet<string>(); string mPick = "5"; readonly HashSet<string> mThemes = new HashSet<string>(), mRatings = new HashSet<string>(), mInto = new HashSet<string>(); bool mOwn = true; // mMany: names; mThemes: for new characters, mInto: for those from the list
     /// Many pictures in one go: characters from the lists, or new ones, mixed with the ticked themes and rating folders. Every variation is made for every character
     FrameworkElement Batch(bool fresh, Action<string> kind)
@@ -312,7 +319,7 @@ partial class Studio
             try
             {
                 if (mStand == "mine") { mPoses = await Api.Get<List<PoseRow>>("/api/poses"); if (mPoses.Count == 0) throw new Problem("You have no saved poses yet. Save one with \"Save pose\" or \"Set a pose\", or choose the ready-made ones."); }
-                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = "auto", names = fresh ? lines(mNames) : null, man = fresh && mMan, prompt = fresh ? string.Join(", ", mBase) : "", extra = string.Join(", ", mExtra), negative_how = mNegHow, negative_own = mNegOwn, garments = mSuits.ToList(), garment_turns = mTurns, reference = gRef, variations = varied(), face = FaceLevel, clothes = SameClothes, shape = Shape, scene = SceneText(), crop = Crop, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
+                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = "auto", names = fresh ? lines(mNames) : null, man = fresh && mMan, spread = fresh && mShare == "spread", prompt = fresh ? string.Join(", ", mBase) : "", extra = string.Join(", ", mExtra), negative_how = mNegHow, negative_own = mNegOwn, garments = mSuits.ToList(), garment_turns = mTurns, reference = gRef, variations = varied(), face = FaceLevel, clothes = SameClothes, shape = Shape, scene = SceneText(), crop = Crop, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
             }
             finally { total(); }
         });
@@ -321,7 +328,10 @@ partial class Studio
         {
             names = Box(mNames, v => { mNames = v; total(); }, "One name per line"); names.AcceptsReturn = true; names.MinHeight = 108; names.MaxHeight = 200; names.VerticalContentAlignment = VerticalAlignment.Top; names.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
             var how = Box(mHow, v => mHow = v); how.Width = 60; AutomationProperties.SetName(how, "How many names");
-            top = Col(10, SexTabs(man => { if (man != mMan) mBase.Clear(); mMan = man; Render(); }), Field("Names, one per line", names), Bar(how, B("Random names", async () => names.Text = string.Join("\n", (await Api.Get<Named>($"/api/name?n={(int)Read(mHow, "How many names", 1, 50)}{(mMan ? "&man=1" : "")}")).names), "", "Fills the box with names that are not used yet")), Field("The same for all of them (optional)", TagField("look", "Look for all of them", mBase, () => { }, of, "Empty: everybody gets a random look"), "What they have in common, such as red hair or glasses. Everything you don't choose is random for each character."));
+            top = Col(10, SexTabs(man => { if (man != mMan) mBase.Clear(); mMan = man; Render(); }), Field("Names, one per line", names), Bar(how, B("Random names", async () => names.Text = string.Join("\n", (await Api.Get<Named>($"/api/name?n={(int)Read(mHow, "How many names", 1, 50)}{(mMan ? "&man=1" : "")}")).names), "", "Fills the box with names that are not used yet")), Field("Their look (optional)", Col(8, Tabs(mShare, v => Run(async () => { if (v == mShare) return; mShare = v; if (v == "same") await OneEach(mBase, of); Render(); }),
+                    ("same", "Same for all", "Every character gets all the tags you choose"), ("spread", "Spread across them", "The tags are shared out at random: choose red, blonde and black hair, and each character gets one of them. A tag that is alone in its group goes to everybody")),
+                    TagField("look", "Look for all of them", mBase, () => { }, of, mShare == "same" ? "Empty: everybody gets a random look" : "Choose several, such as three hair colours, to share out", many: () => mShare == "spread")),
+                    "Same for all: what they have in common, such as red hair. Spread across them: each character gets one of the tags you chose in each group. Everything you don't choose is random for each character."));
         }
         else
         {

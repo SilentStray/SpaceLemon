@@ -49,12 +49,12 @@ partial class Studio
     }
 
     /// The chosen tags of one piece, with a button that opens the lists. fixed_: they can only be read
-    FrameworkElement TagField(string part, string name, List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, string empty, bool fixed_ = false, object[] more = null)
+    FrameworkElement TagField(string part, string name, List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, string empty, bool fixed_ = false, object[] more = null, Func<bool> many = null)
     {
         var chips = new WrapPanel(); var box = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 2, 2), MinHeight = 46, Child = chips }; AutomationProperties.SetName(box, name);
         void draw() { chips.Children.Clear(); if (have.Count == 0) { var t = Soft(empty); t.Margin = new Thickness(2, 4, 6, 8); chips.Children.Add(t); } foreach (var x in have.ToList()) chips.Children.Add(TagChip(x, have, () => { draw(); changed(); }, fixed_)); }
         draw(); if (fixed_) return box;
-        var open = B(T("Choose"), async () => { var (theme, rating, man) = of(); await ChooseTags(part, name, have, () => { draw(); changed(); }, theme, rating, man); }, "", "Opens the list of tags to choose from"); AutomationProperties.SetName(open, "Choose " + name.ToLower());
+        var open = B(T("Choose"), async () => { var (theme, rating, man) = of(); await ChooseTags(part, name, have, () => { draw(); changed(); }, theme, rating, man, many != null && many()); }, "", "Opens the list of tags to choose from"); AutomationProperties.SetName(open, "Choose " + name.ToLower());
         return Col(8, box, Bar(open, more));
     }
     /// One chosen tag. A click sets its influence, the cross takes it away
@@ -70,8 +70,9 @@ partial class Studio
         return new Border { Background = Brush("panel"), BorderBrush = Brush(force != 1 ? "lemon" : "line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 6, 6), Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { say, cross } } };
     }
     /// All tags of one piece in groups, and a search through the booru tags that belong to it
-    async Task ChooseTags(string part, string title, List<string> have, Action changed, string theme, string rating, bool man)
+    async Task ChooseTags(string part, string title, List<string> have, Action changed, string theme, string rating, bool man, bool many = false)
     {
+        // many: several tags of a "one" group may be chosen, such as hair colours to share out
         var groups = (await Api.Get<Dictionary<string, List<TagGroup>>>($"/api/choices?theme={Api.Enc(theme ?? "")}&rating={Api.Enc(rating ?? "")}&man={(man ? 1 : 0)}"))[part]; int turn = 0;
         new Dialog(title, d =>
         {
@@ -89,14 +90,14 @@ partial class Studio
                 var b = B(T(TagText(t), "text", 13), () =>
                 {
                     int i = at(); if (i >= 0) have[i] = Stronger(have[i], 1); // chosen already: more influence
-                    else { if (g != null && g.one) have.RemoveAll(x => g.tags.Any(y => same(x, y))); have.Add(t); }
+                    else { if (g != null && g.one && !many) have.RemoveAll(x => g.tags.Any(y => same(x, y))); have.Add(t); }
                     after();
-                }, "", (g != null && g.one ? "One of these at a time. " : "") + "Click to choose it. Once chosen: " + Nudge.ToLower()); b.Padding = new Thickness(9, 4, 9, 5); b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, TagText(t)); tiles.Add((t, b));
+                }, "", (g != null && g.one && !many ? "One of these at a time. " : "") + "Click to choose it. Once chosen: " + Nudge.ToLower()); b.Padding = new Thickness(9, 4, 9, 5); b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, TagText(t)); tiles.Add((t, b));
                 b.MouseRightButtonUp += (s, e) => { int i = at(); if (i < 0) return; e.Handled = true; have[i] = Stronger(have[i], -1); after(); };
                 return b;
             }
             void group(string name, IEnumerable<string> tags, TagGroup g) { var w = new WrapPanel { Margin = new Thickness(0, 6, 0, 10) }; foreach (var t in tags) w.Children.Add(tile(t, g)); board.Children.Add(T(name, "text", 14, true)); board.Children.Add(w); }
-            void everything() { tiles.Clear(); board.Children.Clear(); foreach (var g in groups) group(g.name + (g.one ? " (one)" : ""), g.tags, g); paint(); }
+            void everything() { tiles.Clear(); board.Children.Clear(); foreach (var g in groups) group(g.name + (g.one && !many ? " (one)" : ""), g.tags, g); paint(); }
             async Task search(string q)
             {
                 int me = ++turn; if (q.Length < 2) { everything(); return; } await Task.Delay(160); if (me != turn) return;
