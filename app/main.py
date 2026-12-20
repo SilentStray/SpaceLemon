@@ -33,6 +33,7 @@ import packs  # noqa: E402
 import parts  # noqa: E402
 import pose  # noqa: E402
 import renew  # noqa: E402
+import rules  # noqa: E402
 import sheets  # noqa: E402
 import store  # noqa: E402
 import wall  # noqa: E402
@@ -400,6 +401,56 @@ async def save_theme(request):
 @routes.get("/api/people")
 async def people(request):
     return web.json_response([{k: p[k] for k in ("name", "theme", "job", "man")} for p in (await work(lambda: store.people_of(store.current()))).values()])
+
+
+# ---------------------------------------------------------------- the prompt editor: the rules of themes and ratings, and how characters look
+@routes.get("/api/rules")
+async def all_rules(request):
+    return web.json_response(await work(rules.listing))
+
+
+@routes.get("/api/rules/one")
+async def one_rules(request):
+    q = request.query
+    return web.json_response(await work(rules.look, q.get("kind", ""), q.get("name", ""), q.get("man") == "1"))
+
+
+@routes.get("/api/rules/example")
+async def example(request):
+    q = request.query
+    return web.json_response(await work(rules.example, q.get("theme", ""), q.get("rating", ""), q.get("man") == "1", q.get("seed", "1")[:12], q.get("name", "")))
+
+
+@routes.post("/api/rules/{what}")
+async def change_rules(request):
+    r, what = await request.json(), request.match_info["what"]
+    kind, name, man = str(r.get("kind") or ""), str(r.get("name") or ""), bool(r.get("man"))
+    if what == "save":
+        await work(rules.save, kind, name, man, r.get("groups"))
+    elif what == "shared":
+        await work(rules.save_shared, name, r.get("prompt"), r.get("negative"))
+    elif what == "reset":
+        await work(rules.reset, kind, name, man)
+    elif what == "new":
+        name = await work(rules.new, kind, name, str(r.get("like") or ""))
+    elif what == "remove":
+        await work(rules.remove, kind, name)
+    else:
+        raise web.HTTPNotFound()
+    return web.json_response({"name": name})
+
+
+@routes.get("/api/look")
+async def look_of(request):
+    p = await work(mix.person, request.query.get("name", ""))
+    return web.json_response({k: p[k] for k in ("name", "theme", "job", "look", "man")})
+
+
+@routes.post("/api/look")
+async def save_look(request):
+    r = await request.json()
+    look, out = await work(mix.save_look, str(r.get("name") or ""), r.get("look"))
+    return web.json_response({"look": look, "out": out})
 
 
 @routes.get("/api/mix")

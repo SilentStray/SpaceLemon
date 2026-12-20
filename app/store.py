@@ -276,7 +276,7 @@ def forget_library(i):
 def ratings():
     """The rating folders: exactly the folders inside the prompts folder."""
     root = settings()["prompts"]
-    found = [d.name for d in os.scandir(root) if d.is_dir() and re.fullmatch(r"[^\W_][\w+ -]{0,39}", d.name) and d.name.lower() not in ("characters", "themes") and not YOUNG.search(re.sub(r"[_-]", " ", d.name))]
+    found = [d.name for d in os.scandir(root) if d.is_dir() and re.fullmatch(r"[^\W_][\w+ -]{0,39}", d.name) and d.name.lower() not in ("characters", "themes", "rules") and not YOUNG.search(re.sub(r"[_-]", " ", d.name))]
     return [r for r in RATINGS if r in found] + sorted((r for r in found if r not in RATINGS), key=str.lower) or ["sfw"]
 
 

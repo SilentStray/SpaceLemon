@@ -69,6 +69,22 @@ Want to look around first? Open **Library** and choose **Example** at the top. I
 
 ![The example library](docs/library.png)
 
+## Deciding what the app draws
+
+The **Prompts** tab is where you tell the app which words to use, and how often.
+
+![The prompt editor](docs/prompts.png)
+
+Every picture is a mix of three things:
+
+- **Looks**: how the character looks, such as hair, eyes and build. No clothes.
+- **Theme**: what they wear and do, such as boots, a cape and casting a spell.
+- **Rating**: how much is shown.
+
+Each word is in one of five columns: **Always**, **Regularly**, **Normal**, **Rarely** or **Never**. Drag a word to another column, or click it. The example on the right changes at once, and the small number shows in how many of 100 pictures a word comes up. Press **Open in Create** to draw the example.
+
+Press **New theme** or **New rating** to make your own. It starts as a copy of one you have. Changes are saved at once, **Undo** takes them back, and **Start again** puts back what came with the app.
+
 ## Adding prompt files for other ratings
 
 A rating decides how revealing a picture is. The app comes with *sfw* and *nsfw*. You can add more from files:

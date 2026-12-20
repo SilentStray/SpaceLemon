@@ -110,6 +110,7 @@ static class Glyph
         Tell("Save all", "Saves every finished picture and animation here to the library"); Tell("Close saved", "Takes the saved pictures off this page. They stay in the library"); Tell("Close", "Takes it off this page. It stays in the library");
         Tell("Regenerate selected", "Draws the selected pictures again at once, with their own prompt and a new seed. The old ones stay until you replace them");
         Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
+        Add("E70F", "Edit theme"); Add("E7B3", "Edit rating"); Add("E8C8", "Duplicate"); Add("E8D2", "Prompts"); Add("E74D", "Remove theme", "Remove rating"); Add("E777", "Start again");
         Add("E790", "Paint marked"); Add("E75C", "Erase marked"); Add("E7A7", "Undo removal"); Add("E78C", "Save all"); Add("E711", "Close", "Close saved"); Add("E72C", "Regenerate selected"); Add("E91B", "Make wallpapers"); Add("E740", "Other size"); Add("F272", "Magic wand");
         Tell("Clear marks", "Takes your marks away. The picture stays as it is");
         Tell("Save the draft", "Puts the edited picture back in its draft, ready to finish");
@@ -355,7 +356,12 @@ static class U
             else if (k is IEnumerable list) foreach (var x in Flat(list.Cast<object>().ToArray())) yield return x;
     }
     public static TextBlock T(string text, string colour = "text", double size = 14, bool bold = false) => new TextBlock { Text = text, Foreground = Brush(colour), FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    public static TextBlock H2(string t) => T(t, "text", 16, true);
+    /// The letters of the window: those of Windows 11, or the ones before. Titles have their own cut
+    public static readonly FontFamily Face = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = new FontFamily("Segoe UI Variable Display, Segoe UI");
+    /// Prompts: a little larger, with room between the lines
+    public const double PromptSize = 15, PromptLine = 23;
+    public static TextBlock Prompt(string t, string colour = "text") { var e = T(t, colour, PromptSize); e.LineHeight = PromptLine; return e; }
+    public static TextBlock H2(string t) { var e = T(t, "text", 18, true); e.FontFamily = Title; return e; }
     public static TextBlock H3(string t) { var e = T(t, "text", 14, true); e.Margin = new Thickness(0, 8, 0, 0); return e; }
     public static TextBlock Soft(string t) => T(t, "soft", 13);
     public static Border Note(object inside, string colour = "text") => new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9, 12, 9), Child = inside is string s ? T(s, colour) : (UIElement)inside };
@@ -452,7 +458,7 @@ static class U
     {
         var t = Box(value, changed, hint);
         t.AcceptsReturn = true; t.TextWrapping = TextWrapping.Wrap; t.VerticalContentAlignment = VerticalAlignment.Top; t.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        t.MinHeight = rows * 19 + 14; t.MaxHeight = Math.Max(260, t.MinHeight);
+        t.FontSize = PromptSize; TextBlock.SetLineHeight(t, PromptLine); t.Padding = new Thickness(9, 7, 9, 7); t.MinHeight = rows * PromptLine + 18; t.MaxHeight = Math.Max(PromptLine * 16 + 18, t.MinHeight); // grows with the text
         TagHelp.Attach(t);
         return t;
     }

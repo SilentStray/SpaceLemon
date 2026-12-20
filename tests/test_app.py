@@ -37,6 +37,7 @@ import main  # noqa: E402
 import mix  # noqa: E402
 import packs  # noqa: E402
 import parts  # noqa: E402
+import rules  # noqa: E402
 import store  # noqa: E402
 import timing  # noqa: E402
 import wall  # noqa: E402
@@ -881,6 +882,118 @@ class AnimationLoras(unittest.TestCase):
             self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
         finally:
             loras.files = old
+
+
+class Rules(unittest.TestCase):
+    """The words of themes and ratings, and how often they are used."""
+
+    def setUp(self):
+        self.was, self.at = store.settings()["prompts"], tempfile.mkdtemp(dir=TMP.name)
+        shutil.copytree(self.was, os.path.join(self.at, "p"))
+        store.save_settings(prompts=os.path.join(self.at, "p"))
+        mix._looked = -9.0
+
+    def tearDown(self):
+        store.save_settings(prompts=self.was)
+        mix._looked = -9.0
+
+    def words(self, n=60, theme="fantasy", rating="sfw", man=False):
+        return [[rules.same(x) for x in mix.tags(rules.make(theme, rating, i, man)[1])] for i in range(n)]
+
+    def change(self, kind, name, man=False, **groups):
+        got = copy.deepcopy(rules.rules(kind, name, man))
+        for k, what in groups.items():
+            what(got[k])
+        rules.save(kind, name, man, got)
+
+    def test_every_theme_gives_an_outfit(self):
+        for t in store.themes():
+            for man in (False, True):
+                rows = self.words(6, t, man=man)
+                self.assertTrue(all(len(x) > 1 for x in rows), (t, man, rows))
+                self.assertNotRegex(" ".join(map(", ".join, rows)), store.YOUNG)
+
+    def test_same_seed_same_outfit(self):
+        self.assertEqual(rules.make("fantasy", "sfw", 5), rules.make("fantasy", "sfw", 5))
+        self.assertGreater(len({rules.make("fantasy", "sfw", i)[1] for i in range(30)}), 25)
+
+    def test_frequencies(self):
+        levels = {"silver crown": 4, "moon brooch": 3, "star brooch": 1, "sun brooch": 0}
+        self.change("theme", "fantasy", extras=lambda g: g.update(often=4, min=1, max=1, terms=dict(levels)))
+        rows = self.words(200)
+        n = {x: sum(x in r for r in rows) for x in levels}
+        self.assertEqual((n["silver crown"], n["sun brooch"]), (200, 0))
+        self.assertGreater(n["moon brooch"], 4 * n["star brooch"])
+        self.assertGreater(n["star brooch"], 3)
+        self.assertEqual(rules.example("fantasy", "sfw", False, "1")["shares"]["silver crown"], 100)
+        self.assertIn("sun brooch", mix.shared("fantasy", "sfw")[1])
+
+    def test_group_that_is_never_used(self):
+        self.change("theme", "fantasy", shoes=lambda g: g.update(often=0))
+        shoes = set(rules.rules("theme", "fantasy")["shoes"]["terms"])
+        self.assertFalse([r for r in self.words() if shoes & set(r)])
+
+    def test_rating_goes_before_theme(self):
+        self.change("rating", "sfw", poses=lambda g: g.update(often=4, terms={"standing": 4}), dress=lambda g: g.update(terms={"shoes and accessories only": 4}))
+        tops = {k for g in ("tops", "bottoms", "outfits") for k in rules.rules("theme", "fantasy")[g]["terms"]}
+        for r in self.words():
+            self.assertIn("standing", r)
+            self.assertFalse(tops & set(r), r)
+
+    def test_never_counts_for_outfits_from_the_lists_too(self):
+        name = next(n for n, x in mix.own_outfits("fantasy", "sfw").items() if "boots" in mix.tags(x))
+        self.assertIn("boots", mix.mix(name, "fantasy", "sfw", name)["prompt"])
+        self.change("theme", "fantasy", shoes=lambda g: g["terms"].update(boots=0))
+        self.assertNotIn("boots", mix.tags(mix.mix(name, "fantasy", "sfw", name)["prompt"]))
+
+    def test_saved_rules_read_back_the_same(self):
+        for kind, name in (("theme", "fantasy"), ("rating", "sfw")):
+            was = copy.deepcopy(rules.rules(kind, name))
+            rules.save(kind, name, False, was)
+            self.assertTrue(rules.edited(kind, name))
+            self.assertEqual(rules.rules(kind, name), was)
+            rules.reset(kind, name, False)
+            self.assertEqual((rules.edited(kind, name), rules.rules(kind, name)), (False, was))
+
+    def test_always_words_of_the_world_are_the_theme_prompt(self):
+        self.change("theme", "fantasy", world=lambda g: g["terms"].update({"glowing mist": 4, "(high fantasy:1.3)": 4}))
+        self.assertIn("glowing mist", store.themes()["fantasy"])
+        self.assertIn("(high fantasy:1.3)", store.themes()["fantasy"])
+
+    def test_adults_only(self):
+        for bad in ("schoolgirl teen", "child"):
+            with self.assertRaises(store.Problem):
+                self.change("theme", "fantasy", roles=lambda g: g["terms"].update({bad: 2}))
+        with self.assertRaises(store.Problem):
+            rules.new("rating", "teen", "sfw")
+        with self.assertRaises(store.Problem):
+            rules.save_shared("sfw", "{prompt}, child", "")
+
+    def test_new_theme_and_rating(self):
+        self.assertEqual(rules.new("theme", "Cherry Blossom", "fantasy"), "cherry_blossom")
+        self.assertEqual(rules.new("rating", "cosy", "sfw"), "cosy")
+        self.assertIn("cosy", store.ratings())
+        self.assertNotIn("rules", store.ratings())
+        self.assertGreater(len(rules.make("cherry_blossom", "cosy", 1)[1]), 20)
+        p = mix.mix("", "cherry_blossom", "cosy", "auto", "red hair, green eyes")
+        self.assertTrue(p["prompt"] and p["common"] and p["negative"])
+        with self.assertRaises(store.Problem):
+            rules.new("rating", "cosy", "sfw")
+        for kind, name in (("theme", "fantasy"), ("rating", "sfw")):
+            with self.assertRaises(store.Problem):
+                rules.remove(kind, name)
+        rules.remove("rating", "cosy")
+        rules.remove("theme", "cherry_blossom")
+        self.assertNotIn("cosy", store.ratings())
+        self.assertNotIn("cherry_blossom", store.themes())
+
+    def test_look_has_no_clothes(self):
+        p = next(x for x in mix.data().people.values() if not x["man"])
+        look, out = mix.save_look(p["name"], "red hair, green eyes, (huge breasts:1.2), glasses, blue coat, sitting, smile")
+        self.assertEqual((look, out), ("red hair, green eyes, (huge breasts:1.2), glasses", ["blue coat", "sitting", "smile"]))
+        self.assertEqual(mix.person(p["name"])["look"], look)
+        with self.assertRaises(store.Problem):
+            mix.save_look(p["name"], "blue coat")
 
 
 if __name__ == "__main__":

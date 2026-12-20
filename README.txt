@@ -47,11 +47,14 @@ Create   Make new characters, one or several at once. They go into the library w
          too. If you had chosen another theme, that one stays. New characters
          that you keep join the lists, so you can mix them too.
          Outfit and pose:
-           Generate automatically          new clothes, an expression and a pose, put together from the words of the theme.
+           Generate automatically          new clothes, an action, an expression and a pose, from the words of the Prompts tab.
                                            "Another" makes a different one
            Their own outfit and pose       what was written for this character
            Borrow from ...                 the outfit of another character, as it is
            Write it myself                 for new characters: starts from your template
+         The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
+         Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
+         There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.
          You can always change the text before you generate. A rating without outfits for a theme uses the sfw ones. A theme
          without any outfits gets everyday clothes.
          The look you type stays when the outfit changes.
@@ -203,6 +206,7 @@ Where things are
   prompts\              characters, themes and ratings, as plain text:
     characters\         Name, job | look. The file is the theme they come from
     themes\             tags for everybody in a theme
+    rules\              themes and ratings you changed in the Prompts tab: each word with how often it is used
     sfw\, nsfw\ ...     one folder for each rating, with rating.txt (shared prompt and negative) and
                         for each theme: Name | outfit, expression, pose
   data\detailers.json   the detailers

@@ -88,7 +88,7 @@ partial class Studio : Window
     public Studio()
     {
         Me = this; Title = "SpaceLemon Studio"; Width = Math.Min(1500, SystemParameters.WorkArea.Width); Height = Math.Min(950, SystemParameters.WorkArea.Height); MinWidth = 1250; MinHeight = 600; WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = Brush("bg"); Foreground = Brush("text"); FontFamily = new FontFamily("Segoe UI"); FontSize = 14; UseLayoutRounding = true; TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
+        Background = Brush("bg"); Foreground = Brush("text"); FontFamily = U.Face; FontSize = 14; UseLayoutRounding = true; TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
         string icon = Path.Combine(Program.Home, "app", "icon.ico"); BitmapFrame pic = null; if (File.Exists(icon)) { pic = BitmapDecoder.Create(new Uri(icon), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.OrderByDescending(f => f.PixelWidth).First(); Icon = pic; }
         SourceInitialized += (s, e) => Program.DarkTitle(this);
         engineButton = B("Starting", () => Run(async () => { if (engineStopped) await Api.Do("/api/engine/restart"); else if (fetching >= 0) Go("setup"); else QueueDialog(); }), "", "What the drawing engine is doing. Click to see the queue: change the order, or pause"); Fit(engineButton, "Restart engine", "Making 99, 99 min", "Paused, 99 waiting");
@@ -232,7 +232,7 @@ partial class Studio : Window
         try
         {
             if (View == "edit") { Put(null, 0, editor.Centre, editor.Side, 390); editor.Draw(); Arrive(); return; }
-            Action show = View == "sheets" ? await SheetsView() : View == "library" ? await LibraryView() : View == "detailers" ? await detailers.View() : View == "wall" ? await WallView() : View == "setup" ? await SetupView() : View == "advanced" ? await AdvancedView() : await CreateView();
+            Action show = View == "sheets" ? await SheetsView() : View == "library" ? await LibraryView() : View == "detailers" ? await detailers.View() : View == "wall" ? await WallView() : View == "rules" ? await RulesView() : View == "setup" ? await SetupView() : View == "advanced" ? await AdvancedView() : await CreateView();
             if (mine == turn) { show(); Arrive(); }
         }
         catch (Problem e) { if (mine == turn) Put(null, 0, new Border { Padding = new Thickness(18), Child = T(e.Message, "bad") }, null, 0); }
@@ -253,7 +253,7 @@ partial class Studio : Window
         foreach (var a in live.ToList()) a();
         if (!Started) { lastJobs = sig; return; }
         if (View == "edit") editor.Update();
-        if (sig != lastJobs || changed) { lastJobs = sig; DrawNav(); if (View == "create" && !changed) DrawJobs(); else if (View == "wall" && !changed) DrawWalls(); else if (View != "edit" && View != "detailers" && View != "advanced" && View != "setup") want = true; }
+        if (sig != lastJobs || changed) { lastJobs = sig; DrawNav(); if (View == "create" && !changed) DrawJobs(); else if (View == "wall" && !changed) DrawWalls(); else if (View != "edit" && View != "rules" && View != "detailers" && View != "advanced" && View != "setup") want = true; }
         await AfterPoll(s);
         if (want && !Busy) Render();
     }

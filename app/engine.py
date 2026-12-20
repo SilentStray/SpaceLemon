@@ -680,7 +680,7 @@ class Engine:
             # what is picked at random for a new character stays the same in all her pictures
             looks, todo, where = {x: store.choose(texts[0].replace("{name}", x)) for x in names} if fresh else {}, [], []
             for x, t, g in want:
-                c, n = mix.shared(t, g)
+                c, n = mix.shared(t, g, store.man(looks[x] if fresh else mix.person(x)["look"]))
                 if fresh:
                     scene = mix.outfit("", t, g, keep, mix.split(looks[x], x)[0])[1] if keep in ("random", "auto") else ""
                     todo.append((f"{store.slug(x)}_{store.slug(g)}_{t}", mix.join(mix.split(looks[x], x)[0], scene) if scene else looks[x], c, n))

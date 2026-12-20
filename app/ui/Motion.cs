@@ -40,14 +40,19 @@ partial class Studio
     void MakeNav()
     {
         navLine.Background = Brush("lemon"); navBox.Children.Add(nav); navBox.Children.Add(navLine);
-        foreach (var (k, t, tip) in new[] { ("create", "Create", "Make new characters and check what is ready"), ("edit", "Edit", "Redraw a part, crop, erase or paint"), ("library", "Library", "Every character you saved"), ("sheets", "Sheets", "Put characters on a page, to print or cut"), ("wall", "Wallpaper", "Characters with a background, in the size of a screen"), ("detailers", "Detailers", "What improves faces, eyes, hands and more"), ("advanced", "Advanced", "Another model, and LoRAs") })
+        foreach (var (k, t, tip) in new[] { ("create", "Create", "Make new characters and check what is ready"), ("edit", "Edit", "Redraw a part, crop, erase or paint"), ("library", "Library", "Every character you saved"), ("sheets", "Sheets", "Put characters on a page, to print or cut"), ("wall", "Wallpaper", "Characters with a background, in the size of a screen"), ("rules", "Prompts", "The words of themes, ratings and characters, and how often they are used"), ("detailers", "Detailers", "What improves faces, eyes, hands and more"), ("advanced", "Advanced", "Another model, and LoRAs") })
         {
-            if (k == "detailers") nav.Children.Add(new Border { Width = 1, Background = Brush("line"), Margin = new Thickness(8, 8, 10, 10) }); // making on the left, settings on the right
+            if (k == "rules") nav.Children.Add(new Border { Width = 1, Background = Brush("line"), Margin = new Thickness(8, 8, 10, 10) }); // making on the left, settings on the right
             var text = Glyph.With(t); var number = new TextBlock { Foreground = Brush("dark"), FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             var badge = new Border { Background = Brush("lemon"), CornerRadius = new CornerRadius(8), MinWidth = 17, Height = 16, Padding = new Thickness(4, 0, 4, 1), Child = number, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -7, -13, 0), Visibility = Visibility.Collapsed, IsHitTestVisible = false };
             var b = B(new Grid { Children = { text, badge } }, () => Go(k), "plain", tip); b.Padding = new Thickness(9, 7, 9, 10); b.Margin = new Thickness(0, 0, 5, 0); AutomationProperties.SetName(b, t); nav.Children.Add(b); tabs.Add(new Tab { key = k, button = b, text = text, badge = badge, number = number });
         }
-        navBox.SizeChanged += (s, e) => Underline(true);
+        navBox.SizeChanged += (s, e) => Underline(true); SizeChanged += (s, e) => Narrow(); Narrow();
+    }
+    /// In a small window the settings on the right of the bar are icons only
+    void Narrow()
+    {
+        foreach (var t in tabs.Where(x => x.key == "detailers" || x.key == "advanced")) if (t.text.Children.Count > 1) t.text.Children[1].Visibility = ActualWidth > 0 && ActualWidth < 1420 ? Visibility.Collapsed : Visibility.Visible;
     }
     string lined;
     void Underline(bool jump)

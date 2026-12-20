@@ -118,7 +118,7 @@ class Splash : Window
     readonly TextBlock text = new TextBlock { Text = "Starting", Foreground = Brush("soft"), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 18) };
     public Splash()
     {
-        Title = "SpaceLemon Studio"; Width = 400; Height = 452; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; ShowInTaskbar = true; Background = new SolidColorBrush(Color.FromRgb(0x1a, 0, 0x5c)); FontFamily = new FontFamily("Segoe UI"); UseLayoutRounding = true;
+        Title = "SpaceLemon Studio"; Width = 400; Height = 452; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterScreen; ShowInTaskbar = true; Background = new SolidColorBrush(Color.FromRgb(0x1a, 0, 0x5c)); FontFamily = U.Face; UseLayoutRounding = true;
         var c = new StackPanel(); string logo = Path.Combine(Program.Home, "app", "logo.png"), icon = Path.Combine(Program.Home, "app", "icon.ico");
         if (File.Exists(logo)) c.Children.Add(new Image { Source = Pics.Decode(File.ReadAllBytes(logo), 800), Width = 398, Height = 398, Margin = new Thickness(0, 0, 0, -18) });
         if (File.Exists(icon)) Icon = BitmapFrame.Create(new Uri(icon), BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
