@@ -183,6 +183,21 @@ def spread(chosen, names, man, r=random):
     return {n: complete(", ".join(deal[g][i] for g in deal), man) for i, n in enumerate(names)}
 
 
+def _look_set(j):
+    return {bare(x).lower() if not mix.WEIGHT.search(x) else x.strip().lower() for x in words(j.get("look") or look(j.get("prompt") or "")) if bare(x).lower() not in WHO}
+
+
+def rivals(j, jobs):
+    """Pictures of a new character that are not saved and have another look than j. Once j is finished
+    and saved, that look is fixed, so they could never be saved. A character with saved pictures has none:
+    the server already holds every picture of them to that look."""
+    if j.get("kind") or j.get("whole") or j.get("old") or not j.get("title") or locked(j["title"]):
+        return []
+    mine, name = _look_set(j), j["title"].strip().lower()
+    return [x["id"] for x in jobs if x is not j and not x.get("kind") and not x.get("whole") and not x.get("old")
+            and (x.get("title") or "").strip().lower() == name and _look_set(x) != mine]
+
+
 def hold(prompt, look):
     """The prompt with exactly this look: tags that would change it are taken out."""
     c, keep = cut(prompt), [x for x in words(look)]

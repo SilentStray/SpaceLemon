@@ -33,7 +33,8 @@ Create   Make new characters, one or several at once. They go into Characters wh
          You don't write prompts: you choose booru tags from lists, in four parts. How they look, Pose, Actions
          and Special attributes. Press Choose, click tags, or search all booru tags. Left-click a chosen tag for
          more influence, right-click for less (1.0 is normal). A new character needs a name, a hair colour and an
-         eye colour. Once a picture of them is saved, their look can't be changed any more.
+         eye colour. Once a picture of them is saved, their look can't be changed any more. Finishing one
+         discards their other drafts with another look, after asking.
          A picture is a mix of three things:
            Character  who it is and how they look: body, hair, eyes, marks
            Theme      the outfits, expressions and poses, and tags that everybody in the theme gets

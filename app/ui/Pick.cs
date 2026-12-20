@@ -30,6 +30,25 @@ partial class Studio
     static double Force(string t) { var m = Weighted.Match(t); return m.Success && double.TryParse(m.Groups[2].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 1; }
     static string TagText(string t) => Bare(t).Replace("\\", "");
     const string Nudge = "Left-click: more influence. Right-click: less";
+    public class Rivals { public List<string> ids = new List<string>(); }
+    /// Finishing or saving a new character fixes how they look. Their other drafts with another look could
+    /// never be saved, so they are discarded, after asking. Returns the ids discarded; null when cancelled
+    internal async Task<HashSet<string>> Settle(IEnumerable<Job> going, string verb)
+    {
+        var drop = new HashSet<string>(); var names = new List<string>();
+        foreach (var j in going.ToList())
+        {
+            if (drop.Contains(j.id) || names.Any(n => string.Equals(n, j.title, StringComparison.OrdinalIgnoreCase))) continue;
+            var ids = (await Api.Get<Rivals>($"/api/jobs/{j.id}/rivals")).ids; if (ids.Count == 0) continue;
+            names.Add(j.title); drop.UnionWith(ids);
+        }
+        if (drop.Count == 0) return drop;
+        bool one = names.Count == 1; string who = one ? names[0] : string.Join(", ", names);
+        if (!Dialog.Sure($"{verb} fixes how {who} {(one ? "looks" : "look")}: once a picture is saved, the look can't be changed any more. "
+            + $"{(one ? names[0] + " has" : "They have")} {Many(drop.Count, "other draft")} with another look. {(drop.Count == 1 ? "It" : "They")} will be discarded. This can't be undone.", verb == "Saving" ? "Save and discard" : "Finish and discard")) return null;
+        foreach (var id in drop) await Act(id, "discard");
+        return drop;
+    }
     /// The same tag with 0.1 more or less influence, between 0.5 and 1.5
     static string Stronger(string tag, int by) { double v = Math.Round(Math.Max(.5, Math.Min(1.5, Force(tag) + by * .1)), 1); return Math.Abs(v - 1) < .001 ? Bare(tag) : $"({Bare(tag)}:{v.ToString("0.0", CultureInfo.InvariantCulture)})"; }
     static List<string> Words(string text) => (text ?? "").Split(',', '\n').Select(x => x.Trim()).Where(x => x != "").ToList();

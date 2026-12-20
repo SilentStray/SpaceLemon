@@ -872,6 +872,13 @@ async def cancel(request):
     return web.json_response({})
 
 
+@routes.get("/api/jobs/{id}/rivals")
+async def rivals(request):
+    """Other pictures of the same new character with another look: finishing this one throws them away."""
+    j = job(request)
+    return web.json_response({"ids": await work(pick.rivals, j, list(E.jobs.values()))})
+
+
 @routes.post("/api/jobs/{id}/discard")
 async def discard(request):
     j = E.jobs.get(request.match_info["id"])

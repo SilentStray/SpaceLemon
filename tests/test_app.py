@@ -956,6 +956,15 @@ class Pieces(unittest.TestCase):
             self.assertEqual(sum(c in got[n] for c in ("red hair", "blonde hair", "black hair")), 1)
             self.assertTrue(got[n].startswith("adult woman"))
 
+    def test_rivals_are_drafts_of_a_new_character_with_another_look(self):
+        a = {"id": "a", "title": "Nova Quill", "prompt": "adult woman, red hair, green eyes, smile, sitting", "look": "adult woman, red hair, green eyes"}
+        b = {"id": "b", "title": "nova quill", "prompt": "adult woman, blue hair, green eyes, standing", "look": ""}
+        c = {"id": "c", "title": "Nova Quill", "prompt": "adult woman, red hair, green eyes, running, red coat", "look": ""}  # same look, another theme
+        d = {"id": "d", "title": "Nova Quill", "kind": "anim", "prompt": "blue hair"}
+        e = {"id": "e", "title": "Other One", "prompt": "adult woman, blue hair"}
+        self.assertEqual(pick.rivals(a, [a, b, c, d, e]), ["b"])
+        self.assertEqual(pick.rivals(d, [a, b, c, d, e]), [])
+
     def test_same_for_all_keeps_one_hair_colour(self):
         got = pick.complete("red hair, blonde hair", False)
         self.assertIn("blonde hair", got)

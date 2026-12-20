@@ -363,10 +363,12 @@ partial class Studio
 
         var mine = Jobs.Where(j => !OnSheet(j) && j.kind != "wall" && j.kind != "wear").Reverse().ToList(); cameIn.AddRange(Enumerable.Reverse(mine).Select(j => j.id).Where(id => !cameIn.Contains(id)).ToList()); var drafts = mine.Where(j => j.Draft).ToList(); ticks.IntersectWith(drafts.Select(j => j.id)); var ticked = drafts.Where(j => ticks.Contains(j.id)).ToList();
         async Task each(IEnumerable<Job> list, Func<Job, Task> fn) { try { foreach (var j in list) await fn(j); ticks.Clear(); } finally { await Poll(); DrawJobs(); } }
+        async Task finish(List<Job> list) { var gone = await Settle(list, "Finishing"); if (gone == null) return; await each(list.Where(j => !gone.Contains(j.id)).ToList(), j => Act(j.id, "finish")); }
         async Task drop(Job j) { if (!SureDrop(j)) return; await Act(j.id, "discard"); await Poll(); DrawJobs(); }
         Sheet target(Job j) => placed.TryGetValue(j.id, out var g) ? Sheets.FirstOrDefault(x => x.id == g.sheet && x.slots.Any(y => y?.sticker == g.f)) : null;
         async Task keep(Job j, bool remove)
         {
+            if (await Settle(new[] { j }, "Saving") == null) return;
             var to = target(j); placed.TryGetValue(j.id, out var goal); var r = await Api.Post<Saved>($"/api/jobs/{j.id}/keep", new { remove_old = remove, sheet = to?.id ?? "", replaces = to == null ? "" : goal.f }); placed.Remove(j.id); await Task.WhenAll(LoadLib(), LoadSheets()); await Poll();
             if (to != null && string.IsNullOrEmpty(r.note)) { if (mPlace?.f == goal.f) mPlace = null; Render(); Toast($"Saved, and put on the sheet \"{to.name}\".", "Open sheet", () => { PickSheet(Sheets.FirstOrDefault(x => x.id == to.id) ?? Sheet); Go("sheets"); return Task.CompletedTask; }); return; }
             kept[j.id] = (j, r.f); if (View == "create" && mLabel == "new" && plain(mName) == plain(j.title)) { await LoadFolders(); mLabel = mLast = "p:" + j.title; mName = mLook = ""; mGen = null; mVer = null; mGot = ""; mOutfit = "auto"; mMine.Clear(); Render(); } // the next picture is of somebody who exists now
@@ -375,6 +377,7 @@ partial class Studio
         async Task keepAll()
         {
             var ready_ = mine.Where(j => j.Done).ToList(); bool swap = false; var again = ready_.Where(j => j.kind != "anim" && !string.IsNullOrEmpty(j.old)).ToList(); int n = 0, left = 0; var notes = new List<string>();
+            { var gone = await Settle(ready_.Where(j => j.kind != "anim"), "Saving"); if (gone == null) return; ready_.RemoveAll(j => gone.Contains(j.id)); again.RemoveAll(j => gone.Contains(j.id)); }
             if (again.Count > 0) { bool go = false; new Dialog("Save all", d => Col(14, T($"{Many(again.Count, "picture")} here {(again.Count == 1 ? "is a new version of one" : "are new versions of pictures")} in Characters. What should happen to the old {(again.Count == 1 ? "one" : "ones")}?"), Bar(B("Keep both", () => { go = true; d.Close(); }, "main", "The new ones are saved beside the old ones"), B("Replace the old", () => { go = swap = true; d.Close(); }, "", "The old pictures move to Removed pictures"), B("Cancel", () => d.Close())))).ShowDialog(); if (!go) return; }
             try
             {
@@ -391,8 +394,8 @@ partial class Studio
             Toast($"{n} saved to {LibName}." + (left > 0 ? $" {Many(left, "animation")} would replace another one, so decide about {(left == 1 ? "it" : "them")} yourself." : "") + (notes.Count > 0 ? " " + notes[0] : ""), "Open Characters", () => { Go("library"); return Task.CompletedTask; });
         }
         object bulk = drafts.Count == 0 ? null : Bar(Fit(T(ticked.Count == 0 ? Many(drafts.Count, "draft") + " to check" : $"{ticked.Count} of {Many(drafts.Count, "draft")} ticked", "text", 14, true), "100 of 100 drafts ticked"),
-            Fit(ticked.Count == 0 ? B("Finish all", () => each(drafts, j => Act(j.id, "finish")), "main") : B("Finish ticked", () => each(ticked, j => Act(j.id, "finish")), "main"), "Finish ticked"), B("Regenerate ticked", () => each(ticked, Redraw), "", "Tick drafts to draw only those again", ticked.Count > 0),
-            B("Finish the others", () => each(drafts.Where(j => !ticks.Contains(j.id)).ToList(), j => Act(j.id, "finish")), "", "Finishes the drafts that are not ticked", ticked.Count > 0 && ticked.Count < drafts.Count), B("Discard ticked", async () => { if (Dialog.Sure($"Discard {Many(ticked.Count, "draft")}? This can't be undone.", "Discard")) await each(ticked, j => Act(j.id, "discard")); }, "", null, ticked.Count > 0));
+            Fit(ticked.Count == 0 ? B("Finish all", () => finish(drafts), "main") : B("Finish ticked", () => finish(ticked), "main"), "Finish ticked"), B("Regenerate ticked", () => each(ticked, Redraw), "", "Tick drafts to draw only those again", ticked.Count > 0),
+            B("Finish the others", () => finish(drafts.Where(j => !ticks.Contains(j.id)).ToList()), "", "Finishes the drafts that are not ticked", ticked.Count > 0 && ticked.Count < drafts.Count), B("Discard ticked", async () => { if (Dialog.Sure($"Discard {Many(ticked.Count, "draft")}? This can't be undone.", "Discard")) await each(ticked, j => Act(j.id, "discard")); }, "", null, ticked.Count > 0));
         var loose = mine.Where(j => !j.Live).ToList(); int ready = loose.Count(j => j.Done), live = Jobs.Concat(Fix).Count(j => j.Live);
         var all = Bar(B("Save all", keepAll, "", null, ready > 0), B("Close saved", () => { kept.Clear(); DrawJobs(); }, "", null, kept.Count > 0), B("Stop all", async () => { if (!Dialog.Sure($"Stop {live} {(live == 1 ? "picture or animation that is" : "pictures and animations that are")} being made or waiting? Drafts and finished pictures stay.", "Stop all")) return; int n = (await Api.Post<Halted>("/api/stop", new { })).stopped; await Poll(); DrawJobs(); Toast($"{n} stopped."); }, "", "Stops everything that is being made or waiting. Drafts and finished pictures stay", live > 0),
             B("Discard all", async () =>
