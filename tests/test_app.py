@@ -11,6 +11,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 import zipfile
 from urllib.parse import urlsplit
 
@@ -379,8 +380,8 @@ class Shapes(unittest.TestCase):
             old, engine.DRAFTS = engine.DRAFTS, d
             try:
                 os.makedirs(os.path.join(d, "a"))
-                j = {"id": "a"}
-                for n, foot in enumerate((300, 60, 400, 200)):  # how wide the figure is where it leaves the page
+                j = {"id": "a", "shape": "landscape"}
+                for n, foot in enumerate((600, 300, 700, 400)):  # how wide the figure is where it leaves the page
                     w, h = engine.larger(1344, 896, n)
                     im = Image.new("RGB", (w, h), "white")
                     ImageDraw.Draw(im).rectangle((500, 200, 500 + foot, h), fill="navy")
@@ -392,6 +393,42 @@ class Shapes(unittest.TestCase):
                     self.assertEqual(im.size, (1344, 896))
             finally:
                 engine.DRAFTS = old
+
+    def test_a_little_cut_off(self):
+        """Only the missing strip is drawn, once; the rest of the picture is not touched."""
+        import edit
+        import engine
+        import numpy as np
+        from PIL import Image, ImageDraw
+        for side, box in {"bottom": (300, 400, 380, 1344), "top": (300, 0, 380, 900), "left": (0, 600, 500, 660), "right": (400, 600, 896, 660)}.items():
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(engine, "DRAFTS", d), mock.patch.object(engine, "INPUT", d):
+                os.makedirs(os.path.join(d, "a"))
+                im = Image.new("RGB", (896, 1344), "white")
+                ImageDraw.Draw(im).rectangle(box, fill="navy")
+                im.save(os.path.join(d, "a", "0.png"))
+                j = {"id": "a"}
+                more, _ = engine.Engine.settle(j, "0.png")
+                self.assertTrue(more and j["grow"] and not j.get("try"), side)
+                with Image.open(os.path.join(d, "a_wide.png")) as wide, Image.open(os.path.join(d, "a_strip.png")) as strip:
+                    page, mark = np.asarray(wide).astype(int), np.asarray(strip)
+                self.assertLess(abs(page.shape[1] / page.shape[0] - 896 / 1344), .01)
+                self.assertLess((mark > 0).mean(), .15)
+                done = page.copy()
+                done[mark > 0] = 250  # drawn: background that is not quite white
+                Image.fromarray(done.astype(np.uint8)).save(os.path.join(d, "a", "1.png"))
+                more, name = engine.Engine.settle(j, "1.png")
+                self.assertEqual((more, name), (False, "1.png"), side)
+                self.assertFalse(os.path.isfile(os.path.join(d, "a_wide.png")))
+                with Image.open(os.path.join(d, "a", name)) as out:
+                    self.assertEqual(out.size, (896, 1344))
+                    self.assertFalse(engine.cut_sides(out))
+
+    def test_another_shape_gives_room(self):
+        import engine
+        self.assertGreater(1 / 1.4, engine.other_shape(960, 1280, {"bottom": .5})[0] / engine.other_shape(960, 1280, {"bottom": .5})[1])
+        W, H = engine.other_shape(896, 1344, {"left": .5})
+        self.assertGreater(W / H, 896 / 1344)
+        self.assertEqual(engine.other_shape(960, 1280, {"left": .5, "top": .5}), (960, 1280))
 
     def test_pose_on_another_shape(self):
         import pose

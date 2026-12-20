@@ -39,6 +39,8 @@ PAGE = {"portrait": (896, 1344), "landscape": (1344, 896)}  # the shapes that ca
 STAGE = {"3": "Loading the model", "212": "Face first", "13": "Drawing", "18": "Enlarging", "25": "Face", "27": "Eyes", "29": "Hands", "72": "Adding detail", "73": "Adding detail", "76": "Enlarging", "77": "Saving", "15": "Cutting out", "37": "Saving", "70": "Saving"}
 LIVE = ("waiting", "working")
 TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
+SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
+LITTLE = .2       # a figure that touches the edge over less than this part of the short side is only a little cut off: the missing strip is drawn
 MOST = 1_900_000  # pixels. On a larger page the model starts to draw people twice
 
 
@@ -46,6 +48,14 @@ def larger(w, h, n):
     """The page for try n: the same shape, a little more room."""
     k = max(1, min(1 + n / 14, math.sqrt(MOST / (w * h))))
     return round(w * k / 8) * 8, round(h * k / 8) * 8
+
+
+def other_shape(w, h, sides):
+    """The next shape with more room where the figure was cut off: a taller or a wider page."""
+    up, across = bool({"top", "bottom"} & set(sides)), bool({"left", "right"} & set(sides))
+    row = sorted(SIZES.values(), key=lambda s: s[0] / s[1])
+    more = [s for s in row if (s[0] / s[1] < w / h / 1.08 if up else s[0] / s[1] > w / h * 1.08)]
+    return (w, h) if up == across or not more else more[-1] if up else more[0]
 
 
 def cut_off(im):
@@ -175,8 +185,8 @@ class Engine:
                                     continue
                                 j["part"] = 0
                                 j["stage"] = step[0] if step else STAGE.get(str(d["node"]), j.get("stage") or "Preparing")
-                                if j["phase"] == "draft" and j.get("try") and str(d["node"]) == "13":
-                                    j["stage"] = f"Cut off, drawing again ({j['try']} of {TRIES})"
+                                if j["phase"] == "draft" and str(d["node"]) == "13" and (j.get("grow") or j.get("try")):
+                                    j["stage"] = "Cut off a little, adding the rest" if j.get("grow") else f"Cut off, drawing again ({j['try']} of {self.tries(j)})"
                                 j["step"] = step[1:] if step else None
                             elif j and e["type"] == "progress":
                                 if not (j["phase"] == "anim" and j.get("step") and not j["step"][0]):  # the first step is many small ones
@@ -283,21 +293,42 @@ class Engine:
         return not any(q and not (0 <= q[0] <= 1 and 0 <= q[1] <= 1) for q in (j.get("pose") or {}).get("points") or [])
 
     @staticmethod
+    def free(j):
+        """May the app choose the shape of the page?"""
+        return not j.get("pose") and j.get("shape") not in PAGE
+
+    @staticmethod
+    def tries(j):
+        return TRIES + (SHAPES if Engine.free(j) else 0)
+
+    @staticmethod
     def settle(j, name):
-        """After a drawing: (draw it again?, the best drawing so far). The one that is used gets the size it was asked for."""
-        folder = os.path.join(DRAFTS, j["id"])
+        """After a drawing: (is there another step?, the best drawing so far). A figure that is cut off a little gets the missing strip;
+        otherwise, or when that did not help, it is drawn again. The drawing that is used gets the size it was asked for."""
+        folder, grown = os.path.join(DRAFTS, j["id"]), j.pop("grow", None)
         with Image.open(os.path.join(folder, name)) as im:
-            cut, size = sum(cut_sides(im).values()), im.size
-        j.setdefault("page", list(size))
+            im.load()
+        if grown:
+            im = edit.even(im, INPUT, j["id"])
+            im.save(os.path.join(folder, name))
+        sides = cut_sides(im)
+        cut = sum(sides.values())
+        j.setdefault("page", list(im.size))
         best = j.get("best")
         if not best or cut < best[0]:
-            best = j["best"] = [round(cut, 4), name]
-        if cut and j.get("try", 0) < TRIES:
+            best = j["best"] = [round(cut, 4), name, j["page"]]
+        touched = sum(v * (im.width if k in ("top", "bottom") else im.height) for k, v in sides.items()) / min(im.size)
+        if cut and not grown and touched < LITTLE:
+            j["grow"] = edit.extend(im, sides, INPUT, j["id"])
+            return True, name
+        if cut and j.get("try", 0) < Engine.tries(j):
             j["try"] = j.get("try", 0) + 1
+            if Engine.free(j) and j["try"] <= SHAPES:
+                j["page"] = list(other_shape(*j["page"], sides))
             return True, name
         path = os.path.join(folder, best[1])
         with Image.open(path) as im:
-            small = im.convert("RGB").resize(j["page"], Image.LANCZOS) if list(im.size) != j["page"] else None
+            small = im.convert("RGB").resize(best[2], Image.LANCZOS) if list(im.size) != best[2] else None
         if small:
             small.save(path)
         return False, best[1]
@@ -373,6 +404,8 @@ class Engine:
             return g
         crop = store.settings()["crop"]
         g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = (j["full"], j["full_negative"]) if crop else store.whole(j["full"], j["full_negative"])
+        if j["phase"] == "draft" and j.get("grow"):
+            return edit.extended({k: g[k] for k in ("3", "4", "10", "11")}, j)
         g["13"]["inputs"]["seed"] = j["seed"]
         if crop:  # keep a character that runs off the picture instead of drawing it again
             g["13"]["inputs"]["extra_tries"] = 0
@@ -386,14 +419,13 @@ class Engine:
             if j.get("shape") in PAGE:
                 W, H = PAGE[j["shape"]]
                 g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
-                g["13"]["inputs"]["extra_tries"] = 0  # the engine would change the shape
-            elif g["13"]["inputs"]["extra_tries"]:
-                g["13"]["inputs"]["extra_tries"] = 2  # first other shapes, then larger pages
             pose.put(g, j, INPUT)
+            if j["phase"] == "draft":
+                g["13"]["inputs"]["extra_tries"] = 0  # settle() decides what happens to a figure that is cut off
             if j["phase"] == "draft" and j.get("try"):
-                W, H = larger(*j["page"], j["try"])
+                W, H = larger(*j["page"], max(0, j["try"] - (SHAPES if self.free(j) else 0)))
                 g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
-                g["13"]["inputs"].update(seed=(j["seed"] + j["try"] * 7919) % 2 ** 48, extra_tries=0)  # the same seed always gives the same tries
+                g["13"]["inputs"].update(seed=(j["seed"] + j["try"] * 7919) % 2 ** 48)  # the same seed always gives the same tries
             if j["phase"] != "draft":
                 wear.put(g, j, INPUT)
         if j["phase"] == "draft":
@@ -435,7 +467,7 @@ class Engine:
     async def send_now(self, j, phase, again):
         """again: the next step of the same request, such as another try for a figure that was cut off. It goes before the rest of the queue."""
         if not again and phase in ("draft", "full"):
-            for k in ("try", "best", "page", "onward"):
+            for k in ("try", "best", "page", "onward", "grow"):
                 j.pop(k, None)
             if phase == "full" and self.may_retry(j):  # the drawing is checked before it is finished
                 j["onward"], phase = True, "draft"
@@ -731,7 +763,7 @@ class Engine:
         self.jobs.pop(j["id"], None)
         self.frames.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
-        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_look"):
+        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_look", "_wide", "_strip"):
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)

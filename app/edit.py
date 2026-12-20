@@ -98,6 +98,86 @@ def graph(base, j):
     return g
 
 
+ROOM = 1 / 8  # how much larger the page gets for a figure that is cut off a little
+
+
+def extend(im, sides, folder, name):
+    """Puts a drawing on a page of the same shape with room on the sides where the figure is cut off, and marks what has to be drawn there."""
+    im = im.convert("RGB")
+    w, h = im.size
+    W, H = (round(v * (1 + ROOM) / 8) * 8 for v in (w, h))
+    px = np.asarray(im)
+    rim = np.concatenate([px[:3].reshape(-1, 3), px[-3:].reshape(-1, 3), px[:, :3].reshape(-1, 3), px[:, -3:].reshape(-1, 3)])
+    back = np.median(rim, axis=0)
+    at = lambda a, b, room: 0 if b in sides and a not in sides else room if a in sides and b not in sides else room // 2
+    x, y = at("left", "right", W - w), at("top", "bottom", H - h)
+    # the old edge is continued outwards, so the model knows the colours it starts from; the rest is background
+    page = np.empty((H, W, 3), np.uint8)
+    page[:] = back.round().astype(np.uint8)
+    mask = np.zeros((H, W), np.uint8)
+    over = max(24, round(min(w, h) * .05))  # it starts a little inside the old picture, so the lines meet
+    for side in sides:
+        tall = side in ("top", "bottom")
+        line = {"top": px[:3], "bottom": px[-3:], "left": px[:, :3].swapaxes(0, 1), "right": px[:, -3:].swapaxes(0, 1)}[side]
+        hit = np.flatnonzero((np.abs(line.astype(int) - back).max(-1) > 36).all(0))
+        wide = round(min(w, h) * .12)
+        off, size = (x, w) if tall else (y, h)
+        a, b = max(0, off + hit[0] - wide), min(W if tall else H, off + hit[-1] + wide)
+        strip = line[0] if side in ("top", "left") else line[-1]
+        if side == "top":
+            page[:y, x:x + w], mask[:y + over, a:b] = strip, 255
+        elif side == "bottom":
+            page[y + h:, x:x + w], mask[y + h - over:, a:b] = strip, 255
+        elif side == "left":
+            page[y:y + h, :x], mask[a:b, :x + over] = strip[:, None], 255
+        else:
+            page[y:y + h, x + w:], mask[a:b, x + w - over:] = strip[:, None], 255
+    page[y:y + h, x:x + w] = px
+    # outside the marked part nothing of the continued edge may stay
+    outside = np.ones((H, W), bool)
+    outside[y:y + h, x:x + w] = False
+    page[outside & (mask == 0)] = back.round().astype(np.uint8)
+    m = Image.fromarray(mask)
+    os.makedirs(folder, exist_ok=True)
+    Image.fromarray(page).save(os.path.join(folder, name + "_wide.png"))
+    m.filter(ImageFilter.GaussianBlur(over / 4)).save(os.path.join(folder, name + "_strip.png"))
+    return {"w": W, "h": H}
+
+
+def even(im, folder, name):
+    """Makes the background of the added strip as plain as the rest, and throws the two helper pictures away."""
+    px = np.array(im.convert("RGB"))
+    strip = os.path.join(folder, name + "_strip.png")
+    if os.path.isfile(strip):
+        with Image.open(strip) as m:
+            new = np.asarray(m.convert("L")) > 0
+        if new.shape == px.shape[:2]:
+            back = np.median(np.concatenate([px[:3].reshape(-1, 3), px[-3:].reshape(-1, 3), px[:, :3].reshape(-1, 3), px[:, -3:].reshape(-1, 3)]), axis=0)
+            px[new & (np.abs(px.astype(int) - back).max(-1) < 14)] = back.round().astype(np.uint8)
+    for x in (strip, os.path.join(folder, name + "_wide.png")):
+        if os.path.isfile(x):
+            os.remove(x)
+    return Image.fromarray(px)
+
+
+def extended(g, j):
+    """Draws only the strip that extend() marked."""
+    n = j["id"]
+    g["10"]["inputs"]["text"] += ", simple background, white background"
+    g["11"]["inputs"]["text"] = "(shadow, drop shadow, floor, ground, horizon:1.3), extra shoes, extra legs, multiple views, " + g["11"]["inputs"]["text"]
+    g.update({
+        "80": {"class_type": "LoadImage", "inputs": {"image": n + "_wide.png"}}, "81": {"class_type": "LoadImageMask", "inputs": {"image": n + "_strip.png", "channel": "red"}},
+        "82": {"class_type": "VAEEncode", "inputs": {"pixels": ["80", 0], "vae": ["3", 2]}},
+        "83": {"class_type": "SetLatentNoiseMask", "inputs": {"samples": ["82", 0], "mask": ["81", 0]}},
+        "85": {"class_type": "DifferentialDiffusion", "inputs": {"model": ["3", 0], "strength": 1.0}},
+        "13": {"class_type": "KSampler", "inputs": {"model": ["85", 0], "positive": ["10", 0], "negative": ["11", 0], "latent_image": ["83", 0],
+                                                    "seed": j["seed"], "steps": 28, "cfg": 5.5, "sampler_name": "euler_ancestral", "scheduler": "beta", "denoise": .95}},
+        "84": {"class_type": "VAEDecode", "inputs": {"samples": ["13", 0], "vae": ["3", 2]}},
+        "89": {"class_type": "ImageCompositeMasked", "inputs": {"destination": ["80", 0], "source": ["84", 0], "x": 0, "y": 0, "resize_source": False, "mask": ["81", 0]}},
+        "70": {"class_type": "SaveImage", "inputs": {"images": ["89", 0], "filename_prefix": n + "/draft"}}})
+    return g
+
+
 def compose(folder, outputs):
     """Puts the new part into the original. Returns the file name."""
     names = {k: (outputs.get(k, {}).get("images") or [{}])[0].get("filename") for k in ("90", "92")}
