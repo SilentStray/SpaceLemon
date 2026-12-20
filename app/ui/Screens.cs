@@ -106,6 +106,7 @@ partial class Studio
     bool SureDrop(Job j)
     {
         if (j.status == "failed") return true; if (j.kind == "anim") return Dialog.Sure($"Discard this animation of {j.title}? This can't be undone. The picture stays.", "Discard");
+        if (j.kind == "wear") return Dialog.Sure($"Discard this drawing of {j.title}? It is not saved, so this can't be undone.", "Discard");
         if (j.kind == "wall") return Dialog.Sure($"Discard this wallpaper of {j.title}? It is not saved, so this can't be undone.", "Discard");
         int films = Jobs.Count(x => x.old == "job:" + j.id);
         return Dialog.Sure($"Discard this {(j.Draft ? "draft" : "picture")} of {j.title}? It is not in Characters, so this can't be undone." + (films > 0 ? " Its animation goes too." : ""), "Discard");
@@ -154,7 +155,7 @@ partial class Studio
     void UseSettings(Job j)
     {
         if (j.kind != null && j.kind != "" || string.IsNullOrEmpty(j.prompt) || mGen?.id == j.id) return; // what was typed since then stays
-        if (Themes.ContainsKey(j.theme)) mTheme = j.theme; if (Ratings.Contains(j.rating)) mRating = j.rating; var who = People.FirstOrDefault(x => plain(x.name) == plain(j.title)); mVer = null; mPlace = placed.TryGetValue(j.id, out var at) ? at : ((string, string)?)null; mGen = j; Shape = j.shape ?? ""; UseScene(j.scene, mTheme); mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
+        if (Themes.ContainsKey(j.theme)) mTheme = j.theme; if (Ratings.Contains(j.rating)) mRating = j.rating; var who = People.FirstOrDefault(x => plain(x.name) == plain(j.title)); mVer = null; mPlace = placed.TryGetValue(j.id, out var at) ? at : ((string, string)?)null; mGen = j; gWear = garments.Any(x => x.id == j.garment) ? j.garment : ""; gRef = j.@ref; Shape = j.shape ?? ""; UseScene(j.scene, mTheme); mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
         if (who != null) { mLabel = mLast = "p:" + who.name; mOutfit = "picture"; }
         else { mLabel = "new"; mName = j.title; mMan = IsMan(j.prompt); mJob = ""; mOutfit = "template"; forms[$"make:{mTheme}:{mRating}:new{(mMan ? ":man" : "")}:template"] = new Form { prompt = j.prompt, common = j.common ?? "", how = j.negative_how ?? "", own = j.negative_own ?? "", rating = mRating, pose = j.pose }; }
         Render();
@@ -173,7 +174,7 @@ partial class Studio
     }
     async Task<Action> CreateView()
     {
-        await LoadFolders(); if (!Ratings.Contains(mRating)) mRating = Ratings.FirstOrDefault() ?? "sfw";
+        await LoadFolders(); await LoadGarments(); if (!Ratings.Contains(mRating)) mRating = Ratings.FirstOrDefault() ?? "sfw";
         if (mTheme == null || !Themes.ContainsKey(mTheme)) mTheme = Themes.Keys.FirstOrDefault() ?? "";
         if (People.Count == 0 && mLabel == "") mLabel = "new";
         string who = mLabel.StartsWith("p:") ? mLabel.Substring(2) : ""; if (who != "" && !People.Any(p => p.name == who)) { who = ""; mLabel = ""; }
@@ -318,7 +319,7 @@ partial class Studio
             try
             {
                 if (mStand == "mine") { mPoses = await Api.Get<List<PoseRow>>("/api/poses"); if (mPoses.Count == 0) throw new Problem("You have no saved poses yet. Save one with \"Save pose\" or \"Set a pose\", or choose the ready-made ones."); }
-                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = fresh ? mWearNew : mWear, names = fresh ? lines(mNames) : null, man = fresh && mMan, prompt = fresh ? mBase : "", extra = mExtra, negative_how = mNegHow, negative_own = mNegOwn, variations = lines(mVary), face = FaceLevel, clothes = SameClothes, shape = Shape, scene = SceneText(), crop = Crop, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
+                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = fresh ? mWearNew : mWear, names = fresh ? lines(mNames) : null, man = fresh && mMan, prompt = fresh ? mBase : "", extra = mExtra, negative_how = mNegHow, negative_own = mNegOwn, garment = gWear, reference = gRef, variations = lines(mVary), face = FaceLevel, clothes = SameClothes, shape = Shape, scene = SceneText(), crop = Crop, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
             }
             finally { total(); }
         });
@@ -341,7 +342,7 @@ partial class Studio
         var vary = Area(mVary, 3, v => { mVary = v; total(); }, "red dress\nblue dress, holding umbrella");
         var fine = new Expander { Header = "More options: face, clothes, shape, poses, variations", IsExpanded = mFine, Content = Col(10, FaceField(fresh ? "" : null, null), ClothesField(null, false), ShapeField(), Field("Outfit and pose", fresh ? Pick(new[] { ("auto", "Generate automatically"), ("random", "Borrow from a random character"), ("", "Only what I wrote above") }, mWearNew, v => mWearNew = v) : Pick(new[] { ("auto", "Generate automatically"), ("", "Their own outfit; generated in other themes"), ("random", "Borrow from a random character") }, mWear, v => mWear = v)), Field("Add to every prompt", Area(mExtra, 2, v => mExtra = v, "For example: winter coat, scarf")), Field("Variations, one per line", vary, "Every character is made once for each line. Write what should differ, such as another colour."),
             Field("Poses", Pick(new[] { ("same", "The same for every picture"), ("ready", "Take turns with the ready-made poses"), ("mine", "Take turns with my saved poses") }, mStand, v => { mStand = v; stand.Visibility = v == "same" ? Visibility.Visible : Visibility.Collapsed; })), stand) }; fine.Expanded += (s, e) => mFine = true; fine.Collapsed += (s, e) => mFine = false;
-        var view = Col(10, H3("1. Choose who"), Tabs(fresh ? "fresh" : "several", kind, ("several", "My characters", "Tick characters you already have"), ("fresh", "New ones", "Invent several characters at once")), top, H3("2. Choose themes and ratings"), sets, Soft("Each character is made in every theme and rating you tick."), H3("3. Options"), Field("Pictures of each", Box(mEach, v => { mEach = v; total(); })), back, NegativeField(mNegHow, mNegOwn, (h, o) => { mNegHow = h; mNegOwn = o; }), fine, count, Bar(go)); if (fresh) total(); else load(); return view;
+        var view = Col(10, H3("1. Choose who"), Tabs(fresh ? "fresh" : "several", kind, ("several", "My characters", "Tick characters you already have"), ("fresh", "New ones", "Invent several characters at once")), top, H3("2. Choose themes and ratings"), sets, Soft("Each character is made in every theme and rating you tick."), H3("3. Options"), Field("Pictures of each", Box(mEach, v => { mEach = v; total(); })), back, WearField(), ReferenceField(), NegativeField(mNegHow, mNegOwn, (h, o) => { mNegHow = h; mNegOwn = o; }), fine, count, Bar(go)); if (fresh) total(); else load(); return view;
     }
     static Border Framed(FrameworkElement inside, double high) => new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Child = new ScrollViewer { MaxHeight = high, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = inside, Padding = new Thickness(10, 6, 4, 6) } };
     /// Pictures that were saved stay on the page until they are closed. job -> where it is now
@@ -351,7 +352,7 @@ partial class Studio
     {
         foreach (var x in kept.ToList()) if (Item(x.Value.f) != null) seen.Add(x.Key); else if (seen.Contains(x.Key)) kept.Remove(x.Key); // just saved: the list may not have it yet
 
-        var mine = Jobs.Where(j => !OnSheet(j) && j.kind != "wall").Reverse().ToList(); cameIn.AddRange(Enumerable.Reverse(mine).Select(j => j.id).Where(id => !cameIn.Contains(id)).ToList()); var drafts = mine.Where(j => j.Draft).ToList(); ticks.IntersectWith(drafts.Select(j => j.id)); var ticked = drafts.Where(j => ticks.Contains(j.id)).ToList();
+        var mine = Jobs.Where(j => !OnSheet(j) && j.kind != "wall" && j.kind != "wear").Reverse().ToList(); cameIn.AddRange(Enumerable.Reverse(mine).Select(j => j.id).Where(id => !cameIn.Contains(id)).ToList()); var drafts = mine.Where(j => j.Draft).ToList(); ticks.IntersectWith(drafts.Select(j => j.id)); var ticked = drafts.Where(j => ticks.Contains(j.id)).ToList();
         async Task each(IEnumerable<Job> list, Func<Job, Task> fn) { try { foreach (var j in list) await fn(j); ticks.Clear(); } finally { await Poll(); DrawJobs(); } }
         async Task drop(Job j) { if (!SureDrop(j)) return; await Act(j.id, "discard"); await Poll(); DrawJobs(); }
         Sheet target(Job j) => placed.TryGetValue(j.id, out var g) ? Sheets.FirstOrDefault(x => x.id == g.sheet && x.slots.Any(y => y?.sticker == g.f)) : null;

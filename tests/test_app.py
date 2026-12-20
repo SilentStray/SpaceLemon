@@ -1,9 +1,11 @@
 """Checks that need no graphics card, no model files and no engine. Run: python -m unittest discover tests -v"""
 import asyncio
+import base64
 import copy
 import hashlib
 import http.server
 import importlib.util
+import io
 import json
 import os
 import re
@@ -41,6 +43,8 @@ import rules  # noqa: E402
 import store  # noqa: E402
 import timing  # noqa: E402
 import wall  # noqa: E402
+import wardrobe  # noqa: E402
+import wear  # noqa: E402
 
 
 class Content(unittest.TestCase):
@@ -881,6 +885,50 @@ class AnimationLoras(unittest.TestCase):
             self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
         finally:
             loras.files = old
+
+
+class Wardrobe(unittest.TestCase):
+    def test_words(self):
+        self.assertEqual(wardrobe.tags("red_kimono, gold obi, red kimono"), ["red kimono", "gold obi"])
+        with self.assertRaises(store.Problem):
+            wardrobe.tags("school uniform, little girl")
+
+    def test_invented_clothes_are_only_clothes(self):
+        for theme in ("fantasy", "gothic", "western"):
+            for man in (False, True):
+                words = wardrobe.invent(theme, man, "7").split(", ")
+                self.assertGreater(len(words), 1)
+                self.assertEqual(wear.parts(", ".join(words))[1], [])
+
+    def test_other_clothes_in_a_prompt(self):
+        got = wardrobe.put_on("red hair, blue eyes, black dress, high heels, smile, standing", "green cloak, brown boots")
+        self.assertEqual(got, "red hair, blue eyes, smile, standing, green cloak, brown boots")
+        self.assertEqual(wardrobe.undressed("1girl, {prompt}, (explorer:1.3), (hat, gloves:1.2), leather boots, earth tones"), "1girl, {prompt}, (explorer:1.3), earth tones")
+
+    def test_keep_change_remove(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.png")
+            Image.new("RGB", (60, 80), "red").save(p)
+            a, b = (wardrobe.keep({"title": "Kimono", "prompt": "red kimono"}, p) for _ in range(2))
+        self.assertEqual([x["name"] for x in wardrobe.rows()], ["Kimono 2", "Kimono"])
+        self.assertEqual(wardrobe.change(a["id"], "Silk", "blue kimono")["words"], "blue kimono")
+        for x in (a, b):
+            wardrobe.remove(x["id"])
+        self.assertEqual(wardrobe.rows(), [])
+        with self.assertRaises(store.Problem):
+            wardrobe.find(a["id"])
+
+    def test_reference(self):
+        out = io.BytesIO()
+        Image.new("RGB", (50, 70), "blue").save(out, "PNG")
+        i = wardrobe.take({"image": base64.b64encode(out.getvalue()).decode()})["id"]
+        self.assertEqual(wardrobe.check({"id": i, "use": "style", "strength": "x", "words": "red hat"}), {"id": i, "use": "style", "strength": "normal", "words": ""})
+        self.assertIsNone(wardrobe.check({}))
+        for bad in ({"image": "bm90IGEgcGljdHVyZQ=="}, {"image": ""}):
+            with self.assertRaises(store.Problem):
+                wardrobe.take(bad)
+        with self.assertRaises(store.Problem):
+            wardrobe.check({"id": "gone"})
 
 
 class Rules(unittest.TestCase):

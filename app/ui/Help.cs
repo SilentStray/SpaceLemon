@@ -64,6 +64,11 @@ partial class Studio
             ("Looks", "Here you change how a character looks. Clothes and poses are left out, because the theme decides those."),
             ("Clothes stay the same", "With \"Same clothes\" in Create, the first picture of a character in a theme decides the clothes for the next ones. To see new clothes every time, choose \"Different clothes each time\"."),
             ("The files", "Your changes are text files in the folder prompts\\rules. You can edit them yourself too.") }),
+        ("wear", "Clothes", new[] {
+            ("Make clothes", "Describe them, such as: red kimono, gold obi, sandals. Or choose a theme and press Invent clothes. Draw clothes makes a drawing with nobody in it. Press Save clothes to keep the one you like."),
+            ("Dress a character", "Press Use in Create, or choose the clothes in Create under Wear. They take the place of the clothes in the prompt, also for several characters at once. They stay chosen until you pick something else."),
+            ("How exact is it", "Colours and the kind of clothes come through well. Small details, such as buttons and patterns, can differ from picture to picture."),
+            ("A reference picture", "In Create, under Reference, choose a picture file or a saved picture. New pictures follow its clothes, its style and colours, or both. For clothes, also write them in words: that helps a lot. For saved characters the app fills in the words. The face and hair are never copied.") }),
         ("sheets", "Sheets", new[] {
             ("Make a sheet", "Press New sheet, choose a theme and a rating, and tick the characters. A sheet has one rating, so packs never get mixed. The bin beside a sheet in the list deletes it. Your characters are kept."),
             ("Change it", "Click a character to draw it again with the same prompt, or change a few words first. Open in Create gives you all options: what you save there takes the place on the sheet. Click an empty place to fill it. Drag characters to swap places. Undo takes back the last change."),
@@ -130,7 +135,7 @@ partial class Studio
         string at = Topics.Any(t => t.key == topic) ? topic : "start"; var list = new StackPanel { Width = 170, Margin = new Thickness(0, 0, 18, 0) }; var text = new ScrollViewer { Height = 470, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Padding = new Thickness(0, 0, 8, 0), Focusable = false };
         void show()
         {
-            list.Children.Clear(); foreach (var t in Topics.OrderBy(t => Array.IndexOf(new[] { "start", "create", "rules", "words", "edit", "library", "sheets", "wall", "detailers", "advanced", "setup" }, t.key))) { var k = t.key; var b = B(T(t.name, k == at ? "lemon" : "text"), () => { at = k; show(); }, "plain", "Shows the help about " + t.name); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 0, 0, 3); if (k == at) b.Background = Brush("raise"); AutomationProperties.SetName(b, "Help: " + t.name); list.Children.Add(b); }
+            list.Children.Clear(); foreach (var t in Topics.OrderBy(t => Array.IndexOf(new[] { "start", "create", "rules", "words", "edit", "library", "wear", "sheets", "wall", "detailers", "advanced", "setup" }, t.key))) { var k = t.key; var b = B(T(t.name, k == at ? "lemon" : "text"), () => { at = k; show(); }, "plain", "Shows the help about " + t.name); b.HorizontalContentAlignment = HorizontalAlignment.Left; b.Margin = new Thickness(0, 0, 0, 3); if (k == at) b.Background = Brush("raise"); AutomationProperties.SetName(b, "Help: " + t.name); list.Children.Add(b); }
             var now = Topics.First(t => t.key == at); text.Content = Col(16, H2(now.name), now.parts.Select(p => Col(4, T(p.head, "text", 14, true), T(p.text)))); text.ScrollToTop();
         }
         show(); DockPanel.SetDock(list, Dock.Left);

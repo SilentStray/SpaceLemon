@@ -232,7 +232,7 @@ partial class Studio : Window
         try
         {
             if (View == "edit") { Put(null, 0, editor.Centre, editor.Side, 390); editor.Draw(); Arrive(); return; }
-            Action show = View == "sheets" ? await SheetsView() : View == "library" ? await LibraryView() : View == "detailers" ? await detailers.View() : View == "wall" ? await WallView() : View == "rules" ? await RulesView() : View == "setup" ? await SetupView() : View == "advanced" ? await AdvancedView() : await CreateView();
+            Action show = View == "sheets" ? await SheetsView() : View == "library" ? await LibraryView() : View == "detailers" ? await detailers.View() : View == "wall" ? await WallView() : View == "wear" ? await WearView() : View == "rules" ? await RulesView() : View == "setup" ? await SetupView() : View == "advanced" ? await AdvancedView() : await CreateView();
             if (mine == turn) { show(); Arrive(); }
         }
         catch (Problem e) { if (mine == turn) Put(null, 0, new Border { Padding = new Thickness(18), Child = T(e.Message, "bad") }, null, 0); }
@@ -253,7 +253,7 @@ partial class Studio : Window
         foreach (var a in live.ToList()) a();
         if (!Started) { lastJobs = sig; return; }
         if (View == "edit") editor.Update();
-        if (sig != lastJobs || changed) { lastJobs = sig; DrawNav(); if (View == "create" && !changed) DrawJobs(); else if (View == "wall" && !changed) DrawWalls(); else if (View != "edit" && View != "rules" && View != "detailers" && View != "advanced" && View != "setup") want = true; }
+        if (sig != lastJobs || changed) { lastJobs = sig; DrawNav(); if (View == "create" && !changed) DrawJobs(); else if (View == "wall" && !changed) DrawWalls(); else if (View == "wear" && !changed) DrawWear(); else if (View != "edit" && View != "rules" && View != "detailers" && View != "advanced" && View != "setup") want = true; }
         await AfterPoll(s);
         if (want && !Busy) Render();
     }
@@ -596,12 +596,12 @@ partial class Studio : Window
         more.Expanded += (s, e) => v.open = true; more.Collapsed += (s, e) => v.open = false;
         return Col(10, p.source == "none" ? Note("This picture has no saved prompt. Write one to make a new version.") : null, isOld ? null : H3(fresh ? "3. Describe the character" : "3. Check the prompt"), Fold("prompt", "Prompt", "Short words separated by commas: hair, eyes, clothes, expression, pose. Suggestions appear while you type.", string.IsNullOrWhiteSpace(v.prompt), Area(v.prompt, 5, x => v.prompt = x),
                 fresh ? Bar(B("Save as my template", async () => { var t = (await Api.Post<Named>("/api/template", new { text = v.prompt, man = mMan })).template; if (mMan) templateMan = t; else template = t; Toast("Saved as your template."); }, "plain", "New characters start with this prompt from now on"), B("Load my template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? templateMan : template; Render(); } }, "plain"), B("Load standard template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? standardMan : standard; Render(); } }, "plain")) : null),
-            isOld ? null : H3("4. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld ? null : ClothesField(worn, true),
+            isOld ? null : H3("4. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld ? null : WearField(), isOld ? null : ClothesField(worn, true), isOld ? null : ReferenceField(),
             isOld ? null : back, isOld ? null : shape, isOld ? null : stand, isOld ? null : NegativeField(v.how, v.own, (h, o) => { v.how = h; v.own = o; }), isOld ? null : more,
             Bar(Fit(B(Ready ? button : "Engine is starting", async () =>
             {
                 string s = v.seed.Trim(); if (s != "" && !s.All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, v.prompt, v.common, negative_how = v.how, negative_own = v.own, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
+                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, v.prompt, v.common, negative_how = v.how, negative_own = v.own, garment = isOld ? "" : gWear, reference = isOld ? null : gRef, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
                 if (!isOld && ForSheet() != null) foreach (var id in made.jobs) placed[id] = mPlace.Value;
                 await Poll(); if (isOld) Render();
             }, "main", null, Ready), button, "Engine is starting"), B("Reset", () => { if (!Dialog.Sure("Put the prompt and options back? What you changed here is lost.", "Reset")) return; forms.Remove(key); Render(); }, "plain", "Puts the prompt and options back")), isOld ? more : null);

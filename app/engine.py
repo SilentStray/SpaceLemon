@@ -28,6 +28,7 @@ import parts
 import store
 import timing
 import wall
+import wardrobe
 import wear
 
 PORT = int(os.environ.get("STUDIO_PORT") or 8170) + 1
@@ -42,7 +43,7 @@ PAGE = {"portrait": (896, 1344), "landscape": (1344, 896)}  # the shapes that ca
 STAGE = {"3": "Loading the model", "212": "Face first", "13": "Drawing", "18": "Enlarging", "25": "Face", "27": "Eyes", "29": "Hands", "72": "Adding detail", "73": "Adding detail", "76": "Enlarging", "77": "Saving", "15": "Cutting out", "37": "Saving", "70": "Saving"}
 LIVE = ("waiting", "working")
 TIMES = os.path.join(store.DATA, "times.json")  # how long things took on this computer
-USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90}  # seconds on an RTX 5070 Ti; for a second of animation
+USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wear draft": 8, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90}  # seconds on an RTX 5070 Ti; for a second of animation
 TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
 SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
 LITTLE = .2       # a figure that touches the edge over less than this part of the short side is only a little cut off: the missing strip is drawn
@@ -227,7 +228,7 @@ class Engine:
             return f"anim {j.get('quality') or 'quick'}" + (" follow" if j.get("follow") and not j.get("redo") else ""), max(1, many * float(j.get("seconds") or 3))
         if j.get("kind") == "edit":
             return "edit", 1
-        return ("wall " if j.get("kind") == "wall" else "") + ("full" if j.get("onward") or j["phase"] == "full" else j["phase"]), 1
+        return (f"{j['kind']} " if j.get("kind") in ("wall", "wear") else "") + ("full" if j.get("onward") or j["phase"] == "full" else j["phase"]), 1
 
     def took(self, j):
         """Remembers how long it took, for the next time."""
@@ -402,7 +403,7 @@ class Engine:
                 if done == "done" and not j.get("kind") and not j.get("scene"):
                     await asyncio.get_running_loop().run_in_executor(None, self.tidy, os.path.join(DRAFTS, j["id"], name))
                 j["draft" if done == "review" else "file"] = name
-                warn = "" if j.get("kind") == "wall" or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
+                warn = "" if j.get("kind") in ("wall", "wear") or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
                 self.frames.pop(j["id"], None)
                 j.update(status=done, warn=warn, error=None, took=round(time.time() - j["began"]) if j.get("began") else None)
                 self.took(j)
@@ -530,6 +531,8 @@ class Engine:
         if j.get("kind") == "wall":
             g, j["steps"] = wall.graph(g, j, INPUT, wear.put)
             return g
+        if j.get("kind") == "wear":
+            return wardrobe.graph(g, j)
         if j["phase"] == "anim":
             g, j["steps"] = animate.graph(j, INPUT, GRAPH["17"]["inputs"]["model_name"])
             return g
@@ -571,10 +574,12 @@ class Engine:
                 g["13"]["inputs"].update(seed=(j["seed"] + j["try"] * 7919) % 2 ** 48)  # the same seed always gives the same tries
             if j["phase"] != "draft":
                 wear.put(g, j, INPUT)
+                wardrobe.follow(g, j, INPUT)
         if j["phase"] == "draft":
             g = {k: g[k] for k in ("3", "4", "10", "11", "12", "13", "60", "61", "100", "101", "102") if k in g}
             face.put(g, j, INPUT)
             wear.put(g, j, INPUT)
+            wardrobe.follow(g, j, INPUT)
             g["70"] = {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": j["id"] + "/draft"}}
         return self.behind(g, j)
 
@@ -721,6 +726,13 @@ class Engine:
                     suits[x, t] = got[0]["clothes"] if got else wear.colour(wear.parts(store.choose(todo[i][1]))[0], wear.key(x, t))
                 todo[i] = (todo[i][0], wear.dress(todo[i][1], suits[x, t]), *todo[i][2:])
         redraw = r.get("mode") == "redraw" and bool(old)
+        off = asyncio.get_running_loop().run_in_executor
+        suit, ref = await off(None, wardrobe.find, r["garment"]) if r.get("garment") else None, await off(None, wardrobe.check, r.get("reference"))
+        if ref and not face.ready(model):
+            raise store.Problem("A reference picture needs the part \"Faces and clothes\", and an SDXL model. Get it in Advanced, under Set up models.")
+        if suit or ref and ref["use"] != "style":  # these clothes instead of the ones in the prompt
+            same, words = False, suit["words"] if suit else ref["words"] or "fully clothed"
+            todo = [(s, wardrobe.put_on(p, words), wardrobe.undressed(c), n) for s, p, c, n in todo]
         # the background: '' none, 'auto' one that fits the theme, otherwise in words. A redrawn picture keeps what it has
         want_scene, rows = " ".join(str(r.get("scene") or "").split()).strip(" ,"), None
         if redraw:
@@ -767,13 +779,19 @@ class Engine:
                     shutil.copyfile(face.file(twin, INPUT), face.file(j, INPUT))
             os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
             wait = None
+            if suit:
+                j.update(garment=suit["id"], wear=suit["words"].split(", "))
+                await off(None, wardrobe.picture, suit["id"], wear.file(j, INPUT))
+            if ref:
+                j["ref"] = ref
+                await off(None, wardrobe.show, ref, wardrobe.file(j, INPUT))
             if same and wear.parts(p)[0]:
                 who = j["title"], theme
                 if who not in leads:
                     got = await asyncio.get_running_loop().run_in_executor(None, self.guide, *who)
                     if old:  # a remake follows the picture itself
                         got = [x for x in got if x["f"] == old]
-                    busy = next((x for x in self.jobs.values() if not got and not old and x["status"] in LIVE and x.get("kind") not in ("edit", "anim", "wall") and (x.get("title"), x.get("theme")) == who and not x.get("after")), None)
+                    busy = next((x for x in self.jobs.values() if not got and not old and x["status"] in LIVE and x.get("kind") not in ("edit", "anim", "wall", "wear") and (x.get("title"), x.get("theme")) == who and not x.get("after")), None)
                     leads[who] = got, busy
                 got, lead = leads[who]
                 j["wear"] = got[0]["clothes"] if got else wear.parts(lead["prompt"])[0] if lead else wear.parts(p)[0]
@@ -789,6 +807,18 @@ class Engine:
                 j.update(after=wait["id"], phase="draft" if review else "full", prompt_id=None, status="waiting", stage="Waiting", step=None, part=0, error=None, began=None, warn="")
             else:
                 await self.send(j, "draft" if review else "full")
+            self.jobs[j["id"]] = j
+            made.append(j["id"])
+        return made
+
+    async def make_clothes(self, r):
+        """Draws clothes by themselves, for the Clothes screen."""
+        self.need_ready()
+        made, seed = [], random.randrange(1, 2 ** 48)
+        for i, x in enumerate(await asyncio.get_running_loop().run_in_executor(None, wardrobe.jobs, r)):
+            j = {"id": uuid.uuid4().hex[:12], **x, "seed": seed + i, "model": store.model(), "made": time.time()}
+            os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
+            await self.send(j, "draft")
             self.jobs[j["id"]] = j
             made.append(j["id"])
         return made
@@ -942,7 +972,7 @@ class Engine:
             j.pop("follow", None)  # another movement
             return await self.send(j, "anim")
         if prompt is not None and prompt.strip() != j["prompt"].strip():
-            full, neg = wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
+            full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("whole"):
                 j["empty"] = prompt
@@ -1026,7 +1056,7 @@ class Engine:
         for x in (self.frames, self.bodies, self.parked):
             x.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
-        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
+        for end in ("", "_face", "_clothes", "_ref", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)

@@ -37,6 +37,7 @@ import rules  # noqa: E402
 import sheets  # noqa: E402
 import store  # noqa: E402
 import wall  # noqa: E402
+import wardrobe  # noqa: E402
 import wear  # noqa: E402
 
 PORT = int(os.environ.get("STUDIO_PORT") or 8170)  # another one only for trying things out
@@ -144,7 +145,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "garment", "ref", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"],
@@ -525,6 +526,42 @@ async def set_rating(request):
     return web.json_response({"moved": moved, "left": left})
 
 
+# ---------------------------------------------------------------- clothes by themselves, and reference pictures
+@routes.get("/api/wardrobe")
+async def clothes_kept(request):
+    return web.json_response(await work(wardrobe.rows))
+
+
+@routes.get("/api/wardrobe/invent")
+async def clothes_invent(request):
+    q = request.query
+    return web.json_response({"words": await work(wardrobe.invent, q.get("theme", ""), q.get("man") == "1", q.get("seed", "1")[:20])})
+
+
+@routes.post("/api/wardrobe/{what:make|change|remove}")
+async def clothes_do(request):
+    r, what = await request.json(), request.match_info["what"]
+    if what == "make":
+        return web.json_response({"jobs": await E.make_clothes(r)})
+    if what == "change":
+        return web.json_response(await work(wardrobe.change, r.get("id"), r.get("name"), r.get("words")))
+    await work(wardrobe.remove, r.get("id"))
+    return web.json_response({})
+
+
+@routes.post("/api/reference")
+async def reference(request):
+    return web.json_response(await work(wardrobe.take, await request.json()))
+
+
+@routes.get("/img/{what:wardrobe|reference}/{id}")
+async def clothes_picture(request):
+    f = (wardrobe.path if request.match_info["what"] == "wardrobe" else wardrobe.seen)(request.match_info["id"])
+    if not os.path.isfile(f):
+        raise web.HTTPNotFound()
+    return web.FileResponse(f, headers={"Cache-Control": "no-cache"})
+
+
 @routes.post("/api/clothes")
 async def choose_clothes(request):
     return web.json_response({"on": await work(wear.choose, (await request.json()).get("f"))})
@@ -808,6 +845,12 @@ async def keep(request):
 
 
 async def keep_job(j, r):
+    if j.get("kind") == "wear":
+        if j["status"] != "review":
+            raise store.Problem("These clothes are not finished yet.")
+        x = await work(wardrobe.keep, j, E.draft(j))
+        await work(E.forget, j)
+        return {"f": x["id"], "note": ""}
     if j["status"] != "done":
         raise store.Problem("This character is not finished yet.")
     if (j["old"] or j["sheet"]) and j.get("library", "") != store.current()["id"]:

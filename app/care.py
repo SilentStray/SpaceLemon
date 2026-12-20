@@ -168,7 +168,7 @@ def _small():
             yield p, "prompts/" + os.path.relpath(p, prompts).replace(os.sep, "/")
     for d, dirs, fs in os.walk(store.DATA):
         top = os.path.relpath(d, store.DATA).split(os.sep)[0]
-        dirs[:] = [x for x in dirs if x in ("libraries", "sheets", "poses", "faces")] if top == "." else [x for x in dirs if x not in ("removed", "heads")]
+        dirs[:] = [x for x in dirs if x in ("libraries", "sheets", "poses", "faces", "wardrobe")] if top == "." else [x for x in dirs if x not in ("removed", "heads")]
         for f in fs:
             if top != "." or f in SMALL:
                 p = os.path.join(d, f)

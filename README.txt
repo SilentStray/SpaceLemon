@@ -180,6 +180,11 @@ The bar at the bottom of the window shows how busy the processor (CPU), memory (
          "Make it better" draws a Quick animation again in High or Best with the same movement. In a sequence, one movement can
          be made again. "Export as video" makes an MP4 or GIF.
 
+Clothes  Make clothes by themselves: describe them, or let a theme invent them. Save the ones you like. In Create, "Wear"
+         dresses any character in them; they take the place of the clothes in the prompt.
+         Reference, in Create: new pictures follow the clothes, or the style and colours, of a picture you choose. The face
+         and hair are never copied. Describe the clothes in words too, that works much better.
+
 Wallpaper  Draws a saved character with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
          the looks and clothes of the saved picture and gets a new pose. Check the draft, press Finish, then save it.
@@ -217,6 +222,8 @@ Where things are
   data\detailers.json   the detailers
   data\poses\           the poses you saved
   data\faces\           the faces that were drawn first for new characters
+  data\wardrobe\        the clothes you made on the Clothes tab
+  data\references\      the last reference pictures you used
   data\clothes.json     the pictures you chose with "Use these clothes"
   data\faces.json       the faces you chose with "Use this face"
   data\libraries\       characters, sheets, chosen faces and clothes, and removed pictures of the libraries you made

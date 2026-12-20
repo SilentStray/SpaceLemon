@@ -97,9 +97,9 @@ partial class Studio
         }
         draw(); return Line("Pose", box, "Without a set pose, the words in the prompt decide. With one, new pictures follow the stick figure: then remove words that say something else, such as standing.");
     }
-    async Task<string> PickSticker()
+    async Task<string> PickSticker(string title = "Choose a character with the right pose")
     {
-        string got = null; new Dialog("Choose a character with the right pose", d => { var c = Chooser(null, 96, 132, f => { got = f; d.Close(); }, null, out _); c.Height = 520; return c; }, 860).ShowDialog(); await Task.Yield(); return got;
+        string got = null; new Dialog(title, d => { var c = Chooser(null, 96, 132, f => { got = f; d.Close(); }, null, out _); c.Height = 520; return c; }, 860).ShowDialog(); await Task.Yield(); return got;
     }
     Button PoseButton(string url, string title) => B("Save pose", () => SavePose(url, title), "", "Finds the pose in this picture and keeps it in your pose library, to use for other characters");
     /// Finds the pose in a picture, shows it over the picture to check, and keeps it under a name

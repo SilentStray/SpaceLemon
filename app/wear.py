@@ -113,7 +113,7 @@ def guides(name, theme, jobs, draft):
         if clothes:
             out.append({"clothes": clothes, "rating": x["rating"], "path": store.sticker_path(x["f"]), "f": x["f"], "job": "", "chosen": x["f"] == chosen})
     for j in sorted(jobs, key=lambda j: j["made"]):
-        if j.get("kind") not in ("edit", "anim") and j.get("theme") == theme and (j.get("title") or "").lower() == k.split("|")[0] and j["status"] in ("review", "done") and os.path.isfile(draft(j)):
+        if j.get("kind") not in ("edit", "anim", "wear") and j.get("theme") == theme and (j.get("title") or "").lower() == k.split("|")[0] and j["status"] in ("review", "done") and os.path.isfile(draft(j)):
             clothes = parts(j["prompt"])[0]
             if clothes:
                 out.append({"clothes": clothes, "rating": j["rating"], "path": draft(j), "f": "", "job": j["id"], "chosen": False})
@@ -158,7 +158,7 @@ def file(j, folder):
 
 def put(g, j, folder):
     """Adds the clothes to the first drawing, after the face."""
-    if "13" not in g or not j.get("wear") or not os.path.isfile(file(j, folder)) or not face.ready(j["model"]) or not alike(j["prompt"], j["wear"]):
+    if "13" not in g or not j.get("wear") or not os.path.isfile(file(j, folder)) or not face.ready(j["model"]) or not (j.get("garment") or alike(j["prompt"], j["wear"])):
         return
     g.setdefault("201", {"class_type": "IPAdapterModelLoader", "inputs": {"ipadapter_file": face.MODEL}})
     g.setdefault("202", {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": face.READER}})
