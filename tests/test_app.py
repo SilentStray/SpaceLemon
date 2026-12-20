@@ -43,6 +43,11 @@ class Content(unittest.TestCase):
             self.assertEqual(p[2], "sfw")
             self.assertNotIn("sexy", p[0])
 
+    def test_release_notes_are_about_this_version(self):
+        read = lambda f: open(os.path.join(HOME, f), encoding="utf8")
+        with read("VERSION") as v, read("RELEASE_NOTES.md") as n:
+            self.assertIn(f"SpaceLemon-Studio-{v.read().strip()}.zip", n.read())
+
     def test_prompts_cover_every_rating(self):
         for r in ("sfw", "nsfw"):
             self.assertTrue(os.path.isfile(os.path.join(HOME, "prompts", r, "rating.txt")), r)
