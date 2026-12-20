@@ -21,7 +21,7 @@ public class Job
 {
     public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape, scene;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
-    public Pose pose; public bool own_face, held; public bool Live => status == "waiting" || status == "working";
+    public Pose pose; public bool own_face, held, retry; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
@@ -150,6 +150,7 @@ static class Glyph
         Tell("Show folder", "Opens the folder of this library in Windows");
         Tell("New library", "Makes a library with its own pictures, sheets and characters, and opens it");
         Tell("Stop", "Stops making this one");
+        Tell("Retry", "Does the preview look wrong? Stops this one and starts it again at once, with a new seed");
         Tell("Animate", "Brings the character to life: a short animation");
         Tell("Engine is starting", "The engine that draws is starting. This takes about half a minute");
         Tell("Save animation", "Keeps the animation beside its picture, so it plays in the library");
@@ -162,7 +163,7 @@ static class Glyph
         Tell("Generate new version", "Draws this character again with this prompt");
         Tell("Show old", "Hold it down to see the old picture");
         Add("E734", "Add to favourites"); Add("E735", "Remove from favourites");
-        Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from library", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
+        Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from library", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
         Add("E711", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
         Add("E8B1", "Another", "Random", "Random names", "Pick at random"); Add("E838", "Open folder", "Show folder", "Prompts folder", "Folders"); Add("E713", "Manage libraries"); Add("E710", "Add", "New library", "New sheet", "Add page", "Add detailer", "Create new version");
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");

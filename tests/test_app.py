@@ -438,6 +438,45 @@ class Shapes(unittest.TestCase):
         self.assertAlmostEqual(q["points"][1][1], .9)
 
 
+class Retry(unittest.TestCase):
+    def test_restart(self):
+        """The same picture starts again at the front of the queue, and nobody sees it as stopped meanwhile."""
+        import asyncio
+        import engine
+        E, calls = engine.Engine(), []
+        E.ready = True
+        j = {"id": "a", "status": "working", "phase": "draft", "onward": True, "try": 2, "prompt_id": "p1", "seed": 5, "kind": None}
+        E.jobs, E.frames = {"a": j}, {"a": (7, "", b"")}
+
+        async def get(path):
+            return {"queue_running": [[0, "p1"]], "queue_pending": []}
+
+        async def post(path, data):
+            calls.append((path, data))
+            self.assertIn(j["status"], engine.LIVE)
+            return 200, {"prompt_id": "p2"}
+        E.get, E.post = get, post
+        E.client = "c"
+        with mock.patch.object(E, "build", lambda j: {}), mock.patch.object(E, "may_retry", lambda j: False), mock.patch.object(engine.parts, "need", lambda: None):
+            asyncio.run(E.restart(j))
+        self.assertEqual([c[0] for c in calls], ["/interrupt", "/prompt"])
+        self.assertTrue(calls[1][1]["front"])
+        self.assertEqual((j["prompt_id"], j["status"], j["phase"]), ("p2", "waiting", "full"))
+        self.assertNotEqual(j["seed"], 5)
+        self.assertNotIn("try", j)
+        self.assertNotIn("sending", j)
+        self.assertFalse(E.frames)
+
+    def test_only_what_is_being_drawn(self):
+        import engine
+        may = engine.Engine.may_restart
+        self.assertTrue(may({"status": "working", "phase": "draft"}))
+        self.assertTrue(may({"status": "working", "phase": "finish", "onward": True}))
+        self.assertFalse(may({"status": "working", "phase": "finish"}))
+        self.assertFalse(may({"status": "waiting", "phase": "draft"}))
+        self.assertFalse(may({"status": "working", "phase": "edit", "kind": "edit"}))
+
+
 class Backgrounds(unittest.TestCase):
     P, C, N = "red hair, coat, boots", "1girl, solo, adult woman, (white background, simple background:1.2), {prompt}, masterpiece", "scenery, blurry"
 

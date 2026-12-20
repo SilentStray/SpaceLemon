@@ -368,10 +368,16 @@ partial class Studio : Window
     {
         var text = T(Stage(job)); var fill = new Border { Background = Brush("lemon"), CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Height = 8 }; var track = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(4), Height = 8, Child = fill };
         var pic = new Image { Height = 270 }; var mat = new Border { Background = Brush("mat"), CornerRadius = new CornerRadius(8), Padding = new Thickness(7), Child = pic }; AutomationProperties.SetName(pic, "Live preview"); int shown = 0; bool loading = false;
-        var all = Col(6, mat, text, track, Bar(B("Stop", async () => { if (!Dialog.Sure($"Stop making {job.title}? What is done so far is lost.", "Stop")) return; await Api.Do($"/api/jobs/{job.id}/cancel"); await Poll(); })));
+        var retry = job.kind == "edit" ? null : B("Retry", async () =>
+        {
+            if (job.kind == "anim" && !Dialog.Sure($"Start the animation of {job.title} again? What is done so far is lost.", "Start again")) return;
+            try { await Api.Do($"/api/jobs/{job.id}/restart"); } finally { await Poll(); }
+        }); if (retry != null) retry.IsEnabled = job.retry;
+        var all = Col(6, mat, text, track, Bar(retry, B("Stop", async () => { if (!Dialog.Sure($"Stop making {job.title}? What is done so far is lost.", "Stop")) return; await Api.Do($"/api/jobs/{job.id}/cancel"); await Poll(); })));
         Follow(all, async () =>
         {
             var j = Jobs.Concat(Fix).FirstOrDefault(x => x.id == job.id); if (j == null || !j.Live) return;
+            if (retry != null) retry.IsEnabled = j.retry; if (j.frame < shown) { shown = 0; pic.Source = null; }  // it was started again
             text.Text = Stage(j); fill.Width = track.ActualWidth * Part(j) / 100;
             if (!Preview || j.frame <= shown || loading) return;
             loading = true; int n = j.frame;

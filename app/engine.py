@@ -224,13 +224,13 @@ class Engine:
         waiting = {x[1] for x in q["queue_running"] + q["queue_pending"]}
         for j in live:
             pid = j["prompt_id"]
-            if pid in waiting:
+            if pid in waiting or j.get("sending"):
                 continue
             if not pid:
                 await self.release(j)
                 continue
             h = (await self.get("/history/" + pid)).get(pid)
-            if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid:
+            if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid or j.get("sending"):
                 continue
             if not h:
                 self.fail(j, "The engine lost this character. Try again.")
@@ -479,8 +479,8 @@ class Engine:
         finally:
             j.pop("sending", None)
 
-    async def send_now(self, j, phase, again):
-        """again: the next step of the same request, such as another try for a figure that was cut off. It goes before the rest of the queue."""
+    async def send_now(self, j, phase, again, front=False):
+        """again: the next step of the same request, such as another try for a figure that was cut off. It goes before the rest of the queue. front: so does this one, from the start."""
         if not again and phase in ("draft", "full"):
             for k in ("try", "best", "page", "onward", "grow"):
                 j.pop(k, None)
@@ -489,7 +489,7 @@ class Engine:
         j["phase"] = phase
         extra = {"preview_method": "taesd" if store.settings()["preview"] else "none"}
         graph = await asyncio.get_running_loop().run_in_executor(None, self.build, j)
-        code, a = await self.post("/prompt", {"prompt": graph, "client_id": self.client, "extra_data": extra, "front": again})
+        code, a = await self.post("/prompt", {"prompt": graph, "client_id": self.client, "extra_data": extra, "front": again or front})
         if code != 200:
             why = [x["message"] + " " + x["details"] for n in (a or {}).get("node_errors", {}).values() for x in n["errors"]]
             raise store.Problem("The engine refused this character: " + ("; ".join(why) or str((a or {}).get("error"))))
@@ -749,6 +749,37 @@ class Engine:
                     self.drop_face(j)
         j["seed"] = random.randrange(1, 2 ** 48)
         await self.send(j, "full" if j["phase"] == "full" or j.get("onward") else "draft")
+
+    @staticmethod
+    def may_restart(j):
+        """Only what is being drawn now. Finishing a draft that was checked is stopped instead: then the draft is back."""
+        return j["status"] == "working" and not j.get("sending") and j.get("kind") != "edit" and (j["phase"] != "finish" or bool(j.get("onward")))
+
+    async def restart(self, j):
+        """The preview does not look right: stop this drawing, and start it again at once with a new seed."""
+        self.need_ready()
+        if not self.may_restart(j):
+            raise store.Problem("This one is not being drawn any more.")
+        pid, j["sending"] = j["prompt_id"], True  # it stays alive meanwhile, so nobody takes its place
+        try:
+            q = await self.get("/queue")
+            if any(x[1] == pid for x in q["queue_running"]):
+                await self.post("/interrupt", {"prompt_id": pid})
+            else:
+                await self.post("/queue", {"delete": [pid]})
+            j["seed"] = random.randrange(1, 2 ** 48)
+            new = j.get("face_new")
+            if new and j.get("stage") == "Face first" and not any(x is not j and x["status"] in LIVE and x.get("face_new") == new for x in self.jobs.values()):
+                j["face_new"] = {**new, "seed": random.randrange(1, 2 ** 48)}  # it was the face that was being drawn
+            phase = "anim" if j.get("kind") == "anim" else "full" if j["phase"] == "full" or j.get("onward") else "draft"
+            j.update(status="waiting", part=0, step=None)
+            self.frames.pop(j["id"], None)
+            await self.send_now(j, phase, False, True)
+        except (store.Problem, aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+            self.fail(j, str(e) or "The engine did not answer. Try again.")
+            raise store.Problem(j["error"]) from None
+        finally:
+            j.pop("sending", None)
 
     async def cancel(self, j):
         if j["status"] in LIVE:

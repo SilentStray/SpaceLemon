@@ -136,7 +136,7 @@ async def state(request):
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"],
-                              "jobs": [{**{k: j.get(k) for k in show}, "held": bool(j.get("after")) and not j.get("prompt_id"), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
+                              "jobs": [{**{k: j.get(k) for k in show}, "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
 
 
 @routes.get("/api/models")
@@ -543,6 +543,12 @@ async def finish(request):
 async def again(request):
     r = await request.json()
     await (E.new_face(job(request)) if r.get("face") else E.again(job(request), r.get("prompt")))
+    return web.json_response({})
+
+
+@routes.post("/api/jobs/{id}/restart")
+async def restart(request):
+    await E.restart(job(request))
     return web.json_response({})
 
 

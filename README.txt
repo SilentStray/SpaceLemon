@@ -79,6 +79,8 @@ Create   Make new characters, one or several at once. They go into the library w
          guides its own rating and more explicit ones, never a milder one. For other clothes, change them in the prompt, choose
          "Different clothes each time", or press "Use these clothes" on a character on a sheet. If you discard the first draft, the
          next one becomes the guide.
+         "Retry", on the tile of a picture that is being drawn, stops it and starts it again at once with a new seed. Use it when
+         the live preview does not look right. After Finish, "Stop" brings the draft back.
          "Stop all" stops everything that is being made or waiting. "Discard all" throws away the drafts and finished pictures
          you did not save. The library is not touched by either.
          Background: "None" cuts the character out, for sheets and stickers. "Fits the theme", one from the list, or your own
