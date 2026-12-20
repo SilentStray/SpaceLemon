@@ -250,7 +250,7 @@ def _item(f):
         return {"f": f, "theme": j["theme"], "name": j["title"], "rating": j["rating"]}
     x = next((x for x in store.library() if x["f"] == f), None)
     if not x:
-        raise store.Problem("That picture is no longer in the library.")
+        raise store.Problem("That picture is no longer in Characters.")
     return x
 
 
@@ -306,7 +306,7 @@ def job(f, r):
         raise store.Problem("An animation is 1 to 5 seconds long, with 12 or 8 drawings a second.")
     x = _item(f)
     if not os.path.isfile(path):
-        raise store.Problem("That picture is no longer in the library.")
+        raise store.Problem("That picture is no longer in Characters.")
     p = _prompt(f)
     clothes = _worn(p) if p["source"] in ("picture", "list") else []
     text = suggest(f, r) if r.get("auto") or r.get("improve") else "\n".join(parts(r.get("text")))
@@ -427,7 +427,7 @@ def keep(j, made):
     """The finished animation goes beside its picture. One that was there goes to the removed pictures."""
     path = store.sticker_path(j["old"])
     if not os.path.isfile(path):
-        raise store.Problem("The picture of this animation is no longer in the library.")
+        raise store.Problem("The picture of this animation is no longer in Characters.")
     drop(j["old"], False)
     with open(made, "rb") as a, open(beside(path), "xb") as b:
         b.write(a.read())

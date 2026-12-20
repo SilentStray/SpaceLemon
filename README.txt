@@ -21,14 +21,14 @@ Most buttons are icons: point at one to see what it does.
 HOW TO START
   1. Create: choose a theme, a rating and a character, and press Generate.
   2. Check the draft. Press Finish if you like it, or Regenerate to draw it again.
-  3. Press "Save to library". Only saved pictures are kept.
+  3. Press "Save to Characters". Only saved pictures are kept.
   4. Sheets: press "New sheet". The app fills the pages with characters.
   5. Print the sheet, or export it for the Cricut.
 The Help button at the top explains every screen. A small i beside a label explains that setting: hold the mouse on it.
 
 THE SCREENS
 
-Create   Make new characters, one or several at once. They go into the library when you press "Save to library".
+Create   Make new characters, one or several at once. They go into Characters when you press "Save to Characters".
          Theme: choose "New theme..." to make one. Its theme prompt is added to every character you make in that theme.
          It starts from a template: replace the parts in [ ], and leave the ones you do not need. You can save your own
          template, or copy the prompt of another theme.
@@ -67,14 +67,14 @@ Create   Make new characters, one or several at once. They go into the library w
          text files. You see what is in it first. Your own lines stay, unless you choose to replace them;
          then the old files go to data\removed.
          A character can be in a list more than once, each time with another outfit. You choose which under Outfit and pose.
-         Pictures keep their rating in the library, also when its prompts folder is gone.
+         Pictures keep their rating in Characters, also when its prompts folder is gone.
          "Prompts folder" opens the folder with all of this. The app sees your changes when you come back.
          Several, with My characters or New ones: make many pictures in one go, up to 100, in every ticked theme and
          rating. Each character looks the same in all of them. "The theme they belong to" is the one they come from.
          "Pick at random" ticks some for you. New characters can get
          random names. Leave "Prompt for all of them" empty, and everybody gets a random look and a new outfit. {red|blue|black} in a prompt picks one at random. More options: tags for every prompt, variations
          (everybody is made once for each line) and poses in turn.
-         Face: a new picture of a character who is already in the library follows their face, so they stay the same
+         Face: a new picture of a character who is already in Characters follows their face, so they stay the same
          person in another outfit, theme or rating. Choose how closely; the app remembers it. It uses the face
          of the headshot. To choose the face yourself, click a character on a sheet and press
          "Use this face". It also becomes the headshot. Needs an SDXL model, such as Illustrious. Choose Off if a new
@@ -91,9 +91,10 @@ Create   Make new characters, one or several at once. They go into the library w
          "Retry", on the tile of a picture that is being drawn, stops it and starts it again at once with a new seed. Use it when
          the live preview does not look right. After Finish, "Stop" brings the draft back. On a finished picture "Retry" throws it
          away and draws it again; it asks first.
-         "Save all" saves everything that is finished. Saved pictures stay on the page until you press "Close".
+         "Save all" saves everything that is finished and clears it from the page. A picture you save by itself stays until you
+         press "Close".
          "Stop all" stops everything that is being made or waiting. "Discard all" throws away the drafts and finished pictures
-         you did not save. The library is not touched by either.
+         you did not save. Your saved characters are not touched by either.
          Background: "None" cuts the character out, for sheets and stickers. "Fits the theme", one from the list, or your own
          words draws the character in a complete scene, and the picture is saved whole. The list is backgrounds.txt in the
          prompts folder. For exact screen sizes, use Wallpaper.
@@ -109,7 +110,7 @@ Create   Make new characters, one or several at once. They go into the library w
          Pose: "Set a pose" makes new drafts follow a stick figure. Start from a ready-made pose, a picture or one of your
          characters (only the pose is taken from it), then drag the points. Save a pose to use it again. Regenerate keeps the
          pose. A pose counts for new pictures, not for "This picture, with changes".
-         "Save pose" on a draft, a finished picture or a picture in the Library finds its pose and keeps it for later.
+         "Save pose" on a draft, a finished picture or a picture in Characters finds its pose and keeps it for later.
 Edit     Brush over part of a character and redraw only that part, or crop, erase, restore and paint by hand. The old character
          stays; the edit is saved as a new version. Drafts can be edited before they are finished.
          Remove background: brush over a part where background was left, also a little over the character, and press it.
@@ -118,7 +119,7 @@ Edit     Brush over part of a character and redraw only that part, or crop, eras
          Magic wand: click an area to mark everything in that colour. Then "Erase marked" (or the Delete key), "Paint marked" or
          "Redraw". The slider decides how different a colour may be.
          Clean the hair: takes away white that was left between curls and strands. New pictures get this when they are finished.
-Library  All your characters by name, each with a headshot. Click one to see it, double-click to see only that character's
+Characters  All your characters by name, each with a headshot. Click one to see it, double-click to see only that character's
          pictures. "Show all pictures" switches to all pictures. Filter by theme, rating and character, or search a name.
          Tick pictures (or Ctrl+click, and Shift+click for a row) and press "Put on a character sheet" to make a new sheet
          with them or add them to one you have. Removed ones go to data\removed.
@@ -151,7 +152,7 @@ Backup   The disk button at the top copies all you made to a folder you choose, 
          what takes up space. "Update" appears beside it when a newer version is on GitHub. The old version is kept in
          data\old_versions.
 
-Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, with the timing
+Animate  (in Characters, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, with the timing
          of hand-drawn anime: a drawing stays longer where little happens. Or with fewer drawings, or evenly with 12 or 8 a second. "Suggested for" writes the prompt from the picture
          itself: the looks and clothes, what the character holds and how they stand, their expression and what their prompt says they do.
          "Another" gives another movement; for ratings other than PG it takes the expression and pose of somebody else in the list
@@ -159,7 +160,7 @@ Animate  (in the Library, and on finished characters in Create) Makes a short mo
          prompt is written the way AniSora learned them: who is in
          the picture, then the movement step by step, then the hair and clothes, with a fixed camera. Longer animations get more steps. Switch off "Complete my text" to use your text as it is. The prompt is the movement, what the
          rating adds and the clothes of the picture. The result waits in Create. "Save animation" puts it beside the picture as a
-         .webp file with the same name; it moves, exports and goes away with the picture. In the Library
+         .webp file with the same name; it moves, exports and goes away with the picture. In Characters
          a small play sign marks them, and they play while the mouse is over the thumbnail. "Play animations" switches that off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
          Bilibili) in engine\ComfyUI\models.
          Every line of the text is a movement of its own, up to four. They follow each other, and each begins and ends as in the picture.
@@ -179,10 +180,10 @@ The bar at the bottom of the window shows how busy the processor (CPU), memory (
          "Make it better" draws a Quick animation again in High or Best with the same movement. In a sequence, one movement can
          be made again. "Export as video" makes an MP4 or GIF.
 
-Wallpaper  Draws a character from the library with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
+Wallpaper  Draws a saved character with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
-         the looks and clothes of the library picture and gets a new pose. Check the draft, press Finish, then save it.
-         "Use the picture itself" keeps the library picture exactly as it is and draws the scene around it. A picture with a
+         the looks and clothes of the saved picture and gets a new pose. Check the draft, press Finish, then save it.
+         "Use the picture itself" keeps the picture exactly as it is and draws the scene around it. A picture with a
          background is made wider or taller. "Other size" under a saved wallpaper does that too.
          prompts\backgrounds.txt has the list. Name [themes] | tags. The themes between the brackets
          decide for which characters it is offered, here and in Create.

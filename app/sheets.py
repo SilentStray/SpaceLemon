@@ -281,7 +281,7 @@ def export(sid):
                     try:
                         paths[i] = source(x)
                     except store.Problem:
-                        raise store.Problem(f"Page {p // SLOTS + 1}, place {i + 1}: that character is no longer in the library. Replace it first.")
+                        raise store.Problem(f"Page {p // SLOTS + 1}, place {i + 1}: that character is no longer in Characters. Replace it first.")
             uniq = list(dict.fromkeys(paths.values()))
             done = dict(zip(uniq, pool.map(lambda f: cut(f, s["height"], s["border"] if s["sticker"] else 0, cw, s["colour"]), uniq)))
             sheet = Image.new("RGBA", (COLS * CELL_W + (COLS - 1) * g, ROWS * ch + (ROWS - 1) * g))

@@ -503,14 +503,3 @@ def look(kind, name, man):
     got, both = rules(kind, name, man), shared(name) if kind == "rating" else ""
     return {"groups": [{"key": k, "name": n, "tip": tip, "often": got[k]["often"], "min": got[k]["min"], "max": got[k]["max"], "terms": [{"text": x, "level": v} for x, v in got[k]["terms"].items()]} for k, n, tip in GROUPS[kind]],
             "prompt": both, "edited": os.path.isfile(_path(kind, name, man)), "own": may_remove(kind, name)}
-
-
-def example(theme, rating, man, seed, name=""):
-    """A whole prompt, in its three parts."""
-    _check("theme", theme)
-    _check("rating", rating)
-    p = mix.data().people.get(name) or {}
-    man = bool(p["man"]) if p else man
-    _, scene = make(theme, rating, seed, man)
-    common, negative = mix.shared(theme, rating)
-    return {"look": p.get("look", ""), "scene": scene, "common": common, "negative": negative, "shares": shares(theme, rating, man), "man": man}

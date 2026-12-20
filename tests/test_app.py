@@ -924,7 +924,7 @@ class Rules(unittest.TestCase):
         self.assertEqual((n["silver crown"], n["sun brooch"]), (200, 0))
         self.assertGreater(n["moon brooch"], 4 * n["star brooch"])
         self.assertGreater(n["star brooch"], 3)
-        self.assertEqual(rules.example("fantasy", "sfw", False, "1")["shares"]["silver crown"], 100)
+        self.assertEqual(rules.shares("fantasy", "sfw", False)["silver crown"], 100)
 
     def test_group_that_is_never_used(self):
         self.change("theme", "fantasy", shoes=lambda g: g.update(often=0))

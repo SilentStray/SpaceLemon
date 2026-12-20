@@ -89,7 +89,7 @@ def choose(rel):
     """This picture is the guide for the clothes of this character in this theme. Again: back to the first one."""
     x = next((x for x in store.library() if x["f"] == rel), None)
     if not x:
-        raise store.Problem("This picture is not in the library any more.")
+        raise store.Problem("This picture is not in Characters any more.")
     if not parts(store.prompt_of(rel)["prompt"])[0] or store.prompt_of(rel)["source"] not in ("picture", "list"):
         raise store.Problem("The app does not know which clothes these are: this picture has no saved prompt with clothes in it.")
     saved, k = store.read_json(store.own(CHOSEN), {}), key(x["name"], x["theme"])

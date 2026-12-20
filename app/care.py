@@ -71,7 +71,7 @@ def put_back(files):
         dst = store.inside(root, to + end)
         if end.lower() == ".webp":
             if os.path.exists(dst) or not os.path.isfile(dst[:-5] + ".png"):
-                raise store.Problem("The picture of this animation is not in the library, or it has another animation now.")
+                raise store.Problem("The picture of this animation is not in Characters, or it has another animation now.")
         else:
             m, n = re.match(r"(.*_)(\d{5,})(_?)$", to), 0
             while os.path.exists(dst) or os.path.exists(os.path.splitext(dst)[0] + ".webp"):

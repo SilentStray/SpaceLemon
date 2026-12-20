@@ -426,10 +426,11 @@ async def one_rules(request):
     return web.json_response(await work(rules.look, q.get("kind", ""), q.get("name", ""), q.get("man") == "1"))
 
 
-@routes.get("/api/rules/example")
-async def example(request):
+@routes.get("/api/rules/shares")
+async def rule_shares(request):
+    """In how many of 100 pictures each word of a theme and rating is."""
     q = request.query
-    return web.json_response(await work(rules.example, q.get("theme", ""), q.get("rating", ""), q.get("man") == "1", q.get("seed", "1")[:12], q.get("name", "")))
+    return web.json_response({"shares": await work(rules.shares, q.get("theme", ""), q.get("rating", ""), q.get("man") == "1")})
 
 
 @routes.post("/api/rules/{what}")
@@ -882,11 +883,11 @@ async def settle(new, old, sheet, remove_old):
         try:
             await work(sheets.swap, sheet, old, new)
         except store.Problem as e:
-            out["note"] = f"Saved in the library, but not put on the sheet: {e}"
+            out["note"] = f"Saved in Characters, but not put on the sheet: {e}"
     if remove_old and old:
         used = await work(sheets.users_of, old)
         if used:
-            out["note"] = "The old one stays in the library, because it is still on: " + ", ".join(used[:3])
+            out["note"] = "The old one stays in Characters, because it is still on: " + ", ".join(used[:3])
         else:
             await work(store.remove, old)
     return out

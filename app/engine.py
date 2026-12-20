@@ -920,7 +920,7 @@ class Engine:
         """Another face for a new character. All drafts of the character in this batch are drawn again with it."""
         self.need_ready()
         if not j.get("face_new"):
-            raise store.Problem("This character follows a face from the library.")
+            raise store.Problem("This character follows a saved face.")
         draw = {**j["face_new"], "seed": random.randrange(1, 2 ** 48)}
         for x in [x for x in self.jobs.values() if x is j or x["batch"] == j["batch"] and x["title"] == j["title"] and x.get("face_new") and x["status"] == "review"]:
             x["face_new"] = draw

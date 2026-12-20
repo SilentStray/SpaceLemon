@@ -7,16 +7,16 @@ public class RuleList { public List<RuleRow> themes, ratings; }
 public class RuleTerm { public string text; public int level; }
 public class RuleGroup { public string key, name, tip; public int often, min, max; public List<RuleTerm> terms; }
 public class RuleSet { public List<RuleGroup> groups; public string prompt; public bool edited, own; }
-public class RuleExample { public string look, scene, common, negative; public Dictionary<string, int> shares; }
+public class RuleShares { public Dictionary<string, int> shares; }
 public class LookInfo { public string name, theme, job, look; public bool man; public List<string> @out; }
 
 partial class Studio
 {
     static readonly string[] Often = { "Never", "Rarely", "Normal", "Regularly", "Always" };
     static readonly string[] OftenTip = { "Is never used", "Now and then", "The usual amount", "About three times as often as normal", "In every picture" };
-    string rKind = "theme", rName = "", rGroup = "", rTheme = "", rRating = "sfw", rWho = "", rFind = "", rKey = ""; bool rMan; int rSeed = 1; RuleSet rules; RuleExample shown; LookInfo rLook; RuleList ruleList;
-    readonly Dictionary<string, Stack<string>> ruleUndo = new Dictionary<string, Stack<string>>(); Task ruleSaving = Task.CompletedTask; int exampleTurn;
-    readonly ContentControl ruleBoard = new ContentControl { Focusable = false }, ruleHead = new ContentControl { Focusable = false }, ruleTalk = new ContentControl { Focusable = false };
+    string rKind = "theme", rName = "", rGroup = "", rTheme = "", rRating = "sfw", rWho = "", rFind = "", rKey = ""; bool rMan; RuleSet rules; RuleShares shown; LookInfo rLook; RuleList ruleList;
+    readonly Dictionary<string, Stack<string>> ruleUndo = new Dictionary<string, Stack<string>>(); Task ruleSaving = Task.CompletedTask; int shareTurn;
+    readonly ContentControl ruleBoard = new ContentControl { Focusable = false }, ruleHead = new ContentControl { Focusable = false };
 
     /// Opens the editor on a theme, rating or character
     void OpenRules(string kind, string name) { rKind = kind; if (kind == "character") rWho = name; else rName = name; rKey = ""; Go("rules"); }
@@ -47,12 +47,12 @@ partial class Studio
                         var b = B(new DockPanel { Children = { dot, T(Rated(n), n == rName ? "lemon" : "text", 14, n == rName) } }, () => { if (n == rName) return; rName = n; Render(); }, "plain", $"Shows the words of {Rated(n)}" + (x.edited ? ". You changed this one" : "")); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Margin = new Thickness(0); AutomationProperties.SetName(b, Rated(n)); AutomationProperties.SetItemStatus(b, n == rName ? "on" : ""); return (object)b;
                     }).ToArray()));
             var side = Col(12, H2("Prompts"), Tabs(rKind, k => { if (k == rKind) return; rKind = k; rName = ""; Render(); }, ("theme", "Themes", "What characters wear and do"), ("rating", "Ratings", "How much is shown"), ("character", "Looks", "How a character looks")), list);
-            Put(Keep(side, "rules:" + rKind), 290, rKind == "character" ? LookPage() : RulePage(), ruleSide = ruleSide ?? Scroll(ruleTalk), ActualWidth < 1420 ? 300 : 350, true); DrawTalk(); if (shown == null) Run(Example);
+            Put(Keep(side, "rules:" + rKind), 290, rKind == "character" ? LookPage() : RulePage(), null, 0, true); if (shown == null && rKind != "character") Run(Shares);
         };
     }
 
     // ------------------------------------------------------------ a theme or rating
-    DockPanel rulePage; ScrollViewer ruleSide; // these stay, only what is in them changes
+    DockPanel rulePage; // this stays, only what is in it changes
     FrameworkElement RulePage() { DrawRuleHead(); DrawBoard(); if (rulePage == null) { DockPanel.SetDock(ruleHead, Dock.Top); rulePage = new DockPanel { Margin = new Thickness(16, 14, 16, 14), Children = { ruleHead, ruleBoard } }; } return rulePage; }
     RuleGroup Group => rules?.groups.FirstOrDefault(g => g.key == rGroup);
     Stack<string> Undone { get { if (!ruleUndo.TryGetValue(rKey, out var s)) ruleUndo[rKey] = s = new Stack<string>(); return s; } }
@@ -139,7 +139,7 @@ partial class Studio
             try { await last; } catch (Exception) { }
             try { await Api.Do("/api/rules/save", new { kind, name, man, groups = send }); }
             catch (Problem) { if (rKey == key && Undone.Count > 0) { rules.groups = Api.Js.Deserialize<List<RuleGroup>>(Undone.Pop()); DrawRuleHead(); DrawBoard(); } throw; }
-            foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); if (kind == "theme") await LoadThemes(); if (rKey == key) await Example();
+            foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); if (kind == "theme") await LoadThemes(); if (rKey == key) await Shares();
         }
     }
     void UndoRules() { if (Undone.Count == 0) return; rules.groups = Api.Js.Deserialize<List<RuleGroup>>(Undone.Pop()); Store(true); }
@@ -152,12 +152,12 @@ partial class Studio
     {
         string name = "", from = like ?? rName; var all = (rKind == "theme" ? ruleList.themes : ruleList.ratings).Select(x => x.name).ToList();
         new Dialog("New " + rKind, d => Col(14, Field("Name", Box("", v => name = v, rKind == "theme" ? "For example: cherry blossom" : "For example: cosy", 40)), Field("Start with the words of", Pick(Same(all), from, v => from = v, "Start with the words of")),
-            Soft(rKind == "theme" ? "You get a copy of its clothes, actions, poses and frequencies, and can change all of it." : "You get a copy of its words and shared prompt, and can change all of it. The pictures get their own folder in the library."),
+            Soft(rKind == "theme" ? "You get a copy of its clothes, actions, poses and frequencies, and can change all of it." : "You get a copy of its words and shared prompt, and can change all of it. The pictures get their own folder in Characters."),
             Bar(B("Create " + rKind, async () => { var r = await Api.Post<Named>("/api/rules/new", new { kind = rKind, name, like = from }); await LoadFolders(); d.Close(); rName = r.name; rKey = ""; Render(); Toast($"The {rKind} {r.name} is ready. You can use it in Create right away."); }, "main", $"Makes the {rKind} and opens it here"), B("Cancel", () => d.Close())))).ShowDialog();
     }
     async Task RemoveRules()
     {
-        if (!Dialog.Sure($"Remove the {rKind} {rName}? Its files move to the folder data\\removed. Pictures you made with it stay in the library.", "Remove")) return;
+        if (!Dialog.Sure($"Remove the {rKind} {rName}? Its files move to the folder data\\removed. Pictures you made with it stay in Characters.", "Remove")) return;
         await ruleSaving; await Api.Do("/api/rules/remove", new { kind = rKind, name = rName }); await LoadFolders(); rName = ""; rKey = ""; Render(); Toast("Removed.");
     }
     FrameworkElement SharedPage()
@@ -177,20 +177,11 @@ partial class Studio
         page.MaxWidth = 900; page.HorizontalAlignment = HorizontalAlignment.Left; return Scroll(page, 18);
     }
 
-    // ------------------------------------------------------------ what comes out of it
-    async Task Example()
+    // ------------------------------------------------------------ the small numbers: in how many of 100 pictures a word is
+    async Task Shares()
     {
-        if (rTheme == "" || rRating == "") return; int mine = ++exampleTurn; string who = rWho; var got = await Api.Get<RuleExample>($"/api/rules/example?theme={Api.Enc(rTheme)}&rating={Api.Enc(rRating)}&man={(rMan ? 1 : 0)}&seed={rSeed}&name={Api.Enc(who)}");
-        if (mine != exampleTurn || View != "rules") return; shown = got; DrawTalk();
+        if (rTheme == "" || rRating == "") return; int mine = ++shareTurn; var got = await Api.Get<RuleShares>($"/api/rules/shares?theme={Api.Enc(rTheme)}&rating={Api.Enc(rRating)}&man={(rMan ? 1 : 0)}");
+        if (mine != shareTurn || View != "rules") return; shown = got;
         foreach (var x in Under(ruleBoard).OfType<TextBlock>().Where(x => x.Tag is RuleTerm)) { var t = (RuleTerm)x.Tag; x.Text = t.level > 0 && got.shares.TryGetValue(t.text, out int n) ? n == 0 ? "<1%" : n + "%" : ""; }
-    }
-    void DrawTalk()
-    {
-        FrameworkElement part(string name, string text, string colour) => string.IsNullOrWhiteSpace(text) ? null : Col(3, T(name, "soft", 13), Prompt(text, colour));
-        var rating = Pick(Same(Ratings), rRating, v => { if (v == rRating) return; rRating = v; Run(Example); }, "Rating of the example"); var theme = Pick(Same(Themes.Keys), rTheme, v => { if (v == rTheme) return; rTheme = v; Run(Example); }, "Theme of the example");
-        ruleTalk.Content = Col(12, H2("Example"), Soft("What a prompt looks like with these rules."), rKind == "theme" ? null : Field("Theme", theme), rKind == "rating" ? null : Field("Rating", rating),
-            rKind == "character" || rWho == "" ? null : Chosen(rWho, People.FirstOrDefault(p => p.name == rWho)?.theme ?? "", () => { var n = AskCharacter(rWho); if (n == null) return; rWho = n; bool man = People.First(p => p.name == n).man; if (man != rMan) { rMan = man; Render(); } else Run(Example); }),
-            Bar(B("Another", async () => { rSeed++; await Example(); }, "", "Makes another example with the same rules"), B("Open in Create", () => { mTheme = rTheme; mRating = rRating; mVer = null; mGen = null; mPlace = null; mLabel = rWho == "" ? "new" : mLast = "p:" + rWho; mMan = rMan; mOutfit = "auto"; mGot = "auto:" + rSeed; Go("create"); }, "main", "Opens Create with exactly this example, ready to draw")),
-            shown == null ? Soft("One moment...") : Col(12, part("The character", shown.look, "good"), part("Theme and rating: clothes, action, pose", shown.scene, "lemon"), part("Shared by every picture", shown.common.Replace("{prompt}", "..."), "text"), new Expander { Header = "Negative prompt", Content = Soft(shown.negative) }));
     }
 }

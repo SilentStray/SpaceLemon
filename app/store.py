@@ -371,14 +371,14 @@ def inside(root, rel):
     """The same for a picture."""
     p = within(root, rel)
     if not p.lower().endswith((".png", ".webp", ".jpg", ".jpeg")):
-        raise Problem("That picture is not in the library.")
+        raise Problem("That picture is not in Characters.")
     return p
 
 
 def sticker_path(rel):
     p = inside(settings()["library"], rel)
     if not os.path.isfile(p):
-        raise Problem("That character is no longer in the library.")
+        raise Problem("That character is no longer in Characters.")
     return p
 
 

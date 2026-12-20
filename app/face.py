@@ -95,7 +95,7 @@ def choose(rel):
     """From now on this picture is the face of the character. Choosing it again takes the choice back."""
     x = next((x for x in store.library() if x["f"] == rel), None)
     if not x:
-        raise store.Problem("This picture is not in the library any more.")
+        raise store.Problem("This picture is not in Characters any more.")
     saved = store.read_json(store.own("faces.json"), {})
     key = x["name"].lower()
     on = saved.get(key) != rel

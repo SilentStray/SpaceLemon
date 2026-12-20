@@ -256,7 +256,7 @@ def jobs(r):
     for f in files:
         x = items.get(f)
         if not x:
-            raise store.Problem("This picture is not in the library any more.")
+            raise store.Problem("This picture is not in Characters any more.")
         p = store.prompt_of(f)
         for _ in range(count):
             person, common, empty, negative = words(p, store.choose(scene) if scene else scene_for(x["theme"], rows), r.get("light") or "", shot)

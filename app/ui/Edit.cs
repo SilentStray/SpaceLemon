@@ -284,7 +284,7 @@ class Editor
     {
         var d = Doc; int w = P.W, h = P.H; var px = (byte[])P.Px.Clone(); string image = await Task.Run(() => Paper.Png(px, w, h));
         var r = await Api.Post<Saved>("/api/edit/save", new { image, d.old, d.job, rating, sheet = sheetId, remove_old = remove }); Unsaved = false; await DropTrials(); Doc = null; undo.Clear(); redo.Clear();
-        await S.AfterSave(d, r); S.Toast(!string.IsNullOrEmpty(r.note) ? r.note : d.job != "" ? "The draft is updated." : sheetId != "" ? "The edited character is on the sheet." : "Saved to the library.");
+        await S.AfterSave(d, r); S.Toast(!string.IsNullOrEmpty(r.note) ? r.note : d.job != "" ? "The draft is updated." : sheetId != "" ? "The edited character is on the sheet." : "Saved to Characters.");
     }
 
     // ---------------------------------------------------------- panels
@@ -320,9 +320,9 @@ class Editor
                 Field("How much to remove: left careful, right more", much, "Further right it also takes shadows and light colours. White clothes can then go too."), Bar(B("Remove background", Clear, "main", null, some || Again), B("Undo removal", Undo, "", null, Back)), d.solid ? null : Bar(B("Clean the hair", Hair, "", "Looks in the whole picture for white that was left between curls and strands of hair, and takes it away")));
             part = Col(10, H3("Erase or paint the marked part"), some ? null : Soft("Click an area with the magic wand, or brush over it."), Bar(B("Erase marked", () => FillMarked(null), "", null, some), B("Paint marked", () => FillMarked(colour), "", null, some), swatch()));
             save = Col(10, H3("Save"), d.job != "" ? null : Field("Rating", S.RatingPick(rating, v => rating = v)), Bar(d.job != "" ? (object)B(d.solid ? "Save the draft" : "Save the picture", () => Save(), "main")
-                : d.sheet != "" ? new[] { B("Save and put on the sheet", () => Save(d.sheet), "main"), B("Save to the library only", () => Save()) } : new[] { B("Save as a new version", () => Save(), "main"), B("Save and remove old", async () => { if (Dialog.Sure("Save the edited picture and move the old one to the folder data\\removed?", "Save and remove old")) await Save("", true); }, "", "The old picture moves to the folder data\\removed") }, B("Close", Close, "plain")));
+                : d.sheet != "" ? new[] { B("Save and put on the sheet", () => Save(d.sheet), "main"), B("Save to Characters only", () => Save()) } : new[] { B("Save as a new version", () => Save(), "main"), B("Save and remove old", async () => { if (Dialog.Sure("Save the edited picture and move the old one to the folder data\\removed?", "Save and remove old")) await Save("", true); }, "", "The old picture moves to the folder data\\removed") }, B("Close", Close, "plain")));
         }
-        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in the library yet" : $"{d.old.Split('/')[0]}, {Rated(d.rating)}")), busy.Select(S.Progress), bad != null ? Note(bad.error, "bad") : null, now, part, clear, save));
+        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in Characters yet" : $"{d.old.Split('/')[0]}, {Rated(d.rating)}")), busy.Select(S.Progress), bad != null ? Note(bad.error, "bad") : null, now, part, clear, save));
     }
     public void Draw()
     {
