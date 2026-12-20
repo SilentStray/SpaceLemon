@@ -86,6 +86,19 @@ class CharacterAppearance(unittest.TestCase):
         portrait = face.first("black hair, medium breasts", 42, appearance)
         self.assertIn("(light brown skin:1.25)", portrait["prompt"])
         self.assertNotIn("breasts", portrait["prompt"])
+        self.assertNotIn("cel shading", portrait["prompt"])
+
+    def test_finish_detailers_keep_skin_tone_and_undertone(self):
+        graph = store.read_json(os.path.join(HOME, "app", "graph.json"), {})
+        rows = detail.built_in(graph)
+        job = {"prompt": "black hair, smile", "seed": 42, "skin_tone": "deep brown", "undertone": "warm golden", "bust_size": "small breasts"}
+        with unittest.mock.patch.object(detail, "files", return_value=[r["model"] for r in rows]):
+            detail.apply(graph, job, rows)
+        for node_id in ("49", "50", "55"):
+            added = graph[node_id]["inputs"]["always_add"]
+            self.assertIn("(deep brown skin:1.25)", added)
+            self.assertIn("(warm golden undertones:1.15)", added)
+            self.assertNotIn("breasts", added)
 
     def test_batch_uses_each_saved_bust_size_in_multiple_themes_and_seeds(self):
         async def check(folder):

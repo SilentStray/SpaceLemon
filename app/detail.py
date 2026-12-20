@@ -89,16 +89,19 @@ def apply(g, j, rows):
     """Puts the detailers of this sticker into the engine's work, in order. Returns {node: [name, number, of how many]}."""
     rows = [r for r in rows if r["on"]]
     have, image, steps, template = files(), g["25"]["inputs"]["image"], {}, copy.deepcopy(g["29"])
+    complexion = {k: j.get(k) for k in ("skin_tone", "undertone")}
+    skin_tags = store.appearance_prompt("", "", "", complexion)[0]
     for i, r in enumerate(rows):
         if r["model"] not in have:
             raise store.Problem(f"The detector file {r['model'].split('/')[-1]} of the detailer {r['name']} is missing. Put it back, or switch the detailer off.")
         if r["built_in"]:
             _, p, n = NODES[r["id"]]
-            g[p]["inputs"].update(always_add=r["prompt"], negative=r["avoid"], confidence=r["confidence"])
+            add = ", ".join(x for x in (r["prompt"], skin_tags) if x)
+            g[p]["inputs"].update(always_add=add, negative=r["avoid"], confidence=r["confidence"])
         else:
             n, q = f"9{i:02}0", f"9{i:02}"
             text = ", ".join(x for x in (r["prompt"], j["prompt"] if r["own"] else "") if x)
-            full, neg = store.final_prompt(text, edit.COMMON, r["avoid"])
+            full, neg = store.final_prompt(text, edit.COMMON, r["avoid"], complexion if r["own"] else None)
             g[q + "1"] = {"class_type": "UltralyticsDetectorProvider", "inputs": {"model_name": r["model"]}}
             g[q + "2"] = {"class_type": "CLIPTextEncode", "inputs": {"text": full, "clip": ["4", 0]}}
             g[q + "3"] = {"class_type": "CLIPTextEncode", "inputs": {"text": neg, "clip": ["4", 0]}}
