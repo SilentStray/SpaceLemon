@@ -5,3 +5,5 @@
 Bennett Primetime | talk show host, happy, holding microphone, blue suit, white shirt, red necktie
 Dean Hartwell | action star, confident smile, hands on own hips, red jacket, white t-shirt, aviator sunglasses, blue jeans
 Graham Newsome | news anchor, serious, holding paper, grey suit, white shirt, striped necktie
+Dean Hartwell | police detective, serious, adjusting sunglasses, white suit, pink t-shirt, aviator sunglasses, white loafers
+Bennett Primetime | game show host, happy, pointing at viewer, gold sequin jacket, black shirt, black trousers, black shoes

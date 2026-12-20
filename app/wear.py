@@ -23,8 +23,9 @@ VERB=re.compile(r"^(?:holding|adjusting|wearing|removing|tying|pulling|lifting|p
 WEAR=re.compile(r"^\(?(?:.*[ -])?(?:"+G+r")(?::[\d.]+)?\)?$|^(?:highleg|strapless|backless|sleeveless|off-shoulder|high-waist|lace-trimmed|fur-trimmed|see-through|latex|leather|denim|pleated|frilled|side slit|clothing cutout|cleavage cutout|open jacket|open coat|open shirt|open robe|tied shirt|taut shirt|off shoulder|rolled up sleeves|sleeves rolled up)\b.*$",re.I)
 def is_wear(t): return bool(WEAR.match(t)) and not VERB.match(t)
 # words about clothes that do not end in the name of a piece
-ALSO = re.compile(r"^(?:(?:[\w-]+ )*(?:haori|parka|turban|jinbei|tabi|tuxedo|scrubs|tabard|cravat|headpiece|oven mitts|feather boa|ninja outfit|arm guards|jodhpurs)|goggles on head|eyewear on head|gas mask around neck|mask around neck|whistle around neck|towel around neck|dog tags|stethoscope|sportswear|knee pads|thigh strap|armband|lanyard|feather boa|shoulder spikes|neon trim|star print|"
+ALSO = re.compile(r"^(?:topless male|jumpsuit around waist|hand wraps|(?:[\w-]+ )*(?:swim trunks|sunglasses|chaps)|(?:[\w-]+ )*(?:haori|parka|turban|jinbei|tabi|tuxedo|scrubs|tabard|cravat|headpiece|oven mitts|feather boa|ninja outfit|arm guards|jodhpurs)|goggles on head|eyewear on head|gas mask around neck|mask around neck|whistle around neck|towel around neck|dog tags|stethoscope|sportswear|knee pads|thigh strap|armband|lanyard|feather boa|shoulder spikes|neon trim|star print|"
                   r"(?:\w+ )?pantsuit|spacesuit|(?:silver|white|black|orange) spacesuit|(?:\w+ )*bathrobe|(?:chinese|egyptian|greek|tactical|winter|medieval|victorian|work|traditional) clothes|sweatband|high tops|bracer|tabi|flippers|bandeau|\w+ bandeau|hat feather|id card|headlamp|large bow|black bow)$", re.I)
+NO_SHIRT = re.compile(r"^topless male$", re.I)  # counts as clothes, so that it stays with the outfit; not a thing somebody wears
 BARE = re.compile(r"^(?:completely )?(?:nude|naked)$", re.I)
 CHOSEN = "clothes.json"  # {"name|theme": the picture whose clothes are the guide}, for each library
 WEIGHT = .75

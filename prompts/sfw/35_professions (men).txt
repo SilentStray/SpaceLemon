@@ -5,3 +5,5 @@
 Theodore Mercywell | surgeon, gentle smile, crossed arms, blue scrubs, white lab coat, stethoscope, name tag
 Noah Blazeworth | firefighter, determined, holding helmet under arm, yellow firefighter jacket, black trousers, black boots
 Simon Gavelton | lawyer, confident smile, holding briefcase, charcoal suit, blue necktie, white shirt, black shoes
+Noah Blazeworth | firefighter, confident smile, holding axe over shoulder, topless male, yellow firefighter pants, red suspenders, firefighter helmet, black boots
+Theodore Mercywell | airline pilot, light smile, adjusting hat, white pilot uniform, black necktie, gold epaulettes, black trousers, peaked cap

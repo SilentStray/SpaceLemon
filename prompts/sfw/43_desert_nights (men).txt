@@ -6,3 +6,5 @@ Karim Dunewell | caravan guard, serious, holding scimitar, blue robe, white turb
 Tariq Starcrest | astronomer, curious, holding astrolabe, dark blue robe, gold sash, white headscarf
 Rashid Goldspice | merchant, happy, spread arms, orange robe, green vest, red turban, gold rings
 Zahir Moonwell | prince, confident smile, hand on own chest, white and gold tunic, sapphire brooch, red cape, gold crown
+Karim Dunewell | desert wrestler, serious, crossed arms, topless male, gold armlets, red sash, white baggy trousers, brown boots
+Tariq Starcrest | desert scribe, light smile, sitting, crossed legs, holding quill, white robe, blue vest, blue turban, sandals

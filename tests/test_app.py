@@ -467,6 +467,18 @@ class Men(unittest.TestCase):
         m = mix.mix("", "pirate", "nsfw", text="adult man, red hair")
         self.assertTrue(m["man"] and m["lent"] and m["scene"])
 
+    def test_no_shirt_stays_with_the_outfit(self):
+        import animate
+        import wear
+        text = "adult man, smile, topless male, red shorts"
+        self.assertEqual(wear.parts(text)[0], ["topless male", "red shorts"])
+        self.assertEqual(animate._worn({"prompt": text}), ["red shorts"])
+        self.assertNotIn("topless male", wear.dress(text, ["white shirt", "blue jeans"]))
+        for (t, r), rows in mix.data().scenes.items():
+            for n, x in rows.items():
+                if "topless male" in mix.tags(x):
+                    self.assertTrue(mix.data().people[mix.base(n)]["man"], n)
+
     def test_names_and_movements(self):
         import animate
         self.assertIn(store.random_name(man=True).split()[0].lower(), store.MEN)

@@ -5,3 +5,5 @@
 Vincent Graymoor | noir detective, serious, adjusting hat, beige trench coat, grey fedora, white shirt, black necktie
 Raymond Castellane | nightclub owner, smirk, holding cane, black pinstripe suit, red necktie, black shoes
 Desmond Harlow | jazz pianist, closed eyes, hand on own chin, white dinner jacket, black bow tie, black trousers
+Vincent Graymoor | noir detective, light smile, hands in pockets, white shirt, rolled up sleeves, grey waistcoat, black necktie, suspenders, black trousers
+Desmond Harlow | noir bartender, one eye closed, holding cocktail glass, white shirt, black vest, black bow tie, black trousers

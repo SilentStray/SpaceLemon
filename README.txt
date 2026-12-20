@@ -144,6 +144,9 @@ Sheets   Make a character sheet from a theme, then print or export it. Click a c
          Sticker sheet: tick this option for a border around every character. You choose its width and colour, and the export
          gives the size to set in Cricut Design Space. Without it you get the characters as they are. A new sheet starts
          with the choice of your last one.
+The bar at the bottom of the window shows how busy the processor (CPU), memory (RAM), graphics card (GPU) and its memory (VRAM)
+         are, for all programs together.
+
 Wallpaper  Draws a character from the library with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
          the looks and clothes of the library picture and gets a new pose. Check the draft, press Finish, then save it.

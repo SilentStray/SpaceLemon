@@ -163,10 +163,14 @@ def ask(f, r):
     tags, sure = mix.tags(store.booru(store.choose(p["prompt"]))), p["source"] in ("picture", "list")
     known = ", ".join(tags if sure else [t for t in tags if HAIR.search(t)] if p["source"] == "look" else [])  # look: only the character is known, not this outfit
     out = {"known": known, "loop": r.get("loop") is True, "room": max(40, wan.MOST - len((adds(x["rating"])).split())),
-           "clothes": wear.parts(p["prompt"])[0] if sure else [], "seconds": _seconds(r), "pick": random.randrange(1, 10 ** 6) if r.get("auto") == "other" else 0}
+           "clothes": _worn(p) if sure else [], "seconds": _seconds(r), "pick": random.randrange(1, 10 ** 6) if r.get("auto") == "other" else 0}
     if r.get("auto"):
         return {**out, "acts": _words(f, r["auto"] == "other")[0]}
     return {**out, "idea": check(r.get("text"))}
+
+
+def _worn(p):
+    return [x for x in wear.parts(p["prompt"])[0] if not wear.NO_SHIRT.match(x)]
 
 
 def _seconds(r):
@@ -258,7 +262,7 @@ def job(f, r):
     if not os.path.isfile(path):
         raise store.Problem("That picture is no longer in the library.")
     p = _prompt(f)
-    clothes = wear.parts(p["prompt"])[0] if p["source"] in ("picture", "list") else []
+    clothes = _worn(p) if p["source"] in ("picture", "list") else []
     text = suggest(f, r) if r.get("auto") or r.get("improve") else check(r.get("text"))
     done = text.startswith(("An adult woman", "An adult man"))  # says what she wears already
     more = [adds(x["rating"]), "She wears: " + ", ".join(clothes) + "." if clothes and not done else ""]

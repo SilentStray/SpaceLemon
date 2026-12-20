@@ -5,3 +5,5 @@
 Gareth Steelman | military officer, serious, salute, olive uniform, peaked cap, black belt, black boots
 Dominic Falkner | fighter pilot, confident smile, holding helmet under arm, green flight suit, aviator sunglasses, combat boots
 Victor Stahl | field medic, gentle smile, on one knee, holding medical bag, khaki uniform, armband, backpack
+Dominic Falkner | mechanic on base, grin, holding wrench, green tank top, dog tags, camouflage pants, combat boots
+Gareth Steelman | general, serious, standing, hands together, navy dress uniform, gold epaulettes, peaked cap, white gloves, black boots
