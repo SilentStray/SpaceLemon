@@ -1,0 +1,206 @@
+[
+ {
+  "id": "stand_wave",
+  "name": "Wave",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_bow",
+  "name": "Bow",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_sway",
+  "name": "Sway",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_look",
+  "name": "Look around",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_shrug",
+  "name": "Shrug",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_think",
+  "name": "Hand to the chin",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_hip",
+  "name": "Wag a finger",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_hips",
+  "name": "Hands on the hips",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_stretch",
+  "name": "Stretch",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_arms",
+  "name": "Swing the arms",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_turn",
+  "name": "Turn around",
+  "group": "Standing",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_dance",
+  "name": "Dance step",
+  "group": "Moving",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "stand_jump",
+  "name": "Jump for joy",
+  "group": "Moving",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "move_walk",
+  "name": "Walk",
+  "group": "Moving",
+  "tags": "walking, full body"
+ },
+ {
+  "id": "move_run",
+  "name": "Run",
+  "group": "Moving",
+  "tags": "running, full body"
+ },
+ {
+  "id": "move_skip",
+  "name": "Skip",
+  "group": "Moving",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "move_cartwheel",
+  "name": "Cartwheel",
+  "group": "Moving",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "move_kick",
+  "name": "Spinning kick",
+  "group": "Moving",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "sit_wave",
+  "name": "Cross-legged, wave",
+  "group": "Sitting",
+  "tags": "sitting, indian style, hands on own knees, full body"
+ },
+ {
+  "id": "sit_hug",
+  "name": "Knees pulled up",
+  "group": "Sitting",
+  "tags": "sitting, knees up, hugging own legs, full body"
+ },
+ {
+  "id": "sit_legs",
+  "name": "Swing the legs",
+  "group": "Sitting",
+  "tags": "sitting, knees together, full body"
+ },
+ {
+  "id": "sit_think",
+  "name": "Think",
+  "group": "Sitting",
+  "tags": "sitting, crossed legs, hand on own chin, full body"
+ },
+ {
+  "id": "kneel_wave",
+  "name": "Wave both hands",
+  "group": "Kneeling",
+  "tags": "kneeling, upper body upright, arms at sides, full body"
+ },
+ {
+  "id": "kneel_look",
+  "name": "Look around",
+  "group": "Kneeling",
+  "tags": "kneeling, seiza, hands on own thighs, full body"
+ },
+ {
+  "id": "kneel_bow",
+  "name": "Bow",
+  "group": "Kneeling",
+  "tags": "kneeling, seiza, hands on own thighs, full body"
+ },
+ {
+  "id": "kneel_hand",
+  "name": "Offer a hand",
+  "group": "Kneeling",
+  "tags": "on one knee, full body"
+ },
+ {
+  "id": "crouch_down",
+  "name": "Crouch down",
+  "group": "Crouching",
+  "tags": "standing, full body"
+ },
+ {
+  "id": "crawl",
+  "name": "Crawl",
+  "group": "Crouching",
+  "tags": "crawling, all fours, full body"
+ },
+ {
+  "id": "lie_getup",
+  "name": "Get up to a crouch",
+  "group": "Crouching",
+  "tags": "lying, on stomach, full body"
+ },
+ {
+  "id": "lie_side",
+  "name": "On the side",
+  "group": "Lying",
+  "tags": "lying, on side, head rest, full body"
+ },
+ {
+  "id": "lie_tummy",
+  "name": "Kick the feet",
+  "group": "Lying",
+  "tags": "lying, on stomach, head rest, feet up, full body"
+ },
+ {
+  "id": "lie_back",
+  "name": "On the back",
+  "group": "Lying",
+  "tags": "lying, on back, hand on own stomach, arm behind head, knee up, full body"
+ },
+ {
+  "id": "lie_sleep",
+  "name": "Curled up, asleep",
+  "group": "Lying",
+  "tags": "lying, on side, sleeping, closed eyes, full body"
+ },
+ {
+  "id": "lie_wake",
+  "name": "Sit up and stretch",
+  "group": "Lying",
+  "tags": "lying, on back, full body"
+ }
+]

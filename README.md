@@ -21,7 +21,7 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
 - **Repair and edit.** Redraw a hand, change a pose, remove leftover background, erase or paint an area with the magic wand, or crop.
 - **Replace what went wrong.** Select pictures in the library and draw them all again in one go.
-- **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime. Describe the movement, or let a character copy the dance from a video.
+- **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime. Describe the movement, or let a character copy one: from a built-in collection (standing, sitting, kneeling, lying and more), or from your own video.
 
 ![Creating a new picture of a character](docs/create.png)
 

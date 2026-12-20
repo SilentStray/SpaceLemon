@@ -422,7 +422,7 @@ partial class Studio : Window
     async Task<PromptInfo> PromptOf(string f) { if (!prompts.TryGetValue(f, out var p)) prompts[f] = p = await Api.Get<PromptInfo>("/api/prompt?f=" + Api.Enc(f)); return p; }
 
     // ------------------------------------------------------------ animations
-    bool aWrite = true; string aName = "auto", aRate = "drawn", aSeconds = "3", aHow = "words", aVideo = "", aStart = "0"; bool aLoop, aLarge, aOpen;
+    bool aWrite = true; string aName = "auto", aRate = "drawn", aSeconds = "3", aHow = "words", aVideo = "", aGroup, aMove, aStart = "0"; bool aLoop, aLarge, aOpen;
     public async Task AnimateThem(List<string> files)
     {
         var items = files.Select(Item).Where(x => x != null).ToList(); if (items.Count == 0) return; if (items.Count > 20) throw new Problem("Choose at most 20 pictures to animate in one go.");
@@ -431,10 +431,11 @@ partial class Studio : Window
         if (aName != "auto" && fits().All(x => x.name != aName)) aName = "auto"; bool one = items.Count == 1, other = false; const string each = "Every picture gets its own movement, written from the picture itself.";
         async Task<string> written(string how, string words) => (await Api.Post<AnimRow>("/api/animations/write", new { items[0].f, text = words, auto = how, loop = aLoop, seconds = aSeconds })).prompt;
         string text = aName == "auto" ? one ? await written("own", "") : each : fits().First(x => x.name == aName).prompt, seed = "", wrote = null, basis = text; int turn = 0; var adds = rates.Where(r => r != "").ToDictionary(r => r, r => all.adds.TryGetValue(r, out var t) ? t : "");
+        var moves = new MoveList { items = new List<MoveRow>(), fits = "Standing" }; if (has("motion")) moves = await Api.Get<MoveList>("/api/moves?f=" + Api.Enc(items[0].f)); aGroup = moves.fits; if (moves.items.FirstOrDefault(m => m.id == aMove) is MoveRow last && (last.group == moves.fits || last.mine || last.group == "Moving" && moves.fits == "Standing")) aGroup = last.group; if (!File.Exists(aVideo)) aVideo = "";
         new Dialog(items.Count == 1 ? "Animate " + items[0].name : $"Animate {items.Count} pictures", d =>
         {
             // copying a video
-            var shots = new WrapPanel { MinHeight = 84 }; var told = Soft(" "); int looks = 0;
+            const string file = "From a video file"; bool own() => aGroup == file; var shelf = new ContentControl { Focusable = false }; var shots = new WrapPanel { MinHeight = 84 }; var told = Soft(" "); int looks = 0;
             async Task peek()
             {
                 int me = ++looks; shots.Children.Clear(); if (aVideo == "") { told.Text = "No video chosen yet."; return; }
@@ -443,10 +444,40 @@ partial class Studio : Window
                 try { var r = await Api.Post<VideoLook>("/api/animate/video", new { video = aVideo, start = from, seconds = sec }); if (me != looks) return; foreach (var p in r.pics) shots.Children.Add(new Border { CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 6, 0), Child = new Image { Source = Pics.Decode(Convert.FromBase64String(p), 0), Height = 80, MaxWidth = 116 } }); told.Text = $"{Path.GetFileName(aVideo)}, {r.seconds:0.#} seconds long"; }
                 catch (Problem e) { if (me == looks) told.Text = e.Message; }
             }
-            FrameworkElement copy() { Run(peek); return Col(12, Soft("The character does what the person in the video does, and keeps their own looks and clothes. Best is one person, in view from head to toe, with a camera that stands still."), Bar(B(T("Choose a video", "dark", 14, true), () => { var o = new Microsoft.Win32.OpenFileDialog { Filter = "Videos|*.mp4;*.mov;*.m4v;*.webm;*.mkv;*.avi;*.gif", Title = "Choose a video" }; if (o.ShowDialog(d) != true) return; aVideo = o.FileName; aStart = "0"; show(); }, "main", "Use your own video, or one you may use. It stays on this computer")), told, shots,
-                Row(Field("Start at second", Box(aStart, v => { aStart = v; Run(peek); }), "Where in the video the movement begins"), Field("Seconds (1 to 5)", Box(aSeconds, v => { aSeconds = v; Run(peek); }), "Longer takes more time to make")), Row(Timing(), Field("Seed (empty: random)", Box(seed, v => seed = v)))); }
+            void tiles()
+            {
+                var rows = moves.items.Where(m => m.group == aGroup).ToList(); if (aMove == null || rows.All(m => m.id != aMove)) aMove = rows.FirstOrDefault()?.id;
+                var wall = new WrapPanel();
+                foreach (var m in rows)
+                {
+                    var im = new Image { Height = 84, Stretch = Stretch.Uniform }; Film.Play(im, "move=" + Api.Enc(m.id) + "&h=110"); var name = T(m.name, "text", 12); name.TextTrimming = TextTrimming.CharacterEllipsis; name.TextWrapping = TextWrapping.NoWrap; name.HorizontalAlignment = HorizontalAlignment.Center;
+                    var b = new Button { Style = (Style)Application.Current.Resources["card"], Width = 144, Margin = new Thickness(0, 0, 7, 7), Padding = new Thickness(4), ToolTip = m.name, Content = Col(4, im, name), BorderThickness = new Thickness(2), BorderBrush = Brush(m.id == aMove ? "lemon" : "line") }; AutomationProperties.SetName(b, m.name); b.Click += (s, e) => { aMove = m.id; foreach (Button x in wall.Children.OfType<Button>()) x.BorderBrush = Brush(x == b ? "lemon" : "line"); };
+                    if (m.mine) { var menu = new ContextMenu(); var gone = new MenuItem { Header = "Remove from the collection" }; gone.Click += (s, e) => Run(() => remove(m)); menu.Items.Add(gone); b.ContextMenu = menu; b.ToolTip = m.name + ". Right-click to remove it"; }
+                    wall.Children.Add(b);
+                }
+                shelf.Content = rows.Count == 0 ? (object)Soft("Nothing here yet. Choose From a video file, pick a part, and press Keep in the collection.") : new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = wall };
+            }
+            async Task remove(MoveRow m) { if (!Dialog.Sure($"Remove \"{m.name}\" from the collection? The clip is deleted. Animations you made with it stay.", "Remove")) return; await Api.Do("/api/moves/remove", new { video = m.id }); moves = await Api.Get<MoveList>("/api/moves"); if (moves.items.All(x => x.group != aGroup)) aGroup = moves.items[0].group; show(); }
+            async Task keep() { if (aVideo == "") throw new Problem("Choose a video first."); var n = Dialog.Ask("Keep in the collection", "Name", "For example: My dance"); if (string.IsNullOrWhiteSpace(n)) return; aMove = (await Api.Post<Named>("/api/moves", new { video = aVideo, start = Read(aStart, "Start at second", 0, 36000), seconds = Read(aSeconds, "Seconds", 1, 5), name = n })).name; moves = await Api.Get<MoveList>("/api/moves"); aGroup = "Your own"; show(); }
+            FrameworkElement copy()
+            {
+                var groups = moves.items.Select(m => m.group).Distinct().Select(g => (g, g == moves.fits ? g + ", like this picture" : g)).Concat(new[] { (file, file) }); if (own()) Run(peek); else tiles();
+                var top = Field("Movement", Pick(groups, aGroup, v => { aGroup = v; show(); }), "The character copies what the person or mannequin does, and keeps their own looks and clothes. It works best when the movement begins in a pose like the one in the picture");
+                var time = Field("Seconds (1 to 5)", Box(aSeconds, v => { aSeconds = v; if (own()) Run(peek); }), "Longer takes more time to make");
+                // the legs keep much of the pose of the picture, so a lying movement needs somebody who lies down
+                Button first = B(one ? "Draw this pose first" : "Draw this pose for all first", async () =>
+                {
+                    if (own() && aVideo == "" || !own() && aMove == null) throw new Problem("Choose a movement first."); int sent = 0;
+                    foreach (var x in items) { await Api.Post<Started>("/api/moves/pose", new { x.f, video = own() ? aVideo : aMove, start = own() ? Read(aStart, "Start at second", 0, 36000) : 0 }); sent++; }
+                    d.Close(); picked.Clear(); await Poll(); Render(); Toast("Drawing the starting pose. When the picture is finished, press Animate on it: this movement is still chosen.", "Show", () => { Go("create"); return Task.CompletedTask; });
+                }, "", "Makes a new picture of the character, with the same face and clothes, in the pose in which this movement begins. Your picture stays as it is");
+                first.IsEnabled = Ready; var why = Soft(own() ? "If the video begins in another pose than the picture, draw that pose first." : aGroup == "Your own" ? "If it begins in another pose than the picture, draw that pose first." : one && (aGroup == moves.fits || aGroup == "Moving" && moves.fits == "Standing") ? "This suits the picture: press Animate." : "The picture has another pose. Draw the starting pose first, then animate that picture."); why.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(first, Dock.Right); first.Margin = new Thickness(12, 0, 0, 0);
+                var fit = new DockPanel { Height = 38, Children = { first, why } };
+                return Col(12, top, new Grid { Height = 258, Children = { own() ? fromFile() : Loose(shelf) } }, fit, own() ? Row(Field("Start at second", Box(aStart, v => { aStart = v; Run(peek); }), "Where in the video the movement begins"), time) : Row(time, Timing()), own() ? Row(Timing(), Field("Seed (empty: random)", Box(seed, v => seed = v))) : Row(Field("Seed (empty: random)", Box(seed, v => seed = v)), new Grid()));
+            }
+            FrameworkElement fromFile() { return Col(12, Soft("The character does what the person in the video does, and keeps their own looks and clothes. Best is one person, in view from head to toe, with a camera that stands still."), Bar(B(T("Choose a video", "dark", 14, true), () => { var o = new Microsoft.Win32.OpenFileDialog { Filter = "Videos|*.mp4;*.mov;*.m4v;*.webm;*.mkv;*.avi;*.gif", Title = "Choose a video" }; if (o.ShowDialog(d) != true) return; aVideo = o.FileName; aStart = "0"; show(); }, "main", "Use your own video, or one you may use. It stays on this computer"), B("Keep in the collection", keep, "", "Saves the chosen part under Your own, so you can use it again")), Loose(told), Loose(shots)); }
             FrameworkElement Timing() => Field("Timing", Pick(new[] { ("drawn", "Hand-drawn anime"), ("few", "Limited anime, older series"), ("12", "Even, 12 a second"), ("8", "Even, 8 a second") }, aRate, v => aRate = v), "Hand-drawn: a drawing stays longer where little happens and they follow quickly in fast movement, as animators do it. Limited uses fewer drawings. Even looks smoother");
-            var body = new ContentControl { Focusable = false }; FrameworkElement byWords = null; void show() { var p = this.files.parts.First(x => x.id == need()); body.Content = null; body.Content = !p.here ? Col(12, T(aHow == "video" ? "This needs Wan Animate 2, which is optional." : "This needs AniSora V3.2, which is optional."), Soft($"{GB(Left(new[] { p }))} has to be downloaded, once. You see every file and where it comes from before anything starts. You can keep using the app meanwhile."), Bar(B(T("Download it...", "dark", 14, true), () => { then = () => Fetch(p.id); d.Close(); }, "main", "Opens the setup and shows the files first"), B("Cancel", () => d.Close()))) : aHow == "video" ? Col(14, copy(), foot()) : Col(14, byWords, foot()); }
+            var body = new ContentControl { Focusable = false }; FrameworkElement byWords = null; void show() { var p = this.files.parts.First(x => x.id == need()); body.Content = null; body.Content = !p.here ? Col(12, T(aHow == "video" ? "This needs Wan Animate 2, which is optional." : "This needs AniSora V3.2, which is optional."), Soft($"{GB(Left(new[] { p }))} has to be downloaded, once. You see every file and where it comes from before anything starts. You can keep using the app meanwhile."), Bar(B(T("Download it...", "dark", 14, true), () => { then = () => Fetch(p.id); d.Close(); }, "main", "Opens the setup and shows the files first"), B("Cancel", () => d.Close()))) : aHow == "video" ? Col(14, copy(), foot()) : Col(14, Loose(byWords), foot()); }
             var what = Area(text, 5, v => text = v, "For example: She waves and smiles."); var saw = Soft(" "); saw.MinHeight = 34; var slot = new ContentControl { Focusable = false }; Expander more = null; what.IsEnabled = one || aName != "auto"; what.VerticalAlignment = VerticalAlignment.Top;
             // the words of the person, completed with who is in the picture and what moves along
             async Task write()
@@ -470,8 +501,8 @@ partial class Studio : Window
             FrameworkElement foot() => Col(14, Soft((aHow == "video" ? "Each one takes about two to five minutes." : "Each one takes about two minutes.") + " Check it in Create, then save it. It plays in the library, and the picture itself stays as it is."), Bar(Fit(B(Ready ? "Animate" : "Engine is starting", async () =>
             {
                 if (seed.Trim() != "" && !seed.Trim().All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                if (aHow == "video" && aVideo == "") throw new Problem("Choose a video first.");
-                var r = await Api.Post<Started>("/api/animate", new { video = aHow == "video" ? aVideo : "", start = aHow == "video" ? Read(aStart, "Start at second", 0, 36000) : 0, files = items.Select(x => x.f).ToList(), text, auto = aName == "auto" && (!one || wrote == null && !other && text == basis) ? other ? "other" : "own" : "", improve = aWrite && wrote == null, adds, seconds = Read(aSeconds, "Seconds", 1, 5), rate = aRate, loop = aLoop, large = aLarge, seed = seed.Trim() });
+                if (aHow == "video" && own() && aVideo == "") throw new Problem("Choose a video first.");
+                var r = await Api.Post<Started>("/api/animate", new { video = aHow != "video" ? "" : own() ? aVideo : aMove ?? throw new Problem("Choose a movement first."), start = aHow == "video" && own() ? Read(aStart, "Start at second", 0, 36000) : 0, files = items.Select(x => x.f).ToList(), text, auto = aName == "auto" && (!one || wrote == null && !other && text == basis) ? other ? "other" : "own" : "", improve = aWrite && wrote == null, adds, seconds = Read(aSeconds, "Seconds", 1, 5), rate = aRate, loop = aLoop, large = aLarge, seed = seed.Trim() });
                 d.Close(); picked.Clear(); await Poll(); Render(); Toast($"{Many(r.jobs.Count, "animation")} on the way.", "Show", () => { Go("create"); return Task.CompletedTask; });
             }, "main", null, Ready), "Engine is starting"), B("Cancel", () => d.Close())));
             show(); ContentControl tabs = new ContentControl { Focusable = false }; void choose() => tabs.Content = Tabs(aHow, v => { aHow = v; choose(); show(); }, ("words", "Describe the movement", "Choose a movement, or write what happens"), ("video", "Copy a video", "The character does what a person in a video does")); choose();
@@ -479,6 +510,9 @@ partial class Studio : Window
         }, 520).ShowDialog();
         if (then != null) await then();
     }
+    /// Takes a control out of the page it is on, so it can be put on another one
+    static T Loose<T>(T e) where T : FrameworkElement { if (e.Parent is Panel p) p.Children.Remove(e); else if (e.Parent is ContentControl c) c.Content = null; else if (e.Parent is Decorator d) d.Child = null; return e; }
+    class MoveRow { public string id, name, group; public bool mine; } class MoveList { public List<MoveRow> items; public string fits; }
     class VideoLook { public double seconds; public List<string> pics; }
     /// The name of a new animation, and the ratings it is for
     (string name, List<string> ratings)? AskPreset(List<string> now)

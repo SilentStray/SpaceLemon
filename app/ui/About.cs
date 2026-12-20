@@ -11,6 +11,7 @@ partial class Studio
         ("ComfyUI", "the engine that draws. GPL 3.0", "https://github.com/Comfy-Org/ComfyUI"),
         ("ComfyUI IPAdapter plus, by cubiq", "keeps the face and clothes the same. GPL 3.0", "https://github.com/cubiq/ComfyUI_IPAdapter_plus"),
         ("ComfyUI Impact Pack and Subpack, by ltdrdata", "the detailers. GPL 3.0 and AGPL 3.0", "https://github.com/ltdrdata/ComfyUI-Impact-Pack"),
+        ("Open Motion Project, by ACCAD, The Ohio State University", "movements in the Copy a video collection, drawn as a mannequin. CC BY 3.0", "https://accad.osu.edu/research/motion-lab/system-data"),
         ("PyTorch", "does the calculations on the graphics card. BSD", "https://pytorch.org"),
         ("Python", "the language of the app's engine. PSF licence", "https://www.python.org"),
     };

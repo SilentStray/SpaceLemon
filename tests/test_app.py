@@ -824,6 +824,36 @@ class Motion(unittest.TestCase):
         self.assertTrue(px[20, 30, 3] > 250 and abs(px[20, 30, :3] - (250, 210, 30)).max() < 12, px[20, 30])
         self.assertLess(px[20, 8, 3], 225)
 
+    def test_collection(self):
+        rows = motion.moves()
+        groups = {r["group"] for r in rows if not r["mine"]}
+        self.assertEqual(groups, {"Standing", "Moving", "Sitting", "Kneeling", "Crouching", "Lying"})
+        self.assertEqual(len({r["id"] for r in rows}), len(rows))
+        for r in rows:
+            self.assertTrue(os.path.isfile(motion.where(r["id"])), r["id"])
+            self.assertTrue(r["mine"] or r["tags"], r["id"])
+        self.assertEqual(len(motion.frames("move:sit_wave", 0, 12, 24)), 24)
+        for bad in ("move:nothing", "mine:../../x", "move:" + os.sep + "x"):
+            with self.assertRaises(store.Problem):
+                motion.where(bad)
+
+    def test_pose_of_the_picture(self):
+        for known, group in (("smile, standing, red hair", "Standing"), ("on stomach, lying", "Lying"), ("kneeling, hat", "Kneeling"), ("wariza", "Sitting"), ("sitting on a chair", "Sitting"), ("squatting", "Crouching"), ("", "Standing")):
+            self.assertEqual(motion.fits(known), group, known)
+
+    def test_own_clips(self):
+        with mock.patch.object(motion, "MINE", os.path.join(self.dir, "mine")):
+            i = motion.keep(self.clip, .5, 1.5, " My/dance: 1 ")
+            self.assertEqual(i, "mine:My dance 1")
+            self.assertTrue(any(r["id"] == i and r["mine"] for r in motion.moves()))
+            self.assertAlmostEqual(motion.about(i, 0, 1)["seconds"], 1.5, delta=.1)
+            with self.assertRaises(store.Problem):
+                motion.keep(self.clip, 0, 1, "My dance 1")
+            with self.assertRaises(store.Problem):
+                motion.drop("move:sit_wave")
+            motion.drop(i)
+            self.assertFalse(any(r["mine"] for r in motion.moves()))
+
     def test_graph(self):
         j = {"id": "x", "video": {"w": 480, "h": 832, "n": 33}, "prompt": "An adult woman with red hair", "adds": "", "seed": 1, "every": 1, "rate": 16}
         g, steps = motion.graph(j, "x_anim.png", "up.pth", "green")

@@ -527,6 +527,37 @@ async def animate_video(request):
     return web.json_response(await work(motion.about, r.get("video"), max(0.0, float(r.get("start") or 0)), min(5.0, max(1.0, float(r.get("seconds") or 3)))))
 
 
+@routes.get("/api/moves")
+async def moves(request):
+    """Movements to copy, and the group that suits this picture (f)"""
+    f = request.query.get("f")
+    known = await work(lambda: animate.ask(f, {"auto": "own"})["known"]) if f else ""
+    return web.json_response({"items": await work(motion.moves), "fits": motion.fits(known)})
+
+
+@routes.post("/api/moves")
+async def move_keep(request):
+    r = await request.json()
+    return web.json_response({"name": await work(motion.keep, r.get("video"), max(0.0, float(r.get("start") or 0)), min(5.0, max(1.0, float(r.get("seconds") or 3))), r.get("name"))})
+
+
+@routes.post("/api/moves/pose")
+async def move_pose(request):
+    """Draws a character in the pose in which a movement begins"""
+    r = await request.json()
+    E.preparing += 1
+    try:
+        return web.json_response({"jobs": await E.generate(await work(animate.stand, r.get("f"), r.get("video"), max(0.0, float(r.get("start") or 0))))})
+    finally:
+        E.preparing -= 1
+
+
+@routes.post("/api/moves/remove")
+async def move_remove(request):
+    await work(motion.drop, (await request.json()).get("video"))
+    return web.json_response({})
+
+
 @routes.post("/api/animate/remove")
 async def animate_remove(request):
     return web.json_response({"kept": await work(animate.drop, (await request.json()).get("f"))})
@@ -536,7 +567,9 @@ async def animate_remove(request):
 async def strip(request):
     """Where the drawings of an animation are: of a picture (f), or one that was just made (job)."""
     q = request.query
-    if q.get("job"):
+    if q.get("move"):
+        p = motion.where(q["move"])
+    elif q.get("job"):
         if q["job"] not in E.jobs:
             raise store.Problem("That animation is no longer waiting here.")
         p = E.draft(E.jobs[q["job"]])

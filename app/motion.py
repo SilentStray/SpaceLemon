@@ -27,8 +27,72 @@ def missing():
     return [n for d, n in FILES.values() if not os.path.isfile(os.path.join(store.ENGINE, "models", d, n))]
 
 
+# ---------------------------------------------------------------- the collection: ready-made movements, and the clips somebody kept
+MOVES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "moves")
+MINE = os.path.join(store.DATA, "moves")
+OWN = "Your own"
+FITS = (("Lying", r"\b(lying|on back|on stomach|on side|sleeping|reclining)\b"), ("Crouching", r"\b(squatting|crouching|all fours)\b"), ("Kneeling", r"\b(kneeling|seiza|one knee)\b"), ("Sitting", r"\b(sitting|wariza|crossed legs|knees up|indian style)\b"))
+
+
+def moves():
+    rows = [{"id": "move:" + r["id"], "name": r["name"], "group": r["group"], "tags": r.get("tags") or "", "mine": False} for r in store.read_json(os.path.join(MOVES, "moves.json"), [])]
+    mine = sorted((n for n in os.listdir(MINE) if n.lower().endswith(".mp4")), key=str.lower) if os.path.isdir(MINE) else []
+    return rows + [{"id": "mine:" + n[:-4], "name": n[:-4], "group": OWN, "tags": "", "mine": True} for n in mine]
+
+
+def fits(known):
+    """The group of movements that suits how somebody is drawn: the legs keep much of the pose of the picture."""
+    return next((g for g, words in FITS if re.search(words, known or "", re.I)), "Standing")
+
+
+def where(video):
+    """A path, or the name of a movement of the collection."""
+    video = str(video or "")
+    kind, _, name = video.partition(":")
+    if kind in ("move", "mine"):
+        if name != os.path.basename(name) or not any(r["id"] == video for r in moves()):
+            raise store.Problem("This movement is no longer in the collection.")
+        return os.path.join(MINE if kind == "mine" else MOVES, name + ".mp4")
+    return os.path.abspath(video) if video else ""
+
+
+def keep(video, start, seconds, name):
+    """Puts the chosen part of a video in the collection, small and without sound."""
+    name = " ".join(re.sub(r"[^\w .()-]+", " ", str(name or "")).split())[:40].strip(" .")
+    if not name:
+        raise store.Problem("Give the movement a name.")
+    to = os.path.join(MINE, name + ".mp4")
+    if os.path.exists(to):
+        raise store.Problem("There is already a movement with this name. Choose another one.")
+    pics = frames(where(video), start, 24, max(24, round(seconds * 24)))
+    if len(pics) < 20:
+        raise store.Problem("Less than a second of the video is left there. Choose an earlier start.")
+    w, h = pics[0].size
+    k = min(1, 720 / max(w, h))
+    w, h = max(2, round(w * k / 2) * 2), max(2, round(h * k / 2) * 2)
+    os.makedirs(MINE, exist_ok=True)
+    try:
+        with av.open(to + ".part", "w", format="mp4") as c:
+            s = c.add_stream("libx264", rate=24, options={"crf": "22"})
+            s.width, s.height, s.pix_fmt = w, h, "yuv420p"
+            for im in pics:
+                c.mux(s.encode(av.VideoFrame.from_image(im.convert("RGB").resize((w, h), Image.LANCZOS))))
+            c.mux(s.encode())
+        os.replace(to + ".part", to)
+    finally:
+        if os.path.exists(to + ".part"):
+            os.remove(to + ".part")
+    return "mine:" + name
+
+
+def drop(video):
+    if not str(video).startswith("mine:"):
+        raise store.Problem("Only your own movements can be removed.")
+    os.remove(where(video))
+
+
 def _open(path):
-    path = os.path.abspath(str(path or ""))
+    path = where(path)
     if not path.lower().endswith(KINDS) or not os.path.isfile(path):
         raise store.Problem("Choose a video first: MP4, MOV, WebM, MKV, AVI or GIF.")
     try:

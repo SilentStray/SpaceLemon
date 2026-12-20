@@ -145,8 +145,11 @@ Animate  (in the Library, and on finished characters in Create) Makes a short mo
          .webp file with the same name; it moves, exports and goes away with the picture. In the Library
          a small play sign marks them, and they play while the mouse is over the thumbnail. "Play animations" switches that off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
          Bilibili) in engine\ComfyUI\models.
-         "Copy a video" makes the character do what a person in a video does. Choose the video, where to start and how many
-         seconds. The app cuts the video to the person by itself. Best is one person, in view from head to toe, with a camera
+         "Copy a video" makes the character do what somebody else does. The app has a collection of movements, shown by a mannequin:
+         standing, moving, sitting, kneeling, crouching and lying. The legs keep much of the pose of the picture. If the movement
+         begins in another pose, press "Draw this pose first": it makes a new picture of the character in that pose, to animate.
+         Or choose your own video, where to start and how many seconds. The app cuts the video to the person by itself.
+         "Keep in the collection" saves that part in data\moves. Right-click one of your own to remove it. Best is one person, in view from head to toe, with a camera
          that stands still. Very fast turns can look smeared for a moment. The video stays on your computer. It uses Wan
          Animate 2; if it is not here yet, the window offers the download and shows the files first.
          prompts\animations.txt has the list. Name | what happens. Name [sfw, nsfw] | ... is only offered for those ratings.
@@ -200,6 +203,7 @@ Where things are
   data\faces.json       the faces you chose with "Use this face"
   data\libraries\       characters, sheets, chosen faces and clothes, and removed pictures of the libraries you made
   data\strips\          small copies of animations for the window. They are made again if you delete them
+  data\moves\           the clips you kept for Copy a video
   data\heads\           the headshots. They are made again if you delete them
   engine\ComfyUI\models\ultralytics\   the detector files
   data\removed\         characters and sheets taken out of the app

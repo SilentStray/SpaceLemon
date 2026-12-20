@@ -11,8 +11,10 @@ import numpy as np
 from PIL import Image
 
 import heads
+import invent
 import mix
 import motion
+import pose
 import store
 import wan
 import wear
@@ -364,6 +366,19 @@ def drop(rel, must=True):
         raise store.Problem("This picture has no animation.")
 
 
+def stand(f, video, start):
+    """The order for a new picture of the same character, in the pose in which a movement begins."""
+    j = _job(f)
+    x, p = _item(f), j or store.prompt_of(f)
+    first = motion.frames(motion.where(video), start, 8, 1)
+    if not first:
+        raise store.Problem("The video has nothing at that moment. Choose an earlier start.")
+    tags = next((m["tags"] for m in motion.moves() if m["id"] == video), "")
+    stay = [t for t in (t.strip() for t in store.choose(p.get("prompt") or "").split(",")) if t and not invent.STANCE.match(re.sub(r":[\d.]+$", "", t.strip("()")))]
+    return {**({"label": f"{x['name']}, , , "} if j else {"old": f}), "theme": x["theme"], "rating": x["rating"], "mode": "new", "prompt": ", ".join([*(["solo"] if "solo" not in stay else []), *stay, *([tags] if tags else [])]),
+            "common": p.get("common") or "", "negative": p.get("negative") or "", "pose": pose.read(first[0])["pose"], "face": "normal", "clothes": True, "count": 1, "crop": False}
+
+
 # ---------------------------------------------------------------- for the window: all drawings on one page
 STRIPS = os.path.join(store.DATA, "strips")
 
@@ -376,20 +391,31 @@ def strip(path, size):
     got = store.read_json(note, None)
     if got and os.path.isfile(os.path.join(STRIPS, key + ".png")):
         return got
+    if path.lower().endswith(motion.KINDS):
+        pics = [im.convert("RGBA") for im in motion.frames(path, 0, 12, 60)]
+        if not pics:
+            raise store.Problem("This video could not be read.")
+        for im in pics:
+            im.thumbnail((size * 2, size), Image.LANCZOS)
+        return _strip(pics, [83] * len(pics), key)
     stay = []
     with Image.open(path) as im:
-        n, time, pics, box = getattr(im, "n_frames", 1), 0, [], None
+        n, pics, box = getattr(im, "n_frames", 1), [], None
         for i in range(n):
             im.seek(i)
             one = im.convert("RGBA")
             stay.append(im.info.get("duration") or 83)
-            time += stay[-1]
             if size == "head":
                 box = box or heads.where(one)[0]
                 one = one.crop(box).resize((200, 200), Image.LANCZOS)
             else:
                 one.thumbnail((size * 2, size), Image.LANCZOS)
             pics.append(one)
+    return _strip(pics, stay, key)
+
+
+def _strip(pics, stay, key):
+    n, note = len(pics), os.path.join(STRIPS, key + ".json")
     w, h = pics[0].size
     cols = max(1, min(n, 8192 // w))
     page = Image.new("RGBA", (cols * w, -(-n // cols) * h))
@@ -402,7 +428,7 @@ def strip(path, size):
     with open(tmp, "wb") as f:
         f.write(out.getvalue())
     os.replace(tmp, os.path.join(STRIPS, key + ".png"))
-    got = {"key": key, "n": n, "fps": round(n * 1000 / time, 2), "cols": cols, "w": w, "h": h}
+    got = {"key": key, "n": n, "fps": round(n * 1000 / sum(stay), 2), "cols": cols, "w": w, "h": h}
     if max(stay) > min(stay) * 1.3:  # some drawings stay longer: which one to show on every beat
         got.update(fps=16, order=[i for i, t in enumerate(stay) for _ in range(max(1, round(t * .016)))])
     store.write_json(note, got)

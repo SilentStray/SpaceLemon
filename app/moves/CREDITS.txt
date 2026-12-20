@@ -1,0 +1,44 @@
+Movements for "Copy a video"
+
+These clips show a drawn mannequin. No real person can be seen in them.
+
+Based on motion recordings of the Open Motion Project by ACCAD, The Ohio State University,
+licensed under Creative Commons Attribution 3.0 Unported (https://creativecommons.org/licenses/by/3.0/).
+Source: https://accad.osu.edu/research/motion-lab/system-data
+Changes: shortened, some repeated or held in the middle, and drawn as a mannequin.
+  stand_sway.mp4  from Female1_A02_Sway
+  stand_look.mp4  from Female1_A04_Look
+  stand_shrug.mp4  from Female1_D3_ConversationGestures
+  stand_think.mp4  from Female1_D3_ConversationGestures
+  stand_hip.mp4  from Female1_D3_ConversationGestures
+  stand_hips.mp4  from Female1_D1_Urban
+  stand_stretch.mp4  from Female1_D2_Wait
+  stand_arms.mp4  from Female1_A03_Swing
+  move_walk.mp4  from Female1_B03_Walk1
+  move_run.mp4  from Female1_C03_Run
+  move_skip.mp4  from Female1_A13_Skipping
+  move_cartwheel.mp4  from Female1_D6_CartWheel
+  move_kick.mp4  from Male2_G4_SpinningBackKick
+  crouch_down.mp4  from Female1_A07_Crouch
+  crawl.mp4  from Female1_A11_CrawlForward
+  lie_getup.mp4  from Female1_A10_LieToCrouch
+
+The other clips were made by hand for SpaceLemon Studio:
+  stand_wave.mp4
+  stand_bow.mp4
+  stand_turn.mp4
+  stand_dance.mp4
+  stand_jump.mp4
+  sit_wave.mp4
+  sit_hug.mp4
+  sit_legs.mp4
+  sit_think.mp4
+  kneel_wave.mp4
+  kneel_look.mp4
+  kneel_bow.mp4
+  kneel_hand.mp4
+  lie_side.mp4
+  lie_tummy.mp4
+  lie_back.mp4
+  lie_sleep.mp4
+  lie_wake.mp4
