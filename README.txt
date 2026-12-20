@@ -134,6 +134,8 @@ Characters  All your characters by name, each with a headshot. Click one to see 
          or with the names from another library (not their pictures). Choose one in the list at the top to open
          it; new pictures are saved in the library that is open. "Manage libraries" renames them, changes their
          characters, or adds one from another folder. Themes, ratings and outfits are shared by all libraries.
+         A new install has no characters yet: you make them. There are also over 2,000 ready-made ones, in words only. To use
+         them: Manage libraries, Characters, "Everybody, with the ready-made characters".
          Rating: open a picture and choose another rating, or tick several and use "Change rating to...". The file moves to that
          folder and gets the new name; Undo puts it back. Pictures on a character sheet stay until you take them off it.
          Export character: all pictures of a character as transparent PNG files, with a headshot and a text file, in a folder or

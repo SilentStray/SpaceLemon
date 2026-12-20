@@ -155,8 +155,8 @@ def own(*parts):
 
 
 # Who is in a library: the names in its characters.json, and everybody with a picture in it. Their looks and outfits are
-# in the prompts folder, which all libraries share. Without names in that file it has everybody, like the first library,
-# which only leaves out those who were made in another one.
+# in the prompts folder, which all libraries share. Without names in that file it has everybody; the first library then
+# leaves out those who were made in another one. A new install starts with nobody: see start_empty.
 def _people_file(i):
     return os.path.join(DATA, *(["libraries", i] if i else []), "characters.json")
 
@@ -179,7 +179,7 @@ def people_of(x):
     """{name: character} of one library."""
     import mix
     everybody, own_ = mix.data().people, read_json(_people_file(x["id"]), {})
-    if x["id"]:
+    if x["id"] or own_.get("names") is not None:
         if own_.get("names") is None:
             return everybody
         keep = {_plain(n) for n in own_["names"]} | _pictured(x["path"])
@@ -192,12 +192,26 @@ def people_of(x):
     return {n: p for n, p in everybody.items() if _plain(n) not in away}
 
 
+def start_empty():
+    """The first start of a new install: the ready-made characters are there for their words, but nobody is in the libraries yet.
+    Whoever used the app before keeps what they had."""
+    if any(os.path.exists(os.path.join(DATA, x)) for x in ("settings.json", "heads", "sheets", "characters.json")) or _pictured(settings()["library"]):
+        return False
+    for x in libraries():
+        write_json(_people_file(x["id"]), {"names": []})
+    return True
+
+
+def stranger(name):
+    """Is this the name of a ready-made character who is not in the open library? Then a new one with that name is somebody else."""
+    import mix
+    return name in mix.data().people and name not in people_of(current())
+
+
 def set_people(i, source):
     """source: '' = nobody, '*' = everybody, or 'of:' and the id of the library to copy the names from."""
     with lock:
         x = library_of(i)
-        if not i:
-            raise Problem("The first library always has all its characters.")
         names = None if source == "*" else list(people_of(library_of(source[3:]))) if source.startswith("of:") else []
         f = _people_file(x["id"])
         write_json(f, {**read_json(f, {}), "names": names})
@@ -206,11 +220,11 @@ def set_people(i, source):
 def add_person(name, born):
     """A character that was saved belongs to the open library. born: there was nobody with this name yet."""
     i = current()["id"]
-    if not i:
-        return
     with lock:
         f = _people_file(i)
         s = read_json(f, {})
+        if not i and s.get("names") is None:  # it has everybody
+            return
         if s.get("names") is not None and name not in s["names"]:
             s["names"].append(name)
         if born:

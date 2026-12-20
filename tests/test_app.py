@@ -887,6 +887,37 @@ class AnimationLoras(unittest.TestCase):
             loras.files = old
 
 
+class EmptyStart(unittest.TestCase):
+    def test_a_new_install_has_nobody(self):
+        was = store.DATA, store.settings()["library"]
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                store.DATA = os.path.join(d, "data")
+                name = next(iter(mix.data().people))
+                self.assertTrue(store.start_empty())
+                self.assertEqual([len(store.people_of({**x, "path": d})) for x in store.libraries()], [0] * len(store.libraries()))
+                self.assertTrue(store.stranger(name))
+                store.add_person(name, False)
+                self.assertEqual(list(store.people_of(store.libraries()[0])), [name])
+                self.assertFalse(store.stranger(name))
+                self.assertFalse(store.start_empty())
+                store.set_people("", "*")
+                self.assertGreater(len(store.people_of(store.libraries()[0])), 2000)
+            finally:
+                store.DATA = was[0]
+
+    def test_who_used_it_before_keeps_everybody(self):
+        was = store.DATA
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                store.DATA = d
+                os.makedirs(os.path.join(d, "heads"))
+                self.assertFalse(store.start_empty())
+                self.assertGreater(len(store.people_of(store.libraries()[0])), 2000)
+            finally:
+                store.DATA = was
+
+
 class Looks(unittest.TestCase):
     def test_random_look_has_no_clothes_or_pose(self):
         for look, man in ((store.LOOK, False), (store.LOOK_MAN, True)):
@@ -994,6 +1025,15 @@ class Rules(unittest.TestCase):
                 rows = self.words(6, t, man=man)
                 self.assertTrue(all(len(x) > 1 for x in rows), (t, man, rows))
                 self.assertNotRegex(" ".join(map(", ".join, rows)), store.YOUNG)
+
+    def test_new_character_with_the_name_of_a_ready_made_one(self):
+        name = next(n for n, p in mix.data().people.items() if p["man"])
+        n = len(mix.data().people)
+        mix.drop(name)
+        self.assertEqual(len(mix.data().people), n - 1)
+        self.assertTrue(mix.learn(name, "gothic", "sfw", "adult woman, silver hair, green eyes, black dress, standing"))
+        p = mix.data().people[name]
+        self.assertEqual((p["theme"], p["job"], p["man"], "silver hair" in p["look"]), ("gothic", "", False, True))
 
     def test_same_seed_same_outfit(self):
         self.assertEqual(rules.make("fantasy", "sfw", 5), rules.make("fantasy", "sfw", 5))

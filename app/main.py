@@ -902,6 +902,7 @@ async def keep_job(j, r):
         meta["scene"] = j["scene"]
     if wear.borrowed(j):
         meta["borrowed"] = True
+    other = not j["old"] and await work(store.stranger, j["title"])
     new = await work(store.add_to_library, E.draft(j), j["stem"], j["theme"], j["rating"], meta)
     await make_head(new)
     if not j["old"] and r.get("replaces"):  # made in Create for a place on a sheet
@@ -911,6 +912,8 @@ async def keep_job(j, r):
     await work(face.remember, j, eng.INPUT)
     if not j["old"]:  # a new character can be mixed with other themes and ratings from now on
         job_ = j["stem"].partition(f"_{store.slug(j['rating'])}_{j['theme']}")[2].replace("_", " ").strip()
+        if other:
+            await work(mix.drop, j["title"])
         out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_)
         await work(store.add_person, j["title"], out["learned"])
     E.moved(j, new)
@@ -1201,6 +1204,7 @@ def watch(pid):
 
 
 async def main():
+    store.start_empty()
     global THERE
     if "--for" in sys.argv:
         THERE = watch(int(sys.argv[sys.argv.index("--for") + 1]))

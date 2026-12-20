@@ -307,6 +307,20 @@ def learn(name, theme, rating, prompt, job=""):
     return True
 
 
+def drop(name):
+    """Takes a ready-made character off the lists, because somebody new has that name."""
+    with lock:
+        d = os.path.join(store.settings()["prompts"], "characters")
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if f.lower().endswith(".txt"):
+                q = os.path.join(d, f)
+                with open(q, encoding="utf-8-sig") as t:
+                    lines = t.read().splitlines()
+                left = [x for x in lines if "|" not in x or x.lstrip().startswith("#") or x.partition("|")[0].strip().lstrip("! ").partition(",")[0].strip() != name]
+                if len(left) < len(lines):
+                    write(q, "\n".join(left) + "\n")
+
+
 def look_of(text):
     """Only how somebody looks, from a whole prompt: without clothes, pose and expression."""
     import wear

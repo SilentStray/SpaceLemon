@@ -310,7 +310,7 @@ partial class Studio : Window
     /// Who is in a library to begin with
     ComboBox PeoplePick(string value, Action<string> changed, string but = null, bool all = false)
     {
-        var list = new List<(string, string)> { ("", "No characters") }; list.AddRange(Libs.items.Where(x => x.id != but).Select(x => ("of:" + x.id, $"Copy the names from {x.name} ({x.people})"))); if (all) list.Add(("*", "Everybody in the prompts folder"));
+        var list = new List<(string, string)> { ("", "No characters") }; list.AddRange(Libs.items.Where(x => x.id != but).Select(x => ("of:" + x.id, $"Copy the names from {x.name} ({x.people})"))); if (all) list.Add(("*", "Everybody, with the ready-made characters"));
         return Pick(list, value, changed, "Characters");
     }
     const string PeopleTip = "With no characters the library starts empty, and gets the characters you make in it. Copied characters can be chosen in Create right away, with the same look and outfits. Their pictures are not copied.";
@@ -349,7 +349,7 @@ partial class Studio : Window
                 var open = Fit(B(now ? "Is open" : "Open", () => then(() => OpenLibrary(x.id)), "main", null, !now && x.pictures >= 0), "Is open"); AutomationProperties.SetName(open, "Open " + x.name); open.VerticalAlignment = VerticalAlignment.Center;
                 return (UIElement)new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9, 12, 9), Child = Col(6, Join(Col(1, T(x.name, "text", 14, true), Soft(about), path), open), Bar(
                     B("Rename", () => { var n = Dialog.Ask("Rename " + x.name, "New name", x.name); if (n != null) then(async () => { await Api.Do("/api/libraries/rename", new { x.id, name = n }); await LoadLibs(); Render(); Toast("Renamed."); }); }, "plain"),
-                    B("Characters", () => { var p = AskPeople(x); if (p != null) then(async () => { await Api.Do("/api/libraries/people", new { x.id, people = p }); await LoadLibs(); await LoadFolders(); Render(); Toast($"{x.name} now has {Many(Libs.items.First(y => y.id == x.id).people, "character")}."); }); }, "plain", "Choose who is in this library: nobody, or the names from another one", x.id != ""),
+                    B("Characters", () => { var p = AskPeople(x); if (p != null) then(async () => { await Api.Do("/api/libraries/people", new { x.id, people = p }); await LoadLibs(); await LoadFolders(); Render(); Toast($"{x.name} now has {Many(Libs.items.First(y => y.id == x.id).people, "character")}."); }); }, "plain", "Choose who is in this library: nobody, the names from another one, or everybody with the ready-made characters"),
                     B("Show folder", () => Api.Do("/api/libraries/folder", new { x.id }), "plain", null, x.pictures >= 0),
                     B("Take off the list", () => { if (Dialog.Sure($"Take {x.name} off the list? The pictures stay in their folder, and you can add that folder again.", "Take off the list")) then(async () => { await Api.Do("/api/libraries/forget", new { x.id }); await LoadLibs(); Render(); Toast("Taken off the list. The folder is still there."); }); }, "plain", "The pictures stay in their folder", x.id != "" && !now))) };
             }).ToList();
