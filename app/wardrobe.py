@@ -26,6 +26,7 @@ SEEN = os.path.join(store.DATA, "references")   # the reference pictures that we
 KEEP_SEEN = 60
 QUALITY = "masterpiece, best quality, amazing quality, simple background, white background"
 NOBODY = "multiple views, reference sheet, variations, face, head, hair, skin, hands"  # without weights: those give neon colours
+WORN = re.compile(r"^(?:(?:[\w-]+ )+tucked in|strap slip|off shoulder|partially unbuttoned)$", re.I)  # how clothes are worn goes with the clothes
 BARE = re.compile(r"^(?:completely )?(?:nude|naked)$", re.I)
 USES = {"clothes": "the clothes", "style": "the style and colours", "both": "the clothes, style and colours"}
 POWER = {"light": .6, "normal": .9, "strong": 1.2}   # tried: the clothes; the style needs a little more
@@ -53,12 +54,12 @@ def path(i):
 def find(i):
     x = next((x for x in rows() if x["id"] == i), None)
     if not x:
-        raise store.Problem("Those clothes are not there any more. Choose other ones.")
+        raise store.Problem("That outfit is not there any more. Choose another one.")
     return x
 
 
 def _name(name, taken):
-    name = " ".join(str(name or "").split())[:60] or "Clothes"
+    name = " ".join(str(name or "").split())[:60] or "Outfit"
     out, n = name, 1
     while out.lower() in taken:
         n += 1
@@ -76,7 +77,7 @@ def invent(theme, man, seed):
         if len(worn) > 1:
             break
     if not worn:
-        raise store.Problem("This theme has no words for clothes. Write them yourself.")
+        raise store.Problem("This theme has no words for outfits. Describe one yourself.")
     return ", ".join(wear.colour(worn, seed))
 
 
@@ -89,7 +90,7 @@ def jobs(r):
     """r: words, name, count, seed"""
     words = tags(r.get("words"))
     if not words:
-        raise store.Problem("Write what the clothes look like first, or let the app invent them.")
+        raise store.Problem("Describe the outfit first, or let the app invent one.")
     full, neg = prompt(", ".join(words))
     taken, name = {x["name"].lower() for x in rows()}, r.get("name") or ", ".join(words[:2]).capitalize()
     return [{"kind": "wear", "library": "", "old": "", "sheet": "", "theme": "", "rating": "", "stem": "clothes", "title": _name(name, taken), "prompt": ", ".join(words), "common": "", "negative": "",
@@ -123,9 +124,9 @@ def change(i, name, words):
     x, all_ = find(i), store.read_json(LIST, [])
     words = tags(words)
     if not words:
-        raise store.Problem("Write what the clothes look like. The words go into the prompt.")
+        raise store.Problem("Describe the outfit. The words go into the prompt.")
     if not str(name or "").strip():
-        raise store.Problem("Give the clothes a name.")
+        raise store.Problem("Give the outfit a name.")
     new = {**x, "name": _name(name, {y["name"].lower() for y in all_ if y["id"] != i}), "words": ", ".join(words)}
     store.write_json(LIST, [new if y["id"] == i else y for y in all_])
     return new
@@ -144,7 +145,7 @@ def undressed(text, bare=True):
     """A prompt without its words for clothes. {prompt} and everything else stay."""
     def gone(x):
         y = re.sub(r"^\(+|(?::[\d.]+)?\)+$", "", x.strip()).strip()
-        return wear.is_wear(y) or bool(wear.ALSO.match(y)) or bare and bool(BARE.match(y))
+        return bool(WORN.match(y)) or wear.is_wear(y) or bool(wear.ALSO.match(y)) or bare and bool(BARE.match(y))
     def group(m):
         left = [x.strip() for x in m[1].split(",") if x.strip() and not gone(x)]
         return f"({', '.join(left)}{m[2] or ''})" if left else ""
@@ -152,9 +153,26 @@ def undressed(text, bare=True):
     return ", ".join(x for x in (y.strip() for y in text.split(",")) if x and not gone(x))
 
 
-def put_on(text, words):
-    """The same prompt in these clothes."""
-    return ", ".join(x for x in (undressed(store.choose(text)), words) if x)
+def put_on(text, words, was=""):
+    """The same prompt in these clothes. was: the words of the outfit it had; not all of them are known as clothes."""
+    gone = {x.lower() for x in tags(words) + tags(was)}
+    left = [x for x in (y.strip() for y in undressed(text).split(",")) if x and x.lower() not in gone]
+    return ", ".join([*left, words] if words else left)
+
+
+def stress(text, words):
+    """The outfit counts for more than the words of the theme, which would change its colours otherwise."""
+    return text.replace(words, f"({words}:1.15)", 1) if words and not re.search(r"[()]", words) else text
+
+
+def share(who, outfits, turns):
+    """Who wears what in a batch. who: the name of every picture. -> [(number of the picture, outfit)]; outfit None: automatic.
+    turns: the characters take turns and keep their outfit in all their pictures. Otherwise everybody is made in every outfit."""
+    outfits = outfits or [None]
+    if turns:
+        names = list(dict.fromkeys(who))
+        return [(i, outfits[names.index(x) % len(outfits)]) for i, x in enumerate(who)]
+    return [(i, o) for i in range(len(who)) for o in outfits]
 
 
 def square(page, to):

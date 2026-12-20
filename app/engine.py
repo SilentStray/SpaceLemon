@@ -711,8 +711,10 @@ class Engine:
             raise store.Problem(f"The model {model} was not found. Choose another one in Advanced.")
         count = max(1, min(20, int(r.get("count") or 1)))
         vary = [x for x in (str(v).strip() for v in r.get("variations") or []) if x] or [""]
-        if len(todo) * len(vary) * count > 100:
-            raise store.Problem(f"That is {len(todo) * len(vary) * count} pictures at once. The most is 100, so choose fewer.")
+        worn, turns = list(dict.fromkeys(str(x or "") for x in r.get("garments") or [])) if where else [], bool(r.get("garment_turns"))
+        times = len(vary) * count * (1 if turns else max(1, len(worn)))
+        if len(todo) * times > 100:
+            raise store.Problem(f"That is {len(todo) * times} pictures at once. The most is 100, so choose fewer.")
         extra, ready = str(r.get("extra") or "").strip(), []
         same = r.get("clothes", store.settings()["clothes"]) and not (r.get("mode") == "redraw" and old)
         leads = {}  # (character, theme) -> the pictures that show the clothes; [] when the first one is still to be made
@@ -730,16 +732,27 @@ class Engine:
         suit, ref = await off(None, wardrobe.find, r["garment"]) if r.get("garment") else None, await off(None, wardrobe.check, r.get("reference"))
         if ref and not face.ready(model):
             raise store.Problem("A reference picture needs the part \"Faces and clothes\", and an SDXL model. Get it in Advanced, under Set up models.")
-        if suit or ref and ref["use"] != "style":  # these clothes instead of the ones in the prompt
-            same, words = False, suit["words"] if suit else ref["words"] or "fully clothed"
-            todo = [(s, wardrobe.put_on(p, words), wardrobe.undressed(c), n) for s, p, c, n in todo]
+        if worn:  # several outfits for a batch; "" is an automatic one
+            worn = [await off(None, wardrobe.find, x) if x else None for x in worn]
+            order = people_ if same else [x[0] for x in want]
+            plan = wardrobe.share(order, worn, turns)
+        else:
+            plan = [(i, suit) for i in range(len(todo))]
+        follows = ref and ref["use"] != "style"
+        todo, where = [(*todo[i], x) for i, x in plan], [where[i] for i, _ in plan] if where else where
+        for i, (s, p, c, n, x) in enumerate(todo):
+            if x or follows:  # these clothes instead of the ones in the prompt
+                if not (x and r.get("dressed")):  # dressed: the prompt already has the words, and what the person changed after that stays
+                    p = wardrobe.put_on(store.choose(p), x["words"] if x else ref["words"] or "fully clothed")
+                todo[i] = s, p, wardrobe.undressed(c), n, x
+        same = same and not follows
         # the background: '' none, 'auto' one that fits the theme, otherwise in words. A redrawn picture keeps what it has
         want_scene, rows = " ".join(str(r.get("scene") or "").split()).strip(" ,"), None
         if redraw:
             want_scene = store.prompt_of(old).get("scene") or ""
         if want_scene == "auto":
             rows = wall.scenes()
-        for (stem, p, c, n), at in zip(todo, where or [(theme, rating)] * len(todo)):
+        for (stem, p, c, n, suit), at in zip(todo, where or [(theme, rating)] * len(todo)):
             for v in vary:
                 whole = ", ".join(x for x in (y.strip().strip(",").strip() for y in (p, extra, v)) if x)
                 store.final_prompt(whole, c, n)
@@ -747,14 +760,14 @@ class Engine:
                     one, all_ = store.choose(whole), store.choose(c)
                     scene = wall.scene_for(at[0], rows) if rows is not None else want_scene
                     scene = store.choose(scene) if scene else ""
-                    ready.append((at, i, stem, one, all_, n, scene, *wall.behind(one, all_, n, scene)))
+                    ready.append((suit, at, i, stem, one, all_, n, scene, *wall.behind(wardrobe.stress(one, suit["words"]) if suit else one, all_, n, scene)))
         stands = [None] if redraw else [pose.check(x) for x in r.get("poses") or [r.get("pose")]]  # a redrawn picture keeps the pose it has
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else None
         follow = face.level(r.get("face"))
         of = {}  # title -> the picture whose face is followed
         review, batch, made = r.get("review", store.settings()["review"]), uuid.uuid4().hex[:8], []
         stops = self.stops
-        for k, ((theme, rating), i, stem, p, c, n, scene, full, neg) in enumerate(ready):
+        for k, (suit, (theme, rating), i, stem, p, c, n, scene, full, neg) in enumerate(ready):
             if self.stops != stops:  # "Stop all" was pressed meanwhile
                 break
             if i == 0:
@@ -785,13 +798,13 @@ class Engine:
             if ref:
                 j["ref"] = ref
                 await off(None, wardrobe.show, ref, wardrobe.file(j, INPUT))
-            if same and wear.parts(p)[0]:
+            if same and not suit and wear.parts(p)[0]:
                 who = j["title"], theme
                 if who not in leads:
                     got = await asyncio.get_running_loop().run_in_executor(None, self.guide, *who)
                     if old:  # a remake follows the picture itself
                         got = [x for x in got if x["f"] == old]
-                    busy = next((x for x in self.jobs.values() if not got and not old and x["status"] in LIVE and x.get("kind") not in ("edit", "anim", "wall", "wear") and (x.get("title"), x.get("theme")) == who and not x.get("after")), None)
+                    busy = next((x for x in self.jobs.values() if not got and not old and x["status"] in LIVE and x.get("kind") not in ("edit", "anim", "wall", "wear") and not wear.borrowed(x) and (x.get("title"), x.get("theme")) == who and not x.get("after")), None)
                     leads[who] = got, busy
                 got, lead = leads[who]
                 j["wear"] = got[0]["clothes"] if got else wear.parts(lead["prompt"])[0] if lead else wear.parts(p)[0]
@@ -812,7 +825,7 @@ class Engine:
         return made
 
     async def make_clothes(self, r):
-        """Draws clothes by themselves, for the Clothes screen."""
+        """Draws clothes by themselves, for the Outfits screen."""
         self.need_ready()
         made, seed = [], random.randrange(1, 2 ** 48)
         for i, x in enumerate(await asyncio.get_running_loop().run_in_executor(None, wardrobe.jobs, r)):

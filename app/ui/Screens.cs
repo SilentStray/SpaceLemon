@@ -157,7 +157,7 @@ partial class Studio
         if (j.kind != null && j.kind != "" || string.IsNullOrEmpty(j.prompt) || mGen?.id == j.id) return; // what was typed since then stays
         if (Themes.ContainsKey(j.theme)) mTheme = j.theme; if (Ratings.Contains(j.rating)) mRating = j.rating; var who = People.FirstOrDefault(x => plain(x.name) == plain(j.title)); mVer = null; mPlace = placed.TryGetValue(j.id, out var at) ? at : ((string, string)?)null; mGen = j; gWear = garments.Any(x => x.id == j.garment) ? j.garment : ""; gRef = j.@ref; Shape = j.shape ?? ""; UseScene(j.scene, mTheme); mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
         if (who != null) { mLabel = mLast = "p:" + who.name; mOutfit = "picture"; }
-        else { mLabel = "new"; mName = j.title; mMan = IsMan(j.prompt); mJob = ""; mOutfit = "template"; forms[$"make:{mTheme}:{mRating}:new{(mMan ? ":man" : "")}:template"] = new Form { prompt = j.prompt, common = j.common ?? "", how = j.negative_how ?? "", own = j.negative_own ?? "", rating = mRating, pose = j.pose }; }
+        else { mLabel = "new"; mName = j.title; mMan = IsMan(j.prompt); mJob = ""; mOutfit = "template"; forms[$"make:{mTheme}:{mRating}:new{(mMan ? ":man" : "")}:template{Worn}"] = new Form { prompt = j.prompt, common = j.common ?? "", how = j.negative_how ?? "", own = j.negative_own ?? "", rating = mRating, pose = j.pose }; }
         Render();
     }
     /// From the library to the Create tab, with everything about this picture filled in
@@ -167,7 +167,7 @@ partial class Studio
     {
         mPlace = sheet == null ? ((string, string)?)null : (sheet.id, f);
         var it = Item(f); if (it == null) return; await LoadFolders(); var p = await PromptOf(f); Shape = p.shape ?? ""; UseScene(p.scene, it.theme); var who = People.FirstOrDefault(x => plain(x.name) == plain(it.name));
-        mGen = null; mVer = who == null ? null : f; mTheme = it.theme; if (Ratings.Contains(it.rating)) mRating = it.rating; mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
+        mGen = null; gWear = ""; mVer = who == null ? null : f; mTheme = it.theme; if (Ratings.Contains(it.rating)) mRating = it.rating; mGot = ""; mLook = null; scrolls.Remove("create:one"); scrolls.Remove("create:new");
         if (who != null) { mLabel = mLast = "p:" + who.name; mOutfit = "picture"; forms.Remove($"make:{mTheme}:{mRating}:{mLabel}:picture:{f}"); }
         else { mLabel = "new"; mName = it.name; mMan = IsMan(p.prompt); mJob = ""; mOutfit = "template"; forms[$"make:{mTheme}:{mRating}:new{(mMan ? ":man" : "")}:template"] = new Form { prompt = p.prompt ?? "", common = p.common ?? "", how = p.negative_how ?? "", own = p.negative_own ?? "", rating = mRating, pose = p.pose }; }
         Go("create");
@@ -181,19 +181,18 @@ partial class Studio
         // an outfit that was picked at random stays until the choice changes
         if (mVer != null && (Item(mVer) == null || plain(NameOf(mVer)) != plain(who))) mVer = null; if (mGen != null && plain(mGen.title) != plain(mLabel == "new" ? mName : who)) mGen = null; if (mVer == null && mGen == null && mOutfit == "picture") mOutfit = "auto";
         var ver = mGen != null ? new PromptInfo { prompt = mGen.prompt, common = mGen.common, negative_how = mGen.negative_how, negative_own = mGen.negative_own, seed = mGen.seed, pose = mGen.pose } : mVer == null ? null : await PromptOf(mVer);
-        string wish = (mOutfit == "random" || mOutfit == "auto") && mGot != "" ? mGot : mOutfit; var c = await Api.Get<MixInfo>($"/api/mix?name={Api.Enc(who)}&theme={Api.Enc(mTheme)}&rating={Api.Enc(mRating)}&outfit={Api.Enc(wish == "template" || wish == "picture" ? "" : wish)}" + (mLabel == "new" && mOutfit != "template" ? $"&text={Api.Enc(mLook ?? (mMan ? templateMan : template))}&whole={(mLook == null ? 1 : 0)}&called={Api.Enc(mName)}" : ""));
-        if (mLabel == "new" && mOutfit != "template") { mGot = c.outfit; mOutfit = made(c) ? "auto" : mOutfit != c.outfit ? "random" : mOutfit; }
-        if (who != "" && mOutfit != "picture") { mGot = c.outfit; if (made(c)) mOutfit = "auto"; else if (mOutfit != "" && mOutfit != c.outfit) mOutfit = "random"; }
-        var here = new HashSet<string>(People.Select(p => p.name)); string owner(string n) => System.Text.RegularExpressions.Regex.Replace(n, @" \(\d+\)$", ""); var mineToo = c.outfits.Where(p => p.name != who && owner(p.name) == who).ToList(); var lenders = c.outfits.Where(p => owner(p.name) != who && here.Contains(owner(p.name))).ToList(); // only who is in this library. Name (2) is a second outfit of Name
+        if (mOutfit != "picture" && mOutfit != "template") mOutfit = "auto"; string wish = mOutfit != "auto" ? "" : mGot != "" ? mGot : "auto"; var c = await Api.Get<MixInfo>($"/api/mix?name={Api.Enc(who)}&theme={Api.Enc(mTheme)}&rating={Api.Enc(mRating)}&outfit={Api.Enc(wish)}&garment={Api.Enc(gWear)}" + (mLabel == "new" && mOutfit != "template" ? $"&text={Api.Enc(mLook ?? (mMan ? templateMan : template))}&whole={(mLook == null ? 1 : 0)}&called={Api.Enc(mName)}" : ""));
+        if (mOutfit == "auto") mGot = c.outfit; string start = mOutfit == "template" ? mMan ? templateMan : template : c.prompt; if (gWear != "" && mOutfit == "template") start = await Dressed(start);
+        if (gWear != "" && mOutfit == "picture" && ver != null && mGen?.garment != gWear) ver = new PromptInfo { prompt = await Dressed(ver.prompt, mGen?.garment), common = ver.common, negative_how = ver.negative_how, negative_own = ver.negative_own, seed = ver.seed, pose = ver.pose };
         return () =>
         {
             bool fresh = mLabel == "new", batch = mLabel == "several" || mLabel == "fresh"; if (who == "" && !fresh && !batch) mLabel = "";
             // a character that was chosen stays when the theme or rating changes: that is how they are mixed
-            string key = $"make:{mTheme}:{mRating}:{mLabel}{(fresh && mMan ? ":man" : "")}:{(mOutfit == "template" ? "template" : mOutfit == "picture" ? "picture:" + (mGen?.id ?? mVer) : c.outfit)}";
+            string key = $"make:{mTheme}:{mRating}:{mLabel}{(fresh && mMan ? ":man" : "")}:{(mOutfit == "template" ? "template" : mOutfit == "picture" ? "picture:" + (mGen?.id ?? mVer) : c.outfit)}{Worn}";
             // a new character keeps the look that was typed when the outfit changes
             void keepLook()
             {
-                if (!fresh || !forms.TryGetValue(key, out var f)) return; forms.Remove(key); if (mOutfit == "template") { mLook = null; return; }
+                if (!fresh || !forms.TryGetValue(key, out var f)) return; if (mOutfit == "template") { mLook = null; return; } forms.Remove(key);
                 var worn = new HashSet<string>(c.scene.Split(',').Select(x => x.Trim())); if (c.scene != "") mLook = string.Join(", ", f.prompt.Split(',').Select(x => x.Trim()).Where(x => x != "" && !worn.Contains(x)));
             }
             void moved() { keepLook(); mVer = null; mGen = null; mGot = ""; mOutfit = mOutfit == "template" ? mOutfit : "auto"; Render(); }
@@ -213,23 +212,28 @@ partial class Studio
             ComboBox themes = null; themes = Pick(Themes.Keys.Select(x => (x, x == home ? x + " (their own)" : x)).Concat(new[] { ("+new", "New theme...") }), mTheme, v => { if (v == "+new") { themes.SelectedIndex = Themes.Keys.ToList().IndexOf(mTheme); ThemeDialog(null, n => { mTheme = n; moved(); }); } else if (v != mTheme) { mTheme = v; moved(); } });
             string own = mTheme == "" ? "" : Themes[mTheme];
             var name = Box(mName, v => mName = v, "First and last name");
-            object form = batch ? Batch(mLabel == "fresh", kind) : mLabel == "" ? null : PromptForm(key, mOutfit == "picture" ? ver : new PromptInfo { prompt = fresh && mOutfit == "template" ? mMan ? templateMan : template : c.prompt, common = c.common }, "Generate", null, "", mTheme, mRating,
+            object form = batch ? Batch(mLabel == "fresh", kind) : mLabel == "" ? null : PromptForm(key, mOutfit == "picture" ? ver : new PromptInfo { prompt = start, common = c.common }, "Generate", null, "", mTheme, mRating,
                 () => fresh ? string.Join(", ", new[] { mName, mRating, mTheme, mJob }.Select(x => x.Replace(",", " "))) : c.label, fresh, who, who == "" ? null : Face(who), c);
             string called(Person p) => p.name + (string.IsNullOrEmpty(p.job) ? "" : ", " + p.job);
             var theme = Row(Field("Theme", themes, "The world the character is in. It decides the kind of clothes and poses, and adds its own words to the prompt."), Field("Rating", RatingPick(mRating, v => { if (v == mRating) return; mRating = v; moved(); }), "How revealing the picture is. It decides which outfits and poses are used, and the folder the picture is saved in."));
             bool ask = who == "" && !fresh && !batch; // nothing else matters until there is a character
             var side = Col(10, Join(H2("Create"), B("Import prompts", ImportPrompts, "", "Adds prompt files for a rating that you downloaded: a zip file, a folder or text files"), B("Prompts folder", () => Api.Do("/api/open-prompts"), "", "Opens the text files with the characters, themes and ratings, if you want to edit them yourself. The app picks up your changes when you come back")),
-                Tabs(batch ? "several" : fresh ? "new" : "one", kind, ("one", "Existing", "A character you already have, in a new picture"), ("new", "New", "Invent a character"), ("several", "Several", "Many pictures in one go")),
+                Tabs(batch ? "several" : fresh ? "new" : "one", kind, ("one", "Existing", "A character you already have, in a new picture"), ("new", "New", "Invent a character"), ("several", "Multi", "Many pictures in one go")),
                 batch ? null : H3(fresh ? "1. Name the character" : "1. Choose a character"),
-                batch || fresh ? null : People.Count == 0 ? (object)Soft("There are no characters in this library yet. Press New to invent one.") : Chosen(who, home, choose), ask && People.Count > 0 ? Soft("Then you choose the theme, rating and outfit.") : null,
+                batch || fresh ? null : People.Count == 0 ? (object)Soft("There are no characters in this library yet. Press New to invent one.") : Chosen(who, home, choose), ask && People.Count > 0 ? Soft(gWear != "" ? $"They will wear {garments.First(x => x.id == gWear).name}." : "Then you choose the theme, rating and outfit.") : null,
                 fresh ? SexTabs(man => { if (man == mMan) return; keepLook(); (mLook, mLookOther) = (mLookOther, mLook); mMan = man; mGot = ""; if (mOutfit != "template") mOutfit = "auto"; Render(); }) : null,
                 fresh ? Field("Name", Join(name, B("Random", async () => name.Text = (await Api.Get<Named>("/api/name" + (mMan ? "?man=1" : ""))).name, "", "A name that is not used yet"))) : null, fresh ? Field("Job or title (optional, only for the file name)", Box(mJob, v => mJob = v)) : null,
                 batch || ask ? null : H3("2. Choose a theme, rating and outfit"), batch || ask ? null : theme,
                 mTheme == "" || batch || ask || c.outfits.Count > 0 && !c.lent ? null : Soft(c.outfits.Count > 0 ? (c.lent ? $"This theme has no {Rated(mRating)} outfits yet, so its PG ones are used." : "") : "This theme has no outfits yet, so everyday clothes are used."),
                 mTheme == "" || batch || ask ? null : Join(own == "" ? Soft("This theme adds no words to the prompt yet.") : (FrameworkElement)Fold("themewords", "Words of the theme", "These are added to every prompt of this theme", false, Soft(own)), B("Edit theme", () => OpenRules("theme", mTheme), "", "Opens the clothes, actions and poses of this theme, and how often they are used"), B("Edit rating", () => OpenRules("rating", mRating), "", "Opens what this rating shows, and how often")),
                 mGen != null ? Soft("These are the settings of the tile you clicked. Change what you like and press Generate for a new one.") : mVer == null ? null : Based(mVer), mPlace == null || batch || ask ? null : Note(ForSheet() is Sheet goal ? $"For the sheet \"{goal.name}\". The first one you save takes the place of the old picture." : "This goes to Characters only: the place on the sheet is gone, or the sheet has another rating."),
-                who == "" && !fresh ? null : Field("Outfit and pose", Join(Pick((mVer != null || mGen != null ? new[] { ("picture", "As in this picture") } : new (string, string)[0]).Concat(c.own ? new[] { ("", "Their own outfit and pose") } : new (string, string)[0]).Concat(mineToo.Select(p => (p.name, "Their own outfit and pose" + p.name.Substring(who.Length)))).Concat((fresh ? new[] { ("template", "Write it myself") } : new (string, string)[0]).Concat(new[] { ("auto", "Generate automatically") }).Concat(lenders.Count == 0 ? new (string, string)[0] : new[] { ("random", mOutfit == "random" ? "Borrowed from " + c.outfit : "Borrow from a random character") }).Concat(lenders.OrderBy(p => p.name, StringComparer.CurrentCultureIgnoreCase).Select(p => (p.name, "Borrow from " + called(p))))), mOutfit, v => { keepLook(); mOutfit = v; mGot = ""; Render(); }, "Outfit and pose"),
-                    B("Another", () => { keepLook(); if (mOutfit != "random") mOutfit = "auto"; mGot = ""; Render(); }, "", "Makes another outfit and pose for this theme")), "Generate automatically puts together new clothes, an action, an expression and a pose, with the words of the theme and rating. In the Prompts tab you choose these words and how often they are used."),
+                who == "" && !fresh ? null : Field("Outfit", Join(OutfitPick((mVer != null || mGen != null) && mOutfit != "template" ? ("picture", "As in this picture") : mOutfit == "template" ? ("template", "As written in the prompt") : ("", ""), mOutfit, v => Run(async () =>
+                {
+                    keepLook(); string was = gWear; forms.TryGetValue(key, out var old); gWear = v.StartsWith("g:") ? v.Substring(2) : ""; if (gWear == "") mOutfit = v;
+                    if (mOutfit == "template" && old != null) { old.prompt = gWear == "" ? old.prompt : await Dressed(old.prompt, was); forms[$"make:{mTheme}:{mRating}:new{(mMan ? ":man" : "")}:template{Worn}"] = old; }
+                    Render();
+                })),
+                    B("Another", () => { keepLook(); mOutfit = "auto"; mGot = ""; Render(); }, "", "Makes another automatic outfit and pose. With a saved outfit, only the pose and expression change")), "Automatic makes an outfit that fits the theme and rating. Or choose one you saved on the Outfits tab. The pose and expression are always made automatically, unless you change the prompt."),
                 form);
             Put(Keep(side, "create:" + (batch || fresh ? mLabel : "one")), 400, jobsBox, null, 0, true); DrawJobs();
         };
@@ -276,7 +280,7 @@ partial class Studio
     }
     // what the batch form remembers
     string mExtra = "", mVary = "", mStand = "same", mNames = "", mHow = "5", mBase = "", mNegHow = "", mNegOwn = ""; bool mFine; List<PoseRow> mPoses = new List<PoseRow>();
-    readonly HashSet<string> mOpen = new HashSet<string>(); string mPick = "5"; readonly HashSet<string> mThemes = new HashSet<string>(), mRatings = new HashSet<string>(), mInto = new HashSet<string>(); bool mOwn = true; string mWear = "auto", mWearNew = "auto"; // mMany: names; mThemes: for new characters, mInto: for those from the list
+    readonly HashSet<string> mOpen = new HashSet<string>(); string mPick = "5"; readonly HashSet<string> mThemes = new HashSet<string>(), mRatings = new HashSet<string>(), mInto = new HashSet<string>(); bool mOwn = true; // mMany: names; mThemes: for new characters, mInto: for those from the list
     /// Many pictures in one go: characters from the lists, or new ones, mixed with the ticked themes and rating folders. Every variation is made for every character
     FrameworkElement Batch(bool fresh, Action<string> kind)
     {
@@ -287,7 +291,7 @@ partial class Studio
         void total()
         {
             var of = into.Concat(!fresh && mOwn ? groups.Where(g => ticked(g.rows) > 0).Select(g => g.home) : new string[0]).Distinct().OrderBy(x => x).ToArray(); if (string.Join("|", of) != backFor) { backFor = string.Join("|", of); back.Content = BackField(of); } // with several themes only what fits them all
-            int p = people(), v = Math.Max(1, lines(mVary).Count), t = into.Count + (!fresh && mOwn ? 1 : 0), k = mRatings.Count, pairs = fresh ? p * t : groups.Sum(g => ticked(g.rows) * (into.Count + (mOwn && !into.Contains(g.home) ? 1 : 0))), all = pairs * k * v * each(); foreach (var g in groups) g.box.Header = $"{g.home}: {ticked(g.rows)} of {g.rows.Count} ticked";
+            int p = people(), v = Math.Max(1, lines(mVary).Count), t = into.Count + (!fresh && mOwn ? 1 : 0), k = mRatings.Count, pairs = fresh ? p * t : groups.Sum(g => ticked(g.rows) * (into.Count + (mOwn && !into.Contains(g.home) ? 1 : 0))), all = pairs * k * v * each() * (mTurns ? 1 : Math.Max(1, mSuits.Count)); foreach (var g in groups) g.box.Header = $"{g.home}: {ticked(g.rows)} of {g.rows.Count} ticked";
             count.Text = t == 0 ? "Tick at least one theme." : k == 0 ? "Tick at least one rating." : p == 0 ? fresh ? "Add names for the new characters." : "Tick the characters to make." : Many(p, "character") + (pairs == p ? "" : pairs == p * t ? $" x {t} themes" : $", {pairs} combinations with themes") + (k > 1 ? $" x {k} ratings" : "") + (v > 1 ? $" x {v} variations" : "") + (each() > 1 ? $" x {each()} of each" : "") + " = " + Many(all, "picture") + (all > 100 ? ". The most is 100." : ""); go.IsEnabled = Ready && all > 0 && all <= 100;
         }
         void fill()
@@ -312,14 +316,14 @@ partial class Studio
         }
         void random() { int n = (int)Read(mPick, "How many at random", 1, 100); var dice = new Random(); var from = groups.Where(g => g.box.IsExpanded).ToList(); if (from.Count == 0) from = groups; mMany.Clear(); foreach (var r in from.SelectMany(g => g.rows).OrderBy(x => dice.Next()).Take(n)) mMany.Add(r.name); fill(); }
         List<Pose> poses() => mStand == "ready" ? PoseBoard.Ready.Select(x => x.pose()).ToList() : mStand == "mine" ? mPoses.Select(x => x.pose).ToList() : null;
-        go = Fit(new Button { Content = Ready ? "Generate" : "Engine is starting", Style = (Style)Application.Current.Resources["main"] }, "Engine is starting");
+        go = Fit(new Button { Content = Ready ? "Generate" : "Engine is starting", Style = (Style)Application.Current.Resources["main"] }, "Engine is starting"); go.ToolTip = "Makes all these pictures. The line above shows how many"; 
         go.Click += (s, e) => Run(async () =>
         {
             go.IsEnabled = false;
             try
             {
                 if (mStand == "mine") { mPoses = await Api.Get<List<PoseRow>>("/api/poses"); if (mPoses.Count == 0) throw new Problem("You have no saved poses yet. Save one with \"Save pose\" or \"Set a pose\", or choose the ready-made ones."); }
-                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = fresh ? mWearNew : mWear, names = fresh ? lines(mNames) : null, man = fresh && mMan, prompt = fresh ? mBase : "", extra = mExtra, negative_how = mNegHow, negative_own = mNegOwn, garment = gWear, reference = gRef, variations = lines(mVary), face = FaceLevel, clothes = SameClothes, shape = Shape, scene = SceneText(), crop = Crop, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
+                await Api.Post<Started>("/api/generate", new { people = fresh ? null : groups.SelectMany(g => g.rows).Where(r => mMany.Contains(r.name)).Select(r => r.name).ToList(), themes = themes(), ratings = ratings(), own_theme = !fresh && mOwn, outfit = "auto", names = fresh ? lines(mNames) : null, man = fresh && mMan, prompt = fresh ? mBase : "", extra = mExtra, negative_how = mNegHow, negative_own = mNegOwn, garments = mSuits.ToList(), garment_turns = mTurns, reference = gRef, variations = lines(mVary), face = FaceLevel, clothes = SameClothes, shape = Shape, scene = SceneText(), crop = Crop, pose = mStand == "same" ? mPose : null, poses = poses(), count = (int)Read(mEach, "How many of each", 1, 20) }); await Poll();
             }
             finally { total(); }
         });
@@ -340,9 +344,9 @@ partial class Studio
         foreach (var n in Ratings) { var t = Tick(Rated(n), mRatings.Contains(n), on => { if (on) mRatings.Add(n); else mRatings.Remove(n); changed(); }); AutomationProperties.SetName(t, "Rating " + n); t.Margin = new Thickness(0, 3, 16, 3); tickR.Children.Add(t); }
         boxes(); var sets = Col(10, Field("Themes", Framed(tickT, 150)), Bar(B("All themes", () => { into.UnionWith(Themes.Keys); boxes(); changed(); }), B("No themes", () => { into.Clear(); mOwn = false; boxes(); changed(); })), Field("Ratings", tickR));
         var vary = Area(mVary, 3, v => { mVary = v; total(); }, "red dress\nblue dress, holding umbrella");
-        var fine = new Expander { Header = "More options: face, clothes, shape, poses, variations", IsExpanded = mFine, Content = Col(10, FaceField(fresh ? "" : null, null), ClothesField(null, false), ShapeField(), Field("Outfit and pose", fresh ? Pick(new[] { ("auto", "Generate automatically"), ("random", "Borrow from a random character"), ("", "Only what I wrote above") }, mWearNew, v => mWearNew = v) : Pick(new[] { ("auto", "Generate automatically"), ("", "Their own outfit; generated in other themes"), ("random", "Borrow from a random character") }, mWear, v => mWear = v)), Field("Add to every prompt", Area(mExtra, 2, v => mExtra = v, "For example: winter coat, scarf")), Field("Variations, one per line", vary, "Every character is made once for each line. Write what should differ, such as another colour."),
+        var fine = new Expander { Header = "More options: face, outfit, shape, poses, variations", IsExpanded = mFine, Content = Col(10, FaceField(fresh ? "" : null, null), ClothesField(null, false), ShapeField(), Field("Add to every prompt", Area(mExtra, 2, v => mExtra = v, "For example: winter coat, scarf")), Field("Variations, one per line", vary, "Every character is made once for each line. Write what should differ, such as another colour."),
             Field("Poses", Pick(new[] { ("same", "The same for every picture"), ("ready", "Take turns with the ready-made poses"), ("mine", "Take turns with my saved poses") }, mStand, v => { mStand = v; stand.Visibility = v == "same" ? Visibility.Visible : Visibility.Collapsed; })), stand) }; fine.Expanded += (s, e) => mFine = true; fine.Collapsed += (s, e) => mFine = false;
-        var view = Col(10, H3("1. Choose who"), Tabs(fresh ? "fresh" : "several", kind, ("several", "My characters", "Tick characters you already have"), ("fresh", "New ones", "Invent several characters at once")), top, H3("2. Choose themes and ratings"), sets, Soft("Each character is made in every theme and rating you tick."), H3("3. Options"), Field("Pictures of each", Box(mEach, v => { mEach = v; total(); })), back, WearField(), ReferenceField(), NegativeField(mNegHow, mNegOwn, (h, o) => { mNegHow = h; mNegOwn = o; }), fine, count, Bar(go)); if (fresh) total(); else load(); return view;
+        var view = Col(10, H3("1. Choose who"), Tabs(fresh ? "fresh" : "several", kind, ("several", "My characters", "Tick characters you already have"), ("fresh", "New ones", "Invent several characters at once")), top, H3("2. Choose themes, ratings and outfits"), sets, Soft("Each character is made in every theme and rating you tick."), OutfitTicks(total), H3("3. Options"), Field("Pictures of each", Box(mEach, v => { mEach = v; total(); })), back, ReferenceField(), NegativeField(mNegHow, mNegOwn, (h, o) => { mNegHow = h; mNegOwn = o; }), fine, count, Bar(go)); if (fresh) total(); else load(); return view;
     }
     static Border Framed(FrameworkElement inside, double high) => new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Child = new ScrollViewer { MaxHeight = high, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = inside, Padding = new Thickness(10, 6, 4, 6) } };
     /// Pictures that were saved stay on the page until they are closed. job -> where it is now

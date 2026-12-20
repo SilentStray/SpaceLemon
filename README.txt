@@ -40,18 +40,17 @@ Create   Make new characters, one or several at once. They go into Characters wh
          Start with who you want to draw, at the top:
            Existing   click the card to see all characters with their faces. Search by name, theme, or only those with a picture
            New        invent a character
-           Several    many pictures in one go
+           Multi      many pictures in one go
          Men: New, then Man. They have looks, outfits and poses of their own, and their own files: "02_fantasy (men).txt". What
          makes somebody a man are the words adult man in the look. Their outfits are for PG; other ratings use the same ones.
          Then choose the theme, rating and outfit. Any of them go together. When you choose a character, their own theme is chosen
          too. If you had chosen another theme, that one stays. New characters
          that you keep join the lists, so you can mix them too.
-         Outfit and pose:
-           Generate automatically          new clothes, an action, an expression and a pose, from the words of the Prompts tab.
-                                           "Another" makes a different one
-           Their own outfit and pose       what was written for this character
-           Borrow from ...                 the outfit of another character, as it is
-           Write it myself                 for new characters: starts from your template
+         Outfit:
+           Automatic          an outfit that fits the theme and rating, from the words of the Prompts tab.
+                              "Another" makes a different one
+           a saved outfit     one you made on the Outfits tab. Its words appear in the prompt
+           The pose and expression are made automatically. Change them in the prompt, or use Set a pose.
          The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.
@@ -66,10 +65,9 @@ Create   Make new characters, one or several at once. They go into Characters wh
          Import prompts (top of Create) adds prompt files for other ratings: a zip file, a folder or
          text files. You see what is in it first. Your own lines stay, unless you choose to replace them;
          then the old files go to data\removed.
-         A character can be in a list more than once, each time with another outfit. You choose which under Outfit and pose.
          Pictures keep their rating in Characters, also when its prompts folder is gone.
          "Prompts folder" opens the folder with all of this. The app sees your changes when you come back.
-         Several, with My characters or New ones: make many pictures in one go, up to 100, in every ticked theme and
+         Multi, with My characters or New ones: make many pictures in one go, up to 100, in every ticked theme and
          rating. Each character looks the same in all of them. "The theme they belong to" is the one they come from.
          "Pick at random" ticks some for you. New characters can get
          random names. Leave "Prompt for all of them" empty, and everybody gets a random look and a new outfit. {red|blue|black} in a prompt picks one at random. More options: tags for every prompt, variations
@@ -86,7 +84,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
          Clothes: the first picture of a character in a theme, also a draft, is the guide for the next ones in that
          theme: they wear the same clothes, in other poses and ratings. In a batch the others wait for the first draft. A picture
          guides its own rating and more explicit ones, never a milder one. For other clothes, change them in the prompt, choose
-         "Different clothes each time", or press "Use these clothes" on a character on a sheet. If you discard the first draft, the
+         "A new one each time", or press "Use this outfit" on a character on a sheet. If you discard the first draft, the
          next one becomes the guide.
          "Retry", on the tile of a picture that is being drawn, stops it and starts it again at once with a new seed. Use it when
          the live preview does not look right. After Finish, "Stop" brings the draft back. On a finished picture "Retry" throws it
@@ -103,7 +101,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
          (upper body, close-up, portrait), and completes or redraws a character that is still cut off. With a background it
          is always off, and the app cannot check whether something is cut off, so look at the draft.
          Shape: Automatic follows the pose. Portrait and Landscape make every new picture upright or wide. Landscape suits lying,
-         sitting and wide poses. "Several" has it under More options.
+         sitting and wide poses. "Multi" has it under More options.
          A character that is cut off a little gets the missing part added, and the rest of the picture stays as it is. If more
          is missing, it is drawn again by itself, up to 5 times, on another shape or a slightly larger page (up to 3 times
          when you chose the shape or a pose). The best one is used, in the normal size. Not while cropping is allowed, and not for "This picture, with changes".
@@ -180,10 +178,11 @@ The bar at the bottom of the window shows how busy the processor (CPU), memory (
          "Make it better" draws a Quick animation again in High or Best with the same movement. In a sequence, one movement can
          be made again. "Export as video" makes an MP4 or GIF.
 
-Clothes  Make clothes by themselves: describe them, or let a theme invent them. Save the ones you like. In Create, "Wear"
-         dresses any character in them; they take the place of the clothes in the prompt.
-         Reference, in Create: new pictures follow the clothes, or the style and colours, of a picture you choose. The face
-         and hair are never copied. Describe the clothes in words too, that works much better.
+Outfits  Make outfits by themselves: describe one, or let a theme invent it. Save the ones you like. Choose one in Create,
+         under Outfit, to dress any character in it. In Multi you can tick more than one: everybody in every
+         outfit, or take turns.
+         Reference, in Create: new pictures follow the outfit, or the style and colours, of a picture you choose. The face
+         and hair are never copied. Describe the outfit in words too, that works much better.
 
 Wallpaper  Draws a saved character with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
@@ -222,9 +221,9 @@ Where things are
   data\detailers.json   the detailers
   data\poses\           the poses you saved
   data\faces\           the faces that were drawn first for new characters
-  data\wardrobe\        the clothes you made on the Clothes tab
+  data\wardrobe\        the outfits you made on the Outfits tab
   data\references\      the last reference pictures you used
-  data\clothes.json     the pictures you chose with "Use these clothes"
+  data\clothes.json     the pictures you chose with "Use this outfit"
   data\faces.json       the faces you chose with "Use this face"
   data\libraries\       characters, sheets, chosen faces and clothes, and removed pictures of the libraries you made
   data\strips\          small copies of animations for the window. They are made again if you delete them

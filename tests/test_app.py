@@ -905,6 +905,28 @@ class Wardrobe(unittest.TestCase):
         self.assertEqual(got, "red hair, blue eyes, smile, standing, green cloak, brown boots")
         self.assertEqual(wardrobe.undressed("1girl, {prompt}, (explorer:1.3), (hat, gloves:1.2), leather boots, earth tones"), "1girl, {prompt}, (explorer:1.3), earth tones")
 
+    def test_switching_outfits(self):
+        self.assertEqual(wardrobe.put_on("red hair, smile, blue coat, gold buttons", "red kimono", "blue coat, gold buttons"), "red hair, smile, red kimono")
+        self.assertEqual(wardrobe.put_on("red hair, blue coat, gold buttons", "blue coat, gold buttons"), "red hair, blue coat, gold buttons")
+
+    def test_saved_outfits_do_not_guide_automatic_ones(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.png")
+            Image.new("RGB", (9, 9)).save(p)
+            j = {"id": "a", "title": "Zed Quill", "theme": "gothic", "rating": "sfw", "status": "review", "made": 1, "prompt": "red hair, blue coat, boots"}
+            found = lambda **more: len(wear.guides("Zed Quill", "gothic", [{**j, **more}], lambda _: p))
+            self.assertEqual((found(), found(garment="x"), found(ref={"use": "both"}), found(ref={"use": "style"})), (1, 0, 0, 1))
+
+    def test_outfit_counts_for_more(self):
+        self.assertEqual(wardrobe.stress("red hair, blue coat, boots, smile", "blue coat, boots"), "red hair, (blue coat, boots:1.15), smile")
+        self.assertEqual(wardrobe.stress("red hair, green coat", "blue coat"), "red hair, green coat")
+
+    def test_who_wears_what(self):
+        who, a, b = ["Ada", "Bea", "Ada", "Bea", "Cleo"], {"id": "a"}, {"id": "b"}
+        self.assertEqual(wardrobe.share(who, [a, b], True), [(0, a), (1, b), (2, a), (3, b), (4, a)])
+        self.assertEqual(wardrobe.share(who[:2], [None, b], False), [(0, None), (0, b), (1, None), (1, b)])
+        self.assertEqual(wardrobe.share(who[:2], [], False), [(0, None), (1, None)])
+
     def test_keep_change_remove(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "a.png")

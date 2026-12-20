@@ -17,8 +17,8 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Create characters.** Choose a character, or invent a new one, a woman or a man. Put them in any of 40 themes, from fantasy to feudal Japan, Halloween and motorsport. The app writes the outfit and pose for you, and you can change every word.
 - **Keep them the same person.** New pictures follow the face and clothes of the character.
 - **Add a background.** Keep the character cut out, or have them drawn in a complete scene. Every theme has its own backgrounds.
-- **Make clothes.** Describe an outfit, or let a theme invent one. Save it, and dress any character in it.
-- **Follow a reference picture.** New pictures take over the clothes, or the style and colours, of a picture you choose.
+- **Make outfits.** Describe one, or let a theme invent it. Save it, and dress any character in it.
+- **Follow a reference picture.** New pictures take over the outfit, or the style and colours, of a picture you choose.
 - **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels. Use a saved picture exactly as it is, and the app draws the scene around it.
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
 - **Repair and edit.** Redraw a hand, change a pose, remove leftover background, erase or paint an area with the magic wand, or crop.
@@ -87,11 +87,11 @@ Each word is in one of five columns: **Always**, **Regularly**, **Normal**, **Ra
 
 Press **New theme** or **New rating** to make your own. It starts as a copy of one you have. Changes are saved at once, **Undo** takes them back, and **Start again** puts back what came with the app.
 
-## Making clothes
+## Making outfits
 
-Open **Clothes**, describe an outfit such as `blue sailor coat, gold buttons, white trousers, brown boots`, and press **Draw clothes**. Save the drawing you like, and press **Use in Create** to dress a character in it. It works for several characters at once too.
+Open **Outfits**, describe an outfit such as `blue sailor coat, gold buttons, white trousers, brown boots`, and press **Draw outfit**. Save the drawing you like, and press **Use in Create** to dress a character in it. Or choose it in Create, under **Outfit**. In **Multi** you can tick more than one outfit, for many characters at once.
 
-![The Clothes screen](docs/clothes.png)
+![The Outfits screen](docs/outfits.png)
 
 ## Adding prompt files for other ratings
 

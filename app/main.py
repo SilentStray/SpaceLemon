@@ -472,6 +472,10 @@ async def mixed(request):
     q = request.query
     out = await work(mix.mix, q.get("name", ""), q.get("theme", ""), q.get("rating", "sfw"), q.get("outfit", ""), q.get("text", ""), q.get("whole") == "1")
     who = q.get("name") or q.get("called") or ""
+    if q.get("garment"):
+        words = (await work(wardrobe.find, q["garment"]))["words"]
+        out.update(prompt=wardrobe.put_on(out["prompt"], words), scene=wardrobe.put_on(out["scene"], words))
+        return web.json_response(out)
     got = await work(E.guide, who, q.get("theme", "")) if who and store.settings()["clothes"] else []
     if got:  # the clothes of the first picture; the rest of the outfit gives expression and pose
         g = got[0]
@@ -536,6 +540,14 @@ async def clothes_kept(request):
 async def clothes_invent(request):
     q = request.query
     return web.json_response({"words": await work(wardrobe.invent, q.get("theme", ""), q.get("man") == "1", q.get("seed", "1")[:20])})
+
+
+@routes.post("/api/wardrobe/wear")
+async def wear_garment(request):
+    """A prompt in a saved outfit. was: the outfit it had."""
+    r = await request.json()
+    was = next((x["words"] for x in await work(wardrobe.rows) if x["id"] == r.get("was")), "")
+    return web.json_response({"words": wardrobe.put_on(str(r.get("text") or ""), (await work(wardrobe.find, r.get("id")))["words"], was)})
 
 
 @routes.post("/api/wardrobe/{what:make|change|remove}")
@@ -847,7 +859,7 @@ async def keep(request):
 async def keep_job(j, r):
     if j.get("kind") == "wear":
         if j["status"] != "review":
-            raise store.Problem("These clothes are not finished yet.")
+            raise store.Problem("This outfit is not finished yet.")
         x = await work(wardrobe.keep, j, E.draft(j))
         await work(E.forget, j)
         return {"f": x["id"], "note": ""}
@@ -877,6 +889,8 @@ async def keep_job(j, r):
         meta["shape"] = j["shape"]
     if j.get("scene"):
         meta["scene"] = j["scene"]
+    if wear.borrowed(j):
+        meta["borrowed"] = True
     new = await work(store.add_to_library, E.draft(j), j["stem"], j["theme"], j["rating"], meta)
     await make_head(new)
     if not j["old"] and r.get("replaces"):  # made in Create for a place on a sheet
@@ -977,7 +991,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene") if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "borrowed") if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)
