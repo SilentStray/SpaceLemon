@@ -16,7 +16,7 @@ partial class Studio
             DockPanel.SetDock(dot, Dock.Left); return new DockPanel { Children = { dot, Col(2, T(what, "text", 14, true), Soft(how)) } };
         }
         return new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(20, 18, 20, 18), MaxWidth = 620, HorizontalAlignment = HorizontalAlignment.Left, Child = Col(14, H2("How to make a character"),
-            step(1, "Choose who you want to draw", "On the left. Existing: someone you already have. New: invent one. Then choose a theme, rating and outfit."),
+            step(1, "Choose who you want to draw", "On the left. Existing: someone you already have. New: invent one and describe how they look. Then choose a theme, rating and outfit."),
             step(2, "Press Generate", "The app fills in an outfit, expression and pose. Change the words first if you like."),
             step(3, Review ? "Check the draft" : "Wait for the picture", Review ? "It appears here. Press Finish if you like it, or Regenerate to draw it again." : "It appears here when it is finished. Switch on \"Review drafts\" at the top to check a quick draft first."),
             step(4, "Save it to Characters", "Only saved pictures are kept. They are used as the example for the next pictures of this character."),
@@ -36,6 +36,7 @@ partial class Studio
         ("create", "Create", new[] {
             ("Existing, New or Multi", "Start with who you want to draw. Existing: click the card to see all characters with their faces, and search by name or theme. New: invent a character, a woman or a man. Multi: many pictures in one go."),
             ("Character, theme, rating", "A picture is a mix of these three. The theme gives the kind of clothes and poses. The rating says how revealing it is. The character decides the face, hair and body. Any character can go into any theme. When you choose a character, their own theme is chosen too; it says \"their own\" in the list. If you had chosen another theme, it stays."),
+            ("How a new character looks", "That is up to you: the box starts empty, and Generate works once something is in it. Write hair, eyes, skin and build. Or press Random look, and change what you like. Clothes and pose come from the theme or the outfit you choose; you see them under Outfit and pose in words."),
             ("Ratings", "PG: clothed. PG13: moderate nudity, such as topless. R and 18+: explicit; their prompt files are a separate download. These are the app's own names, not film ratings: everything from PG13 up is for adults only. In folders and file names they are called sfw, nsfw, nsfw+ and nsfw++."),
             ("More ratings", "The app comes with PG and PG13. In the Prompts tab you make your own. Or press Import prompts at the top of Create to add prompt files for others, such as a zip file you downloaded. The app shows what is in it first. Your own lines stay, unless you choose to replace them."),
             ("Men", "Press New, then Man. Men have their own looks, outfits and poses, and can go into any theme. Most themes also have some ready-made men: Existing, click the card and choose Men at the top. Their outfits are written for PG; other ratings use the same ones. In a prompt, the words adult man tell the app that it is a man."),

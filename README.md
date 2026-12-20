@@ -61,7 +61,7 @@ The app never downloads anything before you say yes. It shows the website and li
 
 ## Your first character
 
-1. In **Create**, click **Choose a character** and pick one from the list. Or press **New** to invent one.
+1. In **Create**, click **Choose a character** and pick one from the list. Or press **New** to invent one: describe how they look, or press the dice button for a random look.
 2. Choose a theme, such as *fantasy*, and the rating *PG*.
 3. Press **Generate**. A quick draft appears.
 4. Like it? Press **Finish**. Not quite? Press the round arrow for another one.

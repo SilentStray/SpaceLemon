@@ -145,7 +145,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "garment", "ref", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"],
@@ -464,6 +464,17 @@ async def save_look(request):
     r = await request.json()
     look, out = await work(mix.save_look, str(r.get("name") or ""), r.get("look"))
     return web.json_response({"look": look, "out": out})
+
+
+@routes.get("/api/random-look")
+async def random_look(request):
+    """A random look for a new character: hair, eyes, skin and build. No clothes."""
+    return web.json_response({"look": store.choose(store.LOOK_MAN if request.query.get("man") == "1" else store.LOOK)})
+
+
+@routes.post("/api/look-of")
+async def look_of(request):
+    return web.json_response({"look": await work(mix.look_of, (await request.json()).get("text"))})
 
 
 @routes.get("/api/mix")

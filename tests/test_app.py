@@ -887,6 +887,19 @@ class AnimationLoras(unittest.TestCase):
             loras.files = old
 
 
+class Looks(unittest.TestCase):
+    def test_random_look_has_no_clothes_or_pose(self):
+        for look, man in ((store.LOOK, False), (store.LOOK_MAN, True)):
+            for _ in range(60):
+                x = store.choose(look)
+                self.assertNotIn("{", x)
+                self.assertEqual(set(x.split(', ')) - set(mix.look_of(x).split(', ')) - {'hairclip', 'hair ribbon', 'earrings', 'glasses', 'stud earrings'}, set())
+                self.assertEqual(store.man(x), man)
+
+    def test_look_of_a_whole_prompt(self):
+        self.assertEqual(mix.look_of("{name}, black hair, green eyes, smile, red jacket, boots, standing"), "black hair, green eyes")
+
+
 class Wardrobe(unittest.TestCase):
     def test_words(self):
         self.assertEqual(wardrobe.tags("red_kimono, gold obi, red kimono"), ["red kimono", "gold obi"])

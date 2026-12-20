@@ -198,7 +198,8 @@ Advanced  Another model instead of WAI Illustrious v16.0, which the app is desig
          LoRAs for animations have their own list. They must be made for Wan 2.2 I2V 14B (Wan 2.1 14B often works too). Two files
          with high and low in their names are used as one. They count for new animations, at most 3 at a time.
 
-Prompts take booru tags (long_hair, blue_eyes) and suggest them while you type. New characters start from your template.
+Prompts take booru tags (long_hair, blue_eyes) and suggest them while you type. The look of a new character starts empty:
+describe it, or press Random look. Generate works once there is a description.
 Mouse wheel: zooms in the Edit screen and in the whole picture. Drag to move.
 Folders (top): opens the folders for models, LoRAs and detector files. Press the refresh button in Advanced after adding files.
 

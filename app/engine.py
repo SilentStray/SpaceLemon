@@ -700,6 +700,10 @@ class Engine:
             name, title = store.slug(parts[0]), store.slug(parts[3]).lower() if len(parts) > 3 else ""
             if not theme or not name:
                 raise store.Problem("Give the character a name and a theme first.")
+            if "look" in r:  # a new character: how she looks is up to the person. The rest is the outfit and the pose
+                if not str(r["look"] or "").strip(" ,\n"):
+                    raise store.Problem("Describe how the character looks first, or press Random look.")
+                texts[0] = mix.join(str(r["look"]), texts[0])
             texts[0] = texts[0].replace("{name}", parts[0])
             if r.get("man") and not store.man(texts[0]) and texts[0].strip():  # the form is set to a man
                 texts[0] = "adult man, male focus, " + texts[0]
@@ -774,7 +778,7 @@ class Engine:
                 first = random.randrange(1, 2 ** 48) if seed is None else seed
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n, "negative_how": how, "negative_own": own if how else "",
-                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
+                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "look": str(r.get("look") or "") if r.get("label") and r.get("look") not in (None, "-") else "", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
                  "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene,
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             if old and r.get("auto") in ("new", "replace"):  # goes into the library by itself

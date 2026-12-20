@@ -573,8 +573,15 @@ partial class Studio : Window
             Bar(B(fresh ? "Create theme" : "Save", async () => { var r = await Api.Post<Named>("/api/themes", new { name, prompt = text, @new = fresh }); foreach (var k in forms.Keys.Where(k => k.StartsWith($"make:{r.name}:")).ToList()) forms.Remove(k); await LoadThemes(); d.Close(); done(r.name); Toast(fresh ? $"The theme {r.name} is ready." : "Saved. New pictures in this theme use it."); }, "main"), B("Cancel", () => d.Close())))).ShowDialog();
     }
 
-    /// Asks before a template replaces words the person wrote
-    bool MayReplace(string t) => string.IsNullOrWhiteSpace(t) || t == template || t == standard || Dialog.Sure("Replace the prompt you wrote with the template?", "Replace");
+    string lastLook = ""; // the random look that was filled in last
+    /// How a new character looks: empty, because that is up to the person
+    FrameworkElement LookBox(Action changed)
+    {
+        var t = Area(mLook, 4, x => { mLook = x; changed(); }, "Hair, eyes, skin, build. For example: long red hair, green eyes, freckles, curvy"); AutomationProperties.SetName(t, "How the character looks");
+        bool may() => string.IsNullOrWhiteSpace(mLook) || mLook == lastLook || Dialog.Sure("Replace the look you wrote?", "Replace");
+        return Col(8, t, Bar(B("Random look", async () => { if (!may()) return; string x = (await Api.Get<Named>("/api/random-look?man=" + (mMan ? 1 : 0))).look; lastLook = x; t.Text = x; }, "", "Makes up a look: hair, eyes, skin and build. Press it again for another one. You can change the words"),
+            B("Save as my template", async () => { var x = (await Api.Post<Named>("/api/template", new { text = mLook, man = mMan })).template; if (mMan) templateMan = x; else template = x; Toast("Saved as your template."); }, "plain", "Keeps this look, so you can fill it in again later"), B("Load my template", async () => { if (may()) t.Text = (await Api.Post<Named>("/api/look-of", new { text = mMan ? templateMan : template })).look; }, "plain")));
+    }
     /// A draft waiting for a decision: finish it, or draw it again
     FrameworkElement Review1(Job j) => Col(Look(Draft(j), j.title + " (draft)"), Soft("Quick draft. Finish adds detail, enlarges it and removes the background."), string.IsNullOrEmpty(j.error) ? null : Note(j.error, "bad"), string.IsNullOrEmpty(j.warn) ? null : Note(j.warn),
         !j.own_face ? null : Bar(Look($"/img/face/{j.id}?v={j.seed}", j.title + " (face)", 64), B("New face", async () => { await Act(j.id, "again", new { face = true }); ticks.Remove(j.id); await Refresh(); }, "", "Draws another face, and then every draft of this character again. Regenerate keeps this face")),
@@ -586,7 +593,9 @@ partial class Studio : Window
     {
         if (!forms.TryGetValue(key, out var v)) forms[key] = v = new Form { prompt = p.prompt ?? "", common = p.common ?? "", how = p.negative_how ?? "", own = p.negative_own ?? "", rating = rating ?? "", pose = p.pose, first = p.prompt ?? "" };
         if (old == null && v.prompt == v.first && v.first != (p.prompt ?? "")) v.prompt = v.first = p.prompt ?? "";  // nothing was typed yet, and the clothes are known now
-        bool isOld = old != null; TextBox seed = Box(v.seed, x => v.seed = x);
+        bool isOld = old != null, parts = fresh && mOutfit != "template"; Button make = null; TextBlock missing = Soft("Describe how the character looks first, or press the Random look button."); // parts: a new character, with a box for the look
+        void hint() { bool none = parts && string.IsNullOrWhiteSpace(mLook); make.IsEnabled = Ready && !none; missing.Visibility = none ? Visibility.Visible : Visibility.Collapsed; }
+        TextBox seed = Box(v.seed, x => v.seed = x);
         var amount = Field("How much to change: 0.3 a little, 0.5 clearly, 0.7 a lot", Box(v.amount, x => v.amount = x)); amount.Visibility = v.mode == "redraw" ? Visibility.Visible : Visibility.Collapsed;
         var stand = PoseField(() => v.pose, x => v.pose = x, old); stand.Visibility = v.mode == "redraw" ? Visibility.Collapsed : Visibility.Visible;
         var shape = ShapeField(); shape.Visibility = stand.Visibility; var back = BackField(string.IsNullOrEmpty(theme) ? new string[0] : new[] { theme }); back.Visibility = stand.Visibility;
@@ -594,17 +603,17 @@ partial class Studio : Window
         var begin = !isOld ? null : Line("Start from", Pick(new[] { ("new", "Scratch: a new picture"), ("redraw", "This picture, with changes") }, v.mode, x => { v.mode = x; amount.Visibility = x == "redraw" ? Visibility.Visible : Visibility.Collapsed; back.Visibility = shape.Visibility = stand.Visibility = x == "redraw" ? Visibility.Collapsed : Visibility.Visible; }, "Start from"));
         var more = new Expander { Header = isOld ? "More options" : "Advanced: seed, shared prompt", IsExpanded = v.open, Content = Col(isOld ? FaceField(faceName ?? "", faceImg) : null, isOld ? begin : null, isOld ? amount : null, isOld ? back : null, isOld ? shape : null, isOld ? stand : null, Field("Seed (empty: random)", seed, "The number behind the randomness. The same seed and prompt give the same picture. Leave it empty for something new."), p.seed != null ? Bar(B($"Use this picture's seed ({p.seed})", () => seed.Text = p.seed.ToString(), "plain")) : null, Field("Shared prompt", Area(v.common, 4, x => v.common = x), "Added to every picture with this rating: the drawing style and the background. {prompt} marks where the prompt above goes."), isOld ? NegativeField(v.how, v.own, (h, o) => { v.how = h; v.own = o; }) : null, extra) };
         more.Expanded += (s, e) => v.open = true; more.Collapsed += (s, e) => v.open = false;
-        return Col(10, p.source == "none" ? Note("This picture has no saved prompt. Write one to make a new version.") : null, isOld ? null : H3(fresh ? "3. Describe the character" : "3. Check the prompt"), Fold("prompt", "Prompt", "Short words separated by commas: hair, eyes, clothes, expression, pose. Suggestions appear while you type.", string.IsNullOrWhiteSpace(v.prompt), Area(v.prompt, 5, x => v.prompt = x),
-                fresh ? Bar(B("Save as my template", async () => { var t = (await Api.Post<Named>("/api/template", new { text = v.prompt, man = mMan })).template; if (mMan) templateMan = t; else template = t; Toast("Saved as your template."); }, "plain", "New characters start with this prompt from now on"), B("Load my template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? templateMan : template; Render(); } }, "plain"), B("Load standard template", () => { if (MayReplace(v.prompt)) { v.prompt = mMan ? standardMan : standard; Render(); } }, "plain")) : null),
+        var all = Col(10, p.source == "none" ? Note("This picture has no saved prompt. Write one to make a new version.") : null, isOld ? null : H3(fresh ? "3. Describe the character" : "3. Check the prompt"), parts ? LookBox(() => hint()) : null,
+                Fold(parts ? "scene" : "prompt", parts ? "Outfit and pose in words" : "Prompt", parts ? "What the theme, rating and outfit add: clothes, what the character does, expression and pose. You can change it." : "Short words separated by commas: hair, eyes, clothes, expression, pose. Suggestions appear while you type.", !parts && string.IsNullOrWhiteSpace(v.prompt), Area(v.prompt, 5, x => v.prompt = x)),
             isOld ? null : H3("4. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld || gWear != "" ? null : ClothesField(worn, true), isOld ? null : ReferenceField(),
             isOld ? null : back, isOld ? null : shape, isOld ? null : stand, isOld ? null : NegativeField(v.how, v.own, (h, o) => { v.how = h; v.own = o; }), isOld ? null : more,
-            Bar(Fit(B(Ready ? button : "Engine is starting", async () =>
+            missing, Bar(make = Fit(B(Ready ? button : "Engine is starting", async () =>
             {
                 string s = v.seed.Trim(); if (s != "" && !s.All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, v.prompt, v.common, negative_how = v.how, negative_own = v.own, garment = isOld ? "" : gWear, dressed = true, reference = isOld ? null : gRef, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
+                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, v.prompt, v.common, look = parts ? mLook : "-", negative_how = v.how, negative_own = v.own, garment = isOld ? "" : gWear, dressed = true, reference = isOld ? null : gRef, seed = s, v.mode, v.pose, shape = Shape, scene = SceneText(), crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), count = (int)Read(v.count, "How many", 1, 20) });
                 if (!isOld && ForSheet() != null) foreach (var id in made.jobs) placed[id] = mPlace.Value;
                 await Poll(); if (isOld) Render();
-            }, "main", null, Ready), button, "Engine is starting"), B("Reset", () => { if (!Dialog.Sure("Put the prompt and options back? What you changed here is lost.", "Reset")) return; forms.Remove(key); Render(); }, "plain", "Puts the prompt and options back")), isOld ? more : null);
+            }, "main", null, Ready), button, "Engine is starting"), B("Reset", () => { if (!Dialog.Sure("Put the prompt and options back? What you changed here is lost.", "Reset")) return; if (parts) mLook = ""; forms.Remove(key); Render(); }, "plain", "Puts the prompt and options back")), isOld ? more : null); hint(); return all;
     }
 
     /// Old and new next to each other

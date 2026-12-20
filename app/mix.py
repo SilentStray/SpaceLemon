@@ -307,6 +307,13 @@ def learn(name, theme, rating, prompt, job=""):
     return True
 
 
+def look_of(text):
+    """Only how somebody looks, from a whole prompt: without clothes, pose and expression."""
+    import wear
+    return ", ".join(x for x in tags(store.booru(re.sub(r"[|\r\n]+", ",", str(text or "")))) if x.lower() != "{name}" and (
+        LOOK.match(x) or BODY.match(x) or not (wear.is_wear(x) or wear.ALSO.match(x) or wear.BARE.match(x) or invent.STANCE.match(x) or invent.FACE.match(x))))
+
+
 def save_look(name, text):
     """Changes how a character looks. Clothes and poses are left out: the theme decides those. -> (the look, what was left out)"""
     import wear
