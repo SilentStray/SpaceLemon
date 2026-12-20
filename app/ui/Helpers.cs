@@ -29,7 +29,7 @@ public class Job
 public class State { public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
 public class PromptInfo { public string prompt, common, negative_how, negative_own, source, model, shape, scene; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
-public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
+public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated { public List<Moved> moved; public List<string> left; }
 public class Halted { public int stopped; }
@@ -182,7 +182,7 @@ static class Glyph
         Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E771", "Paint", "Create"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");
         Tell("Put back", "They go back to where they were"); Tell("Delete for good", "Deletes the ticked pictures from this computer. It asks first");
-        Add("E74E", "Backup and storage"); Add("E777", "Removed pictures"); Add("E8B7", "Collections"); Add("E89A", "Compare"); Add("E768", "Go on"); Add("E769", "Pause"); Add("E74A", "Move up"); Add("E74B", "Move down"); Add("E898", "Move to the top"); Add("E71D", "Animations last"); Add("E714", "Export as video"); Add("E74D", "Delete for good", "Delete collection", "Clear space", "Clear file"); Add("E72C", "Make this movement again"); Add("E710", "New collection"); Add("E738", "Take out of the collection"); Add("E896", "Update");
+        Add("E74E", "Backup and storage"); Add("E777", "Removed pictures"); Add("E8B7", "Collections"); Add("E89A", "Compare"); Add("E768", "Go on"); Add("E769", "Pause"); Add("E74A", "Move up"); Add("E74B", "Move down"); Add("E898", "Move to the top"); Add("E71D", "Animations last"); Add("E714", "Export as video"); Add("E74D", "Delete for good", "Delete collection", "Clear space", "Clear file"); Add("E72C", "Make this movement again"); Add("E710", "New collection"); Add("E738", "Take out of the collection"); Add("E74D", "Remove variation"); Add("E896", "Update");
     }
     public static bool Has(string text) => text != null && all.ContainsKey(text.StartsWith("Fill ") ? "Fill" : text);
     /// Only the icon

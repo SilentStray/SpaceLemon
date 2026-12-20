@@ -52,7 +52,7 @@ def parts(prompt):
     """(clothes, everything else)"""
     worn, rest = [], []
     for x in mix.tags(store.booru(prompt)):
-        (worn if is_wear(x) or ALSO.match(x) else rest).append(x)
+        (worn if is_wear(mix.bare(x)) or ALSO.match(mix.bare(x)) else rest).append(x)
     return worn, rest
 
 

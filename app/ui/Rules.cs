@@ -8,7 +8,7 @@ public class RuleTerm { public string text; public int level; }
 public class RuleGroup { public string key, name, tip; public int often, min, max; public List<RuleTerm> terms; }
 public class RuleSet { public List<RuleGroup> groups; public string prompt; public bool edited, own; }
 public class RuleShares { public Dictionary<string, int> shares; }
-public class LookInfo { public string name, theme, job, look; public bool man; public List<string> @out; }
+public class LookInfo { public string name, theme, job, look; public bool man, locked; public List<string> @out; }
 
 partial class Studio
 {
@@ -19,7 +19,7 @@ partial class Studio
     readonly ContentControl ruleBoard = new ContentControl { Focusable = false }, ruleHead = new ContentControl { Focusable = false };
 
     /// Opens the editor on a theme, rating or character
-    void OpenRules(string kind, string name) { rKind = kind; if (kind == "character") rWho = name; else rName = name; rKey = ""; Go("rules"); }
+    internal void OpenRules(string kind, string name) { rKind = kind; if (kind == "character") rWho = name; else rName = name; rKey = ""; Go("rules"); }
 
     async Task<Action> RulesView()
     {
@@ -139,7 +139,7 @@ partial class Studio
             try { await last; } catch (Exception) { }
             try { await Api.Do("/api/rules/save", new { kind, name, man, groups = send }); }
             catch (Problem) { if (rKey == key && Undone.Count > 0) { rules.groups = Api.Js.Deserialize<List<RuleGroup>>(Undone.Pop()); DrawRuleHead(); DrawBoard(); } throw; }
-            foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); if (kind == "theme") await LoadThemes(); if (rKey == key) await Shares();
+            foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); cuts.Clear(); if (kind == "theme") await LoadThemes(); if (rKey == key) await Shares();
         }
     }
     void UndoRules() { if (Undone.Count == 0) return; rules.groups = Api.Js.Deserialize<List<RuleGroup>>(Undone.Pop()); Store(true); }
@@ -171,9 +171,9 @@ partial class Studio
     FrameworkElement LookPage()
     {
         if (rLook == null) return new Border { Padding = new Thickness(18), Child = Soft("There are no characters in this library yet.") };
-        string text = rLook.look, who = rLook.name; var page = Col(12, H2(who), Soft($"From {rLook.theme}" + (string.IsNullOrEmpty(rLook.job) ? "" : ", " + rLook.job)), Field("How they look", Area(text, 6, v => text = v)),
-            Soft("Hair, eyes, skin, build and lasting marks. No clothes, poses or expressions: if you type them, they are left out, because the theme decides those."),
-            Bar(B("Save look", async () => { var r = await Api.Post<LookInfo>("/api/look", new { name = who, look = text }); foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); rKey = ""; Render(); Toast(r.@out.Count > 0 ? "Saved. Left out, because the theme decides it: " + string.Join(", ", r.@out) : "Saved. New pictures of this character use it."); }, "main", "New pictures of this character use it"), HelpButton("rules")));
+        string who = rLook.name; var tags = LookWords(rLook.look); bool man = rLook.man, locked = rLook.locked; var page = Col(12, H2(who), Soft($"From {rLook.theme}" + (string.IsNullOrEmpty(rLook.job) ? "" : ", " + rLook.job)), Field("How they look", TagField("look", "Look", tags, () => { }, () => ("", "", man), "Nothing chosen", locked)),
+            Soft(locked ? "There is a saved picture of this character, so how they look can't be changed any more. That keeps them the same person in every picture. Make a new character for another look." : "Hair, eyes, skin, build and lasting marks. You can change this until the first picture of this character is saved."),
+            Bar(locked ? null : B("Save look", async () => { string miss = LookNeeds(tags); if (miss != "") throw new Problem($"Choose {miss} first."); await Api.Post<LookInfo>("/api/look", new { name = who, look = (man ? "adult man, male focus, " : "adult woman, ") + string.Join(", ", tags) }); foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); rKey = ""; Render(); Toast("Saved. New pictures of this character use it."); }, "main", "New pictures of this character use it"), HelpButton("rules")));
         page.MaxWidth = 900; page.HorizontalAlignment = HorizontalAlignment.Left; return Scroll(page, 18);
     }
 

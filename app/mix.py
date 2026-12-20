@@ -50,13 +50,24 @@ def tags(text):
     return [x.strip() for x in (text or "").split(",") if x.strip()]
 
 
+WEIGHT = re.compile(r"^\((.+):(\d*\.?\d+)\)$")
+
+
+def bare(x):
+    """A tag without its influence: (red hair:1.2) -> red hair"""
+    x = x.strip()
+    while m := WEIGHT.match(x):
+        x = m[1].strip()
+    return x
+
+
 def split(prompt, *names):
     """A whole prompt -> (how she looks, the rest). Her name goes: it is kept beside the prompt, not in it."""
     names = {n.lower() for n in names} | {"{name}"}
     look, rest = [], []
     for x in tags(prompt):
         if x.lower() not in names:
-            (look if LOOK.match(x) or BODY.match(x) else rest).append(x)
+            (look if LOOK.match(bare(x)) or BODY.match(bare(x)) else rest).append(x)
     return ", ".join(look), ", ".join(rest)
 
 
@@ -291,14 +302,15 @@ def write(p, text):
     _looked = -9.0
 
 
-def learn(name, theme, rating, prompt, job=""):
-    """A new character that was kept goes into the lists, so she can be mixed with other themes and ratings."""
+def learn(name, theme, rating, prompt, job="", own=""):
+    """A new character that was kept goes into the lists, so she can be mixed with other themes and ratings. own: the look the person chose; otherwise it comes from the prompt."""
     clean = lambda x: re.sub(r"[|,\r\n]+", " ", x or "").strip()
     name, job = clean(name), clean(job)
     with lock:
         if not name or name in data().people:
             return False
         look, scene = split(store.booru(prompt).replace("|", " "), name)
+        look = ", ".join(tags(store.booru(own).replace("|", " "))) or look
         if not look:
             return False
         _add("characters", theme, f"{name}{', ' + job if job else ''} | {look}", "--- CHARACTERS ---", man=store.man(look))
@@ -323,17 +335,16 @@ def drop(name):
 
 def look_of(text):
     """Only how somebody looks, from a whole prompt: without clothes, pose and expression."""
-    import wear
-    return ", ".join(x for x in tags(store.booru(re.sub(r"[|\r\n]+", ",", str(text or "")))) if x.lower() != "{name}" and (
-        LOOK.match(x) or BODY.match(x) or not (wear.is_wear(x) or wear.ALSO.match(x) or wear.BARE.match(x) or invent.STANCE.match(x) or invent.FACE.match(x))))
+    import pick
+    return pick.look(text)
 
 
 def save_look(name, text):
     """Changes how a character looks. Clothes and poses are left out: the theme decides those. -> (the look, what was left out)"""
-    import wear
+    import pick
     p, look, out = person(name), [], []
-    for x in tags(store.booru(re.sub(r"[|\r\n]+", ",", str(text or "")))):
-        (look if LOOK.match(x) or BODY.match(x) or not (wear.is_wear(x) or wear.ALSO.match(x) or wear.BARE.match(x) or invent.STANCE.match(x) or invent.FACE.match(x)) else out).append(x)
+    for x in pick.words(text):
+        (look if pick.sort(x) == "look" else out).append(x)
     if not look:
         raise store.Problem("Write how the character looks, such as hair, eyes and build.")
     if store.YOUNG.search(", ".join(look)):

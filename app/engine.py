@@ -22,6 +22,7 @@ import edit
 import face
 import gaps
 import loras
+import pick
 import pose
 import mix
 import parts
@@ -645,6 +646,13 @@ class Engine:
             await self.hand(j, body)
         j.update(status="waiting", stage="Waiting", step=None, part=0, error=None, began=None, warn="")
 
+    @staticmethod
+    def not_taken(name):
+        """A new character can't have the name of somebody in this library: their look would change."""
+        want = store.slug(name).lower()
+        if any(store.slug(x).lower() == want for x in store.people_of(store.current())):
+            raise store.Problem(f"There is already a character called {' '.join(name.split())}. Choose them under Existing, or give the new one another name.")
+
     async def generate(self, r):
         """r: old (sticker to replace), or theme + label, or theme + labels (a batch from the list);
         prompt, common, negative_how ('', add or replace) and negative_own (the words for that), rating, seed, mode, amount, count, sheet, review, pose.
@@ -665,11 +673,16 @@ class Engine:
             if not m:
                 raise store.Problem("This file name has no rating in it, so it can't be remade.")
             rating = rating or m[2]
+            was = pick.look(store.prompt_of(old)["prompt"] or "")
+            if was and texts[0].strip() and not r.get("auto"):
+                texts[0] = pick.hold(texts[0], was)
             todo = [(f"{m[1]}_{store.slug(rating)}_{m[3]}", *texts)]
         elif r.get("people") or r.get("names"):
             fresh, keep, want = not r.get("people"), str(r.get("outfit") or ""), []
             names = list(dict.fromkeys(" ".join(str(x).split(",")[0].split()) for x in (r.get("names") if fresh else r["people"])))
             names = [x for x in names if store.slug(x)]
+            for x in names if fresh else ():
+                self.not_taken(x)
             rates = [x for x in r.get("ratings") or [] if x in store.ratings()]
             for x in names:
                 home = [] if fresh or not r.get("own_theme") else [mix.person(x)["theme"]]
@@ -685,7 +698,7 @@ class Engine:
                     texts[0] = "adult man, male focus, " + texts[0]
                 store.final_prompt(texts[0], "", "")  # every choice is checked, also the ones that are not picked
             # what is picked at random for a new character stays the same in all her pictures
-            looks, todo, where = {x: store.choose(texts[0].replace("{name}", x)) for x in names} if fresh else {}, [], []
+            looks, todo, where = {x: pick.complete(store.choose(texts[0].replace("{name}", "")), bool(r.get("man"))) for x in names} if fresh else {}, [], []
             for x, t, g in want:
                 c, n = mix.shared(t, g)[0], texts[2]
                 if fresh:
@@ -698,12 +711,18 @@ class Engine:
         else:
             parts = [x.strip() for x in str(r.get("label") or "").split(",")]
             name, title = store.slug(parts[0]), store.slug(parts[3]).lower() if len(parts) > 3 else ""
-            if not theme or not name:
-                raise store.Problem("Give the character a name and a theme first.")
-            if "look" in r:  # a new character: how she looks is up to the person. The rest is the outfit and the pose
-                if not str(r["look"] or "").strip(" ,\n"):
-                    raise store.Problem("Describe how the character looks first, or press Random look.")
-                texts[0] = mix.join(str(r["look"]), texts[0])
+            if not name:
+                raise store.Problem("Give the character a name first.")
+            if not theme:
+                raise store.Problem("Choose a theme first.")
+            person = mix.data().people.get(" ".join(parts[0].split()))
+            if r.get("look") not in (None, "-"):  # a new character: how she looks is up to the person. The rest is the outfit and the pose
+                self.not_taken(parts[0])
+                pick.check_look(r["look"])
+                r["look"] = ", ".join([*(["adult man", "male focus"] if r.get("man") else ["adult woman"]), *(x for x in pick.words(r["look"]) if x.lower() not in pick.WHO)])
+                texts[0] = mix.join(r["look"], texts[0])
+            elif person:  # somebody who is there already keeps their look
+                texts[0] = pick.hold(texts[0], person["look"])
             texts[0] = texts[0].replace("{name}", parts[0])
             if r.get("man") and not store.man(texts[0]) and texts[0].strip():  # the form is set to a man
                 texts[0] = "adult man, male focus, " + texts[0]
@@ -989,6 +1008,16 @@ class Engine:
             j.pop("follow", None)  # another movement
             return await self.send(j, "anim")
         if prompt is not None and prompt.strip() != j["prompt"].strip():
+            if not j.get("whole") and j.get("kind") != "wear":
+                now = pick.cut(prompt)["look"]
+                if store.man(j["prompt"]) and not store.man(prompt):
+                    prompt = "adult man, male focus, " + prompt
+                if j.get("old") or j.get("kind") == "wall" or j["title"] in mix.data().people and not store.stranger(j["title"]):  # a saved character keeps their look
+                    prompt = pick.hold(prompt, pick.look(j["prompt"]))
+                else:
+                    pick.check_look(", ".join(now))
+                    if j.get("look"):
+                        j["look"] = ", ".join([*(["adult man", "male focus"] if store.man(j["prompt"]) else ["adult woman"]), *now])
             full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("whole"):

@@ -35,13 +35,13 @@ TEMPLATE = "{name}, black hair, long hair, green eyes, smile, red jacket, white 
 
 # the parts in [ ] are there to be replaced; a part that is left as it is does not go into the theme
 # the look of a new character nobody described: {a|b} picks one at random for each of them
-LOOK = ("adult woman, mature female, {black|blonde|brown|red|white|silver|blue|pink|purple|green|orange} hair, {long hair|medium hair|short hair}, "
-        "{ponytail|twin braids|side braid|bob cut|wavy hair|straight hair|hair bun|messy hair|hime cut}, {blunt bangs|swept bangs|parted bangs|hair between eyes}, "
-        "{green|blue|brown|amber|purple|red|grey} eyes, {pale skin|fair skin|tan|dark skin}, {slim|athletic|curvy|tall}, {freckles|mole under eye|glasses|earrings|hair ribbon|hairclip}")
+LOOK = ("adult woman, mature female, {black|blonde|brown|red|white|grey|blue|pink|purple|green|orange} hair, {long hair|medium hair|short hair}, "
+        "{ponytail|twintails|twin braids|side braid|bob cut|wavy hair|straight hair|hair bun|messy hair|hime cut}, {blunt bangs|swept bangs|parted bangs|hair between eyes}, "
+        "{green|blue|brown|yellow|purple|red|grey} eyes, {pale skin|tan|dark skin}, {toned|curvy|tall female|narrow waist}, {freckles|mole under eye|glasses|long eyelashes|thick eyebrows}")
 # the same for men
 TEMPLATE_MAN = "{name}, adult man, male focus, brown hair, short hair, blue eyes, stubble, athletic, light smile, red jacket, white shirt, belt, long trousers, boots, crossed arms, standing, looking at viewer"
-LOOK_MAN = ("adult man, male focus, {black|blonde|brown|red|white|silver|blue|dark green|grey} hair, {short hair|medium hair|long hair}, {messy hair|hair slicked back|undercut|low ponytail|curly hair|swept bangs}, "
-            "{green|blue|brown|amber|grey|red} eyes, {pale skin|fair skin|tan|dark skin}, {slim|athletic|muscular male|tall male, broad shoulders}, {stubble|beard|goatee|mustache|clean-shaven|clean-shaven}, {scar on cheek|glasses|freckles|stud earrings|thick eyebrows}")
+LOOK_MAN = ("adult man, male focus, {black|blonde|brown|red|white|grey|blue|green} hair, {short hair|medium hair|long hair}, {messy hair|hair slicked back|undercut|low ponytail|curly hair|swept bangs}, "
+            "{green|blue|brown|yellow|grey|red} eyes, {pale skin|tan|dark skin}, {toned male|muscular male|broad shoulders}, {stubble|beard|goatee|mustache|sideburns}, {scar on cheek|glasses|freckles|mole under eye|thick eyebrows}")
 THEME_TEMPLATE = "[outfit, for example kimono], [second piece, for example obi], [headwear], [jewellery or accessories], [something to hold], [main colours], [pattern or material], [small decoration, for example petals], [mood or lighting]"
 MARK = "{prompt}"  # where the character's own prompt goes in the shared prompt; the lists on disk call it {sticker}
 COMMON = ("1girl, solo, adult woman, (full body, wide shot:1.2), (white background, simple background:1.2), {sticker}, "
@@ -230,6 +230,11 @@ def add_person(name, born):
         if born:
             s["born"] = [*(s.get("born") or []), name]
         write_json(f, {"names": None, **s})
+
+
+def pictured(name):
+    """Has this character a saved picture, in any library?"""
+    return any(_plain(name) in _pictured(x["path"]) for x in libraries() if os.path.isdir(x["path"]))
 
 
 def library_list():

@@ -31,6 +31,7 @@ import loras  # noqa: E402
 import mix
 import packs  # noqa: E402
 import parts  # noqa: E402
+import pick
 import pose  # noqa: E402
 import renew  # noqa: E402
 import rules  # noqa: E402
@@ -456,14 +457,36 @@ async def change_rules(request):
 @routes.get("/api/look")
 async def look_of(request):
     p = await work(mix.person, request.query.get("name", ""))
-    return web.json_response({k: p[k] for k in ("name", "theme", "job", "look", "man")})
+    return web.json_response({k: p[k] for k in ("name", "theme", "job", "look", "man")} | {"locked": await work(pick.locked, p["name"])})
 
 
 @routes.post("/api/look")
 async def save_look(request):
     r = await request.json()
+    if await work(pick.locked, str(r.get("name") or "")):
+        raise store.Problem("This character has saved pictures, so how they look can't be changed any more. Make a new character for another look.")
     look, out = await work(mix.save_look, str(r.get("name") or ""), r.get("look"))
     return web.json_response({"look": look, "out": out})
+
+
+@routes.post("/api/pieces")
+async def pieces(request):
+    """A whole prompt in pieces: look, clothes, pose, actions and special."""
+    r = await request.json()
+    worn = (await work(wardrobe.find, r["garment"]))["words"] if r.get("garment") else ""
+    return web.json_response(await work(pick.cut, r.get("text"), r.get("theme") or "", r.get("rating") or "", worn, str(r.get("name") or "")))
+
+
+@routes.get("/api/choices")
+async def choices(request):
+    """The tags to choose from, in groups, for every piece."""
+    q = request.query
+    return web.json_response(await work(pick.groups, q.get("theme", ""), q.get("rating", ""), q.get("man") == "1"))
+
+
+@routes.get("/api/choices/find")
+async def find_choice(request):
+    return web.json_response(await work(pick.find, request.query.get("part", ""), request.query.get("q", "")))
 
 
 @routes.get("/api/random-look")
@@ -482,6 +505,7 @@ async def mixed(request):
     """The prompt of a character in a theme and a rating."""
     q = request.query
     out = await work(mix.mix, q.get("name", ""), q.get("theme", ""), q.get("rating", "sfw"), q.get("outfit", ""), q.get("text", ""), q.get("whole") == "1")
+    out["locked"] = bool(q.get("name")) and await work(pick.locked, q["name"])
     who = q.get("name") or q.get("called") or ""
     if q.get("garment"):
         words = (await work(wardrobe.find, q["garment"]))["words"]
@@ -914,7 +938,7 @@ async def keep_job(j, r):
         job_ = j["stem"].partition(f"_{store.slug(j['rating'])}_{j['theme']}")[2].replace("_", " ").strip()
         if other:
             await work(mix.drop, j["title"])
-        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_)
+        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_, j.get("look") or "")
         await work(store.add_person, j["title"], out["learned"])
     E.moved(j, new)
     await work(E.forget, j)

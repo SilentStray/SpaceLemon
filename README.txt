@@ -29,10 +29,11 @@ The Help button at the top explains every screen. A small i beside a label expla
 THE SCREENS
 
 Create   Make new characters, one or several at once. They go into Characters when you press "Save to Characters".
-         Theme: choose "New theme..." to make one. Its theme prompt is added to every character you make in that theme.
-         It starts from a template: replace the parts in [ ], and leave the ones you do not need. You can save your own
-         template, or copy the prompt of another theme.
-         "Edit" beside the words of the theme changes them, also for the themes you already had.
+         Theme: choose "New theme..." to make one in the Prompts tab. Its words are only changed there.
+         You don't write prompts: you choose booru tags from lists, in four parts. How they look, Pose, Actions
+         and Special attributes. Press Choose, click tags, or search all booru tags. Left-click a chosen tag for
+         more influence, right-click for less (1.0 is normal). A new character needs a name, a hair colour and an
+         eye colour. Once a picture of them is saved, their look can't be changed any more.
          A picture is a mix of three things:
            Character  who it is and how they look: body, hair, eyes, marks
            Theme      the outfits, expressions and poses, and tags that everybody in the theme gets
@@ -49,8 +50,8 @@ Create   Make new characters, one or several at once. They go into Characters wh
          Outfit:
            Automatic          an outfit that fits the theme and rating, from the words of the Prompts tab.
                               "Another" makes a different one
-           a saved outfit     one you made on the Outfits tab. Its words appear in the prompt
-           The pose and expression are made automatically. Change them in the prompt, or use Set a pose.
+           a saved outfit     one you made on the Outfits tab. "Wears" shows what they will wear
+           The app suggests a pose and an action. Choose others under Pose and Actions, or use Set a pose.
          The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.

@@ -38,6 +38,7 @@ import gaps  # noqa: E402
 import main  # noqa: E402
 import mix  # noqa: E402
 import packs  # noqa: E402
+import pick  # noqa: E402
 import parts  # noqa: E402
 import rules  # noqa: E402
 import store  # noqa: E402
@@ -916,6 +917,87 @@ class EmptyStart(unittest.TestCase):
                 self.assertGreater(len(store.people_of(store.libraries()[0])), 2000)
             finally:
                 store.DATA = was
+
+
+class Pieces(unittest.TestCase):
+    """Prompts are chosen from lists of tags, and how a saved character looks stays the same."""
+
+    def test_every_listed_tag_goes_to_its_own_piece(self):
+        for man in (False, True):
+            for part, rows in pick.groups("fantasy", "sfw", man).items():
+                for g in rows:
+                    self.assertTrue(g["tags"], g["name"])
+                    for x in g["tags"]:
+                        self.assertNotRegex(x, store.YOUNG)
+                        if not g["key"] or part == "look":
+                            self.assertEqual(pick.sort(x), part, x)
+
+    def test_nothing_gets_lost(self):
+        for i in range(40):
+            p = mix.mix("", "pirate", "sfw", f"auto:{i}", store.choose(store.LOOK))["prompt"]
+            c = pick.cut(p, "pirate", "sfw")
+            self.assertEqual(sorted(x for k in pick.PARTS for x in c[k]), sorted(set(x for x in pick.words(p) if x not in pick.WHO)))
+            self.assertTrue(c["clothes"] and c["look"])
+
+    def test_influence(self):
+        c = pick.cut("adult woman, (red hair:1.2), green eyes, (holding sword:0.8), (smile:1.4), red coat, (sparkle:1.2), holding bow \\(weapon\\)")
+        self.assertEqual((c["look"], c["actions"], c["pose"], c["clothes"], c["special"]), (["(red hair:1.2)", "green eyes"], ["(holding sword:0.8)", "holding bow \\(weapon\\)"], ["(smile:1.4)"], ["red coat"], ["(sparkle:1.2)"]))
+        self.assertEqual(mix.split("(red hair:1.2), standing")[0], "(red hair:1.2)")
+        self.assertEqual(pick.cut("making a coral necklace, string bikini")["actions"], ["making a coral necklace"])
+        self.assertIn("(red hair:1.2)", store.final_prompt("(red hair:1.2), green eyes", "", "")[0])
+
+    def test_clothes_of_a_saved_outfit_stay_together(self):
+        self.assertEqual(pick.cut("red hair, smile, green thing, gold sun", garment="green thing, gold sun")["clothes"], ["green thing", "gold sun"])
+
+    def test_the_look_is_held(self):
+        out = pick.hold("blue hair, red eyes, pointy ears, red coat, smile", "adult woman, (red hair:1.2), green eyes")
+        self.assertEqual(out, "adult woman, (red hair:1.2), green eyes, pointy ears, red coat, smile".replace("adult woman", "red coat, adult woman").replace("ears, red coat", "ears"))
+        self.assertIn("male focus", pick.hold("blue hair, smile", "adult man, male focus, black hair"))
+
+    def test_a_look_needs_hair_and_eyes(self):
+        for bad in ("", "red hair", "green eyes", "long hair, hair between eyes", "freckles"):
+            with self.assertRaises(store.Problem, msg=bad):
+                pick.check_look(bad)
+        for good in ("red hair, green eyes", "(red hair:1.2), (green eyes:0.8)", "bald, brown eyes"):
+            pick.check_look(good)
+
+    def test_random_look_is_made_of_listed_tags(self):
+        for look, man in ((store.LOOK, False), (store.LOOK_MAN, True)):
+            listed = {x for g in pick.groups("", "", man)["look"] for x in g["tags"]}
+            for _ in range(60):
+                x = store.choose(look)
+                pick.check_look(x)
+                self.assertFalse([y for y in pick.words(x) if y not in listed and y not in pick.WHO])
+
+    def test_many_new_ones_share_what_was_chosen(self):
+        for man in (False, True):
+            for _ in range(30):
+                got = pick.words(pick.complete("(red hair:1.2), glasses", man))
+                self.assertIn("(red hair:1.2)", got)
+                self.assertEqual(sum(bool(pick.HAIR.search(pick.bare(x))) for x in got), 1)
+                pick.check_look(", ".join(got))
+                self.assertEqual(store.man(", ".join(got)), man)
+
+    def test_search_stays_in_its_piece(self):
+        self.assertIn("red hair", [x["tag"] for x in pick.find("look", "red ha")])
+        self.assertFalse([x for x in pick.find("special", "hair") if pick.sort(x["tag"]) == "look"])
+        self.assertFalse([x for x in pick.find("special", "child")])
+
+    def test_saved_characters_are_locked(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "pirate", "Red_Tester", "sfw"))
+            with mock.patch.object(store, "libraries", lambda: [{"id": "", "name": "x", "path": d}]):
+                self.assertTrue(pick.locked("Red Tester"))
+                self.assertFalse(pick.locked("Blue Tester"))
+                self.assertFalse(pick.locked(""))
+
+    def test_the_chosen_look_is_what_is_remembered(self):
+        was, at = store.settings()["prompts"], tempfile.mkdtemp(dir=TMP.name)
+        shutil.copytree(was, os.path.join(at, "p"))
+        store.save_settings(prompts=os.path.join(at, "p"))
+        self.addCleanup(store.save_settings, prompts=was)
+        mix.learn("Pick Tester", "pirate", "sfw", "pointy ears, red hair, green eyes, smile, red coat", own="adult woman, (red hair:1.2), green eyes")
+        self.assertEqual(mix.person("Pick Tester")["look"], "adult woman, (red hair:1.2), green eyes")
 
 
 class Looks(unittest.TestCase):

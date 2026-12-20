@@ -61,7 +61,7 @@ The app never downloads anything before you say yes. It shows the website and li
 
 ## Your first character
 
-1. In **Create**, press **New**. Give your character a name and describe how they look, or press the shuffle button for a random look.
+1. In **Create**, press **New**. Give your character a name and press **Choose** to pick how they look from lists of tags, or press the shuffle button for a random look. Their look stays the same once you save a picture of them.
 2. Choose a theme, such as *fantasy*, and the rating *PG*.
 3. Press **Generate**. A quick draft appears.
 4. Like it? Press **Finish**. Not quite? Press the round arrow for another one.
