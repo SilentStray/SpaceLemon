@@ -22,6 +22,7 @@ import edit
 import face
 import gaps
 import loras
+import motion
 import pose
 import mix
 import parts
@@ -246,6 +247,8 @@ class Engine:
                     continue
             if j["phase"] == "anim" and h["status"]["status_str"] == "success" and h["outputs"].get("37", {}).get("animation"):
                 p = os.path.join(DRAFTS, j["id"], h["outputs"]["37"]["animation"][0])
+                if j.get("behind"):
+                    await asyncio.get_running_loop().run_in_executor(None, motion.clean, p, j["behind"], j["most"])
                 if j.get("pace"):
                     await asyncio.get_running_loop().run_in_executor(None, timing.retime, p, j["pace"])
                 j.update(stage=animate.LAST[0], step=list(animate.LAST[1:]), part=0)
@@ -387,7 +390,7 @@ class Engine:
         """The work for one step of one picture, with the LoRAs. Finishing a draft uses the ones it was drawn with."""
         if j["phase"] == "anim":
             j["loras"] = loras.chosen("anim")
-            return loras.put_video(self.plan(j), j)
+            return self.plan(j) if j.get("video") else loras.put_video(self.plan(j), j)
         if j["phase"] != "finish":
             j["loras"] = loras.chosen(j.get("kind"))
         plain = j["full"]
@@ -689,18 +692,26 @@ class Engine:
     async def animate(self, r):
         """r: files, text, seconds, rate, loop, large, seed. One animation for each picture."""
         self.need_ready()
-        gone = animate.missing()
-        if gone:
+        video, off = str(r.get("video") or ""), asyncio.get_running_loop().run_in_executor
+        if video and motion.missing():
+            raise store.Problem("Copying a video needs the Wan Animate 2 files, and they are not all here. Open Advanced, press Set up models, and tick it.")
+        if not video and animate.missing():
             raise store.Problem("Animations need the AniSora files, and they are not all here. Open Advanced, press Set up models, and tick Animations.")
         files = list(dict.fromkeys(r.get("files") or []))
         if not 1 <= len(files) <= 20:
             raise store.Problem("Choose 1 to 20 pictures to animate.")
         seed, made, batch, stops = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else random.randrange(1, 2 ** 48), [], uuid.uuid4().hex[:8], self.stops
-        ready = await asyncio.get_running_loop().run_in_executor(None, lambda: [animate.job(f, r) for f in files])
+        ready = await off(None, lambda: [animate.job(f, r) for f in files])
+        if video:
+            pics, at = await off(None, lambda: motion.take(video, max(0.0, float(r.get("start") or 0)), ready[0]["seconds"], ready[0]["rate"] * ready[0]["every"]))
+            at["n"] = len(pics)
         for x in ready:
             if self.stops != stops:
                 break
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, **x, "seed": seed, "made": time.time()}
+            if video:
+                j["video"] = at
+                await off(None, motion.save, pics, os.path.join(INPUT, j["id"] + "_drive.webp"))
             os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
             await self.send(j, "anim")
             self.jobs[j["id"]] = j
@@ -849,3 +860,5 @@ class Engine:
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)
+        if os.path.exists(os.path.join(INPUT, j["id"] + "_drive.webp")):
+            os.remove(os.path.join(INPUT, j["id"] + "_drive.webp"))

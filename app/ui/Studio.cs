@@ -422,17 +422,31 @@ partial class Studio : Window
     async Task<PromptInfo> PromptOf(string f) { if (!prompts.TryGetValue(f, out var p)) prompts[f] = p = await Api.Get<PromptInfo>("/api/prompt?f=" + Api.Enc(f)); return p; }
 
     // ------------------------------------------------------------ animations
-    bool aWrite = true; string aName = "auto", aRate = "drawn", aSeconds = "3"; bool aLoop, aLarge, aOpen;
+    bool aWrite = true; string aName = "auto", aRate = "drawn", aSeconds = "3", aHow = "words", aVideo = "", aStart = "0"; bool aLoop, aLarge, aOpen;
     public async Task AnimateThem(List<string> files)
     {
         var items = files.Select(Item).Where(x => x != null).ToList(); if (items.Count == 0) return; if (items.Count > 20) throw new Problem("Choose at most 20 pictures to animate in one go.");
-        await LoadFiles(); if (!this.files.parts.First(p => p.id == "video").here) { var v = this.files.parts.First(p => p.id == "video"); if (Dialog.Sure($"Animations are optional. They need AniSora V3.2, {GB(v.Left)} of model files that are not here yet. The setup screen shows where they come from, and asks before it downloads anything.", "Open setup")) { wants.Add("video"); Go("setup"); } return; }
+        await LoadFiles(); bool has(string part) => this.files.parts.First(p => p.id == part).here; string need() => aHow == "video" ? "motion" : "video"; if (!has("video") && has("motion")) aHow = "video"; Func<Task> then = null;
         var all = await Api.Get<AnimList>("/api/animations"); var rates = items.Select(x => x.rating ?? "").Distinct().ToList(); List<AnimRow> fits() => all.items.Where(x => x.ratings.Count == 0 || rates.All(r => x.ratings.Contains(r.ToLowerInvariant()))).ToList();
         if (aName != "auto" && fits().All(x => x.name != aName)) aName = "auto"; bool one = items.Count == 1, other = false; const string each = "Every picture gets its own movement, written from the picture itself.";
         async Task<string> written(string how, string words) => (await Api.Post<AnimRow>("/api/animations/write", new { items[0].f, text = words, auto = how, loop = aLoop, seconds = aSeconds })).prompt;
         string text = aName == "auto" ? one ? await written("own", "") : each : fits().First(x => x.name == aName).prompt, seed = "", wrote = null, basis = text; int turn = 0; var adds = rates.Where(r => r != "").ToDictionary(r => r, r => all.adds.TryGetValue(r, out var t) ? t : "");
         new Dialog(items.Count == 1 ? "Animate " + items[0].name : $"Animate {items.Count} pictures", d =>
         {
+            // copying a video
+            var shots = new WrapPanel { MinHeight = 84 }; var told = Soft(" "); int looks = 0;
+            async Task peek()
+            {
+                int me = ++looks; shots.Children.Clear(); if (aVideo == "") { told.Text = "No video chosen yet."; return; }
+                if (!double.TryParse(aStart.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double from)) from = 0; if (!double.TryParse(aSeconds.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double sec)) sec = 3;
+                told.Text = "Looking at the video...";
+                try { var r = await Api.Post<VideoLook>("/api/animate/video", new { video = aVideo, start = from, seconds = sec }); if (me != looks) return; foreach (var p in r.pics) shots.Children.Add(new Border { CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 6, 0), Child = new Image { Source = Pics.Decode(Convert.FromBase64String(p), 0), Height = 80, MaxWidth = 116 } }); told.Text = $"{Path.GetFileName(aVideo)}, {r.seconds:0.#} seconds long"; }
+                catch (Problem e) { if (me == looks) told.Text = e.Message; }
+            }
+            FrameworkElement copy() { Run(peek); return Col(12, Soft("The character does what the person in the video does, and keeps their own looks and clothes. Best is one person, in view from head to toe, with a camera that stands still."), Bar(B(T("Choose a video", "dark", 14, true), () => { var o = new Microsoft.Win32.OpenFileDialog { Filter = "Videos|*.mp4;*.mov;*.m4v;*.webm;*.mkv;*.avi;*.gif", Title = "Choose a video" }; if (o.ShowDialog(d) != true) return; aVideo = o.FileName; aStart = "0"; show(); }, "main", "Use your own video, or one you may use. It stays on this computer")), told, shots,
+                Row(Field("Start at second", Box(aStart, v => { aStart = v; Run(peek); }), "Where in the video the movement begins"), Field("Seconds (1 to 5)", Box(aSeconds, v => { aSeconds = v; Run(peek); }), "Longer takes more time to make")), Row(Timing(), Field("Seed (empty: random)", Box(seed, v => seed = v)))); }
+            FrameworkElement Timing() => Field("Timing", Pick(new[] { ("drawn", "Hand-drawn anime"), ("few", "Limited anime, older series"), ("12", "Even, 12 a second"), ("8", "Even, 8 a second") }, aRate, v => aRate = v), "Hand-drawn: a drawing stays longer where little happens and they follow quickly in fast movement, as animators do it. Limited uses fewer drawings. Even looks smoother");
+            var body = new ContentControl { Focusable = false }; FrameworkElement byWords = null; void show() { var p = this.files.parts.First(x => x.id == need()); body.Content = null; body.Content = !p.here ? Col(12, T(aHow == "video" ? "This needs Wan Animate 2, which is optional." : "This needs AniSora V3.2, which is optional."), Soft($"{GB(Left(new[] { p }))} has to be downloaded, once. You see every file and where it comes from before anything starts. You can keep using the app meanwhile."), Bar(B(T("Download it...", "dark", 14, true), () => { then = () => Fetch(p.id); d.Close(); }, "main", "Opens the setup and shows the files first"), B("Cancel", () => d.Close()))) : aHow == "video" ? Col(14, copy(), foot()) : Col(14, byWords, foot()); }
             var what = Area(text, 5, v => text = v, "For example: She waves and smiles."); var saw = Soft(" "); saw.MinHeight = 34; var slot = new ContentControl { Focusable = false }; Expander more = null; what.IsEnabled = one || aName != "auto"; what.VerticalAlignment = VerticalAlignment.Top;
             // the words of the person, completed with who is in the picture and what moves along
             async Task write()
@@ -449,17 +463,23 @@ partial class Studio : Window
             more = new Expander { Header = "Advanced: rating, timing, length, size, seed", IsExpanded = aOpen, Content = Col(10,
                 Bar(B("Save as preset", async () => { var made = AskPreset(rates); if (made == null) return; aName = (await Api.Post<Named>("/api/animations", new { made.Value.name, text, made.Value.ratings })).name; all = await Api.Get<AnimList>("/api/animations"); lists(); }, "plain", "Adds this text to the list, for every rating or only the ones you tick")),
                 adds.Keys.ToList().Select(r => Field($"Added for {r}", Area(adds[r], 2, v => adds[r] = v), "The rating is part of the prompt. This text goes into every animation of a picture with this rating, and your changes are kept. The clothes come from the prompt of the picture")),
-                Row(Field("Seconds (1 to 5)", Box(aSeconds, v => aSeconds = v), "Longer takes more time to make"), Field("Timing", Pick(new[] { ("drawn", "Hand-drawn anime"), ("few", "Limited anime, older series"), ("12", "Even, 12 a second"), ("8", "Even, 8 a second") }, aRate, v => aRate = v), "Hand-drawn: a drawing stays longer where little happens and they follow quickly in fast movement, as animators do it. Limited uses fewer drawings. Even looks smoother")),
+                Row(Field("Seconds (1 to 5)", Box(aSeconds, v => aSeconds = v), "Longer takes more time to make"), Timing()),
                 Tick("Loop: end where it started", aLoop, v => aLoop = v, "The last drawing leads back to the first, so it plays without a jump"), Tick("Larger drawings", aLarge, v => aLarge = v, "Sharper faces and hands, but about twice as slow"), Field("Seed (empty: random)", Box(seed, v => seed = v))) };
             more.Expanded += (s, e) => aOpen = true; more.Collapsed += (s, e) => aOpen = false; lists(); if (aName != "" && aName != "auto") d.Loaded += (s, e) => Run(write);
-            return Col(14, slot, Field("What happens", what, "Plain sentences work best. Say what moves: She turns her head and smiles."), saw, Bar(dice, improve), Tick("Complete my text with the character's looks", aWrite, v => { aWrite = v; if (aName != "" && aName != "auto") Run(() => { what.Text = fits().FirstOrDefault(x => x.name == aName)?.prompt ?? text; return write(); }); }, "Adds who is in the picture, what they wear and what moves along. AniSora works better with such long prompts. Switch it off to use your text as it is"), more, Soft("Each one takes about two minutes. Check it in Create, then save it. It plays in the library, and the picture itself stays as it is."), Bar(Fit(B(Ready ? "Animate" : "Engine is starting", async () =>
+            byWords = Col(14, slot, Field("What happens", what, "Plain sentences work best. Say what moves: She turns her head and smiles."), saw, Bar(dice, improve), Tick("Complete my text with the character's looks", aWrite, v => { aWrite = v; if (aName != "" && aName != "auto") Run(() => { what.Text = fits().FirstOrDefault(x => x.name == aName)?.prompt ?? text; return write(); }); }, "Adds who is in the picture, what they wear and what moves along. AniSora works better with such long prompts. Switch it off to use your text as it is"), more);
+            FrameworkElement foot() => Col(14, Soft((aHow == "video" ? "Each one takes about two to five minutes." : "Each one takes about two minutes.") + " Check it in Create, then save it. It plays in the library, and the picture itself stays as it is."), Bar(Fit(B(Ready ? "Animate" : "Engine is starting", async () =>
             {
                 if (seed.Trim() != "" && !seed.Trim().All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var r = await Api.Post<Started>("/api/animate", new { files = items.Select(x => x.f).ToList(), text, auto = aName == "auto" && (!one || wrote == null && !other && text == basis) ? other ? "other" : "own" : "", improve = aWrite && wrote == null, adds, seconds = Read(aSeconds, "Seconds", 1, 5), rate = aRate, loop = aLoop, large = aLarge, seed = seed.Trim() });
+                if (aHow == "video" && aVideo == "") throw new Problem("Choose a video first.");
+                var r = await Api.Post<Started>("/api/animate", new { video = aHow == "video" ? aVideo : "", start = aHow == "video" ? Read(aStart, "Start at second", 0, 36000) : 0, files = items.Select(x => x.f).ToList(), text, auto = aName == "auto" && (!one || wrote == null && !other && text == basis) ? other ? "other" : "own" : "", improve = aWrite && wrote == null, adds, seconds = Read(aSeconds, "Seconds", 1, 5), rate = aRate, loop = aLoop, large = aLarge, seed = seed.Trim() });
                 d.Close(); picked.Clear(); await Poll(); Render(); Toast($"{Many(r.jobs.Count, "animation")} on the way.", "Show", () => { Go("create"); return Task.CompletedTask; });
             }, "main", null, Ready), "Engine is starting"), B("Cancel", () => d.Close())));
+            show(); ContentControl tabs = new ContentControl { Focusable = false }; void choose() => tabs.Content = Tabs(aHow, v => { aHow = v; choose(); show(); }, ("words", "Describe the movement", "Choose a movement, or write what happens"), ("video", "Copy a video", "The character does what a person in a video does")); choose();
+            return Col(14, tabs, body);
         }, 520).ShowDialog();
+        if (then != null) await then();
     }
+    class VideoLook { public double seconds; public List<string> pics; }
     /// The name of a new animation, and the ratings it is for
     (string name, List<string> ratings)? AskPreset(List<string> now)
     {

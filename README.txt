@@ -8,7 +8,8 @@ You need Windows 10 or 11 and an NVIDIA graphics card (GTX 16, RTX 20 or newer) 
 THE FIRST TIME
   The app draws with model files that do not come with it. The first start opens a setup screen:
   1. Tick the parts you want. Needed: the model, the finishing tools and the detailers for face, eyes and hands (7.4 GB). Recommended: faces and clothes, poses, better
-     cut-outs (8.7 GB). Optional: animations with AniSora (37 GB).
+     cut-outs (8.7 GB). Optional: animations with AniSora (37 GB),
+     and animations that copy a video with Wan Animate 2 (18 GB, and 7 GB that it shares with AniSora).
   2. Press Download. You see every file, the site it comes from (civitai.com or huggingface.co) and its licence. Nothing is
      downloaded until you confirm. You can pause; it continues where it stopped.
   Or press "I will download them myself" for a list of pages, names and folders, "Use the files of a ComfyUI" if you already have
@@ -144,6 +145,10 @@ Animate  (in the Library, and on finished characters in Create) Makes a short mo
          .webp file with the same name; it moves, exports and goes away with the picture. In the Library
          a small play sign marks them, and they play while the mouse is over the thumbnail. "Play animations" switches that off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
          Bilibili) in engine\ComfyUI\models.
+         "Copy a video" makes the character do what a person in a video does. Choose the video, where to start and how many
+         seconds. The app cuts the video to the person by itself. Best is one person, in view from head to toe, with a camera
+         that stands still. Very fast turns can look smeared for a moment. The video stays on your computer. It uses Wan
+         Animate 2; if it is not here yet, the window offers the download and shows the files first.
          prompts\animations.txt has the list. Name | what happens. Name [sfw, nsfw] | ... is only offered for those ratings.
          "Save as preset" in the Animate window adds a line for you, with the ratings you tick.
          [sfw] | ... is added to every animation of that rating, and [other] | ... to ratings without a line of their own.

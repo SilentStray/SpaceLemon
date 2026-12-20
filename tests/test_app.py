@@ -31,6 +31,7 @@ import gaps  # noqa: E402
 import main  # noqa: E402
 import mix  # noqa: E402
 import packs  # noqa: E402
+import motion  # noqa: E402
 import parts  # noqa: E402
 import store  # noqa: E402
 import timing  # noqa: E402
@@ -746,6 +747,100 @@ class AnimationLoras(unittest.TestCase):
             self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
         finally:
             loras.files = old
+
+
+class Motion(unittest.TestCase):
+    """Animations that copy a video"""
+
+    def setUp(self):
+        import av
+        self.dir = tempfile.mkdtemp()
+        self.clip = os.path.join(self.dir, "clip.mp4")
+        with av.open(self.clip, "w") as c:
+            s = c.add_stream("mpeg4", rate=24)
+            s.width, s.height, s.pix_fmt = 320, 240, "yuv420p"
+            for i in range(72):  # a person: a box from 60 to 220, that goes to the right
+                a = np.zeros((240, 320, 3), np.uint8)
+                a[60:220, 100 + i:140 + i] = 255
+                for p in s.encode(av.VideoFrame.from_ndarray(a, format="rgb24")):
+                    c.mux(p)
+            for p in s.encode():
+                c.mux(p)
+        self.was, motion._body = motion._body, self.body
+
+    def tearDown(self):
+        motion._body = self.was
+        shutil.rmtree(self.dir)
+
+    @staticmethod
+    def body(im):
+        ys, xs = np.nonzero(np.asarray(im.convert("L")) > 128)
+        return (float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()), float(np.ptp(ys)) * .75, float(xs.mean())) if len(xs) else None
+
+    def test_part_of_a_video(self):
+        pics, at = motion.take(self.clip, 1, 1, 16)
+        self.assertEqual(len(pics), 17)
+        self.assertIn((at["w"], at["h"]), motion.SIZES)
+        self.assertTrue(all(p.size == (at["w"], at["h"]) for p in pics))
+        for p in (pics[0], pics[-1]):  # in view from start to end
+            b = self.body(p)
+            self.assertTrue(b[0] > 1 and b[1] > 1 and b[2] < at["w"] - 2 and b[3] < at["h"] - 2, b)
+        self.assertGreater(self.body(pics[-1])[5], self.body(pics[0])[5] + 20)  # it moves
+
+    def test_end_of_a_video(self):
+        self.assertLess(len(motion.take(self.clip, 1.5, 5, 16)[0]), 30)
+        with self.assertRaises(store.Problem):
+            motion.take(self.clip, 2.8, 3, 16)
+        for bad in (os.path.join(self.dir, "no.mp4"), __file__, ""):
+            with self.assertRaises(store.Problem):
+                motion.about(bad, 0, 2)
+        with open(os.path.join(self.dir, "bad.mp4"), "wb") as f:
+            f.write(b"no video")
+        with self.assertRaises(store.Problem):
+            motion.about(os.path.join(self.dir, "bad.mp4"), 0, 2)
+
+    def test_window_sees_the_video(self):
+        got = motion.about(self.clip, 0, 3)
+        self.assertEqual((got["seconds"], len(got["pics"])), (3.0, 4))
+
+    def test_character_stands_where_the_person_is(self):
+        who = Image.new("RGBA", (500, 1000))
+        who.paste((255, 255, 255, 255), (100, 100, 300, 900))
+        out = motion.page(who, {"w": 480, "h": 832, "tall": 300.0, "low": 800.0, "middle": 200.0}, (0, 200, 70))
+        self.assertEqual((out.size, out.getpixel((2, 2))), ((480, 832), (0, 200, 70)))
+        box = np.nonzero((np.asarray(out) > 250).all(2))
+        self.assertAlmostEqual(float(box[0].max()), 800, delta=4)
+        self.assertAlmostEqual(float(box[1].mean()), 200, delta=4)
+
+    def test_colour_behind_is_taken_out(self):
+        back, f = (255, 0, 200), os.path.join(self.dir, "a.webp")
+        im = Image.new("RGBA", (40, 40), (250, 210, 30, 255))
+        limit = motion.most(im, back)
+        im.paste((252, 105, 115, 255), (0, 0, 20, 40))  # half the colour behind
+        im.save(f, lossless=True)
+        motion.clean(f, back, limit)
+        with Image.open(f) as got:
+            px = np.asarray(got.convert("RGBA")).astype(int)
+        self.assertTrue(px[20, 30, 3] > 250 and abs(px[20, 30, :3] - (250, 210, 30)).max() < 12, px[20, 30])
+        self.assertLess(px[20, 8, 3], 225)
+
+    def test_graph(self):
+        j = {"id": "x", "video": {"w": 480, "h": 832, "n": 33}, "prompt": "An adult woman with red hair", "adds": "", "seed": 1, "every": 1, "rate": 16}
+        g, steps = motion.graph(j, "x_anim.png", "up.pth", "green")
+        self.assertEqual(set(g), set(steps))
+        for n in g.values():
+            for v in n["inputs"].values():
+                if isinstance(v, list):
+                    self.assertIn(v[0], g)
+
+    def test_shared_files_come_once(self):
+        video, copy = (next(p for p in parts.LIST if p["id"] == i) for i in ("video", "motion"))
+        self.assertEqual(copy["need"], "optional")
+        same = {f["to"]: f for f in video["files"]}
+        shared = [f for f in copy["files"] if f["to"] in same]
+        self.assertEqual(len(shared), 2)
+        self.assertTrue(all(same[f["to"]]["sha256"] == f["sha256"] for f in shared))
+        self.assertEqual({os.path.basename(f["to"]) for f in copy["files"]}, {n for _, n in motion.FILES.values()})
 
 
 if __name__ == "__main__":

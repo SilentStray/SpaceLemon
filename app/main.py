@@ -26,6 +26,7 @@ import find  # noqa: E402
 import gaps  # noqa: E402
 import heads  # noqa: E402
 import loras  # noqa: E402
+import motion  # noqa: E402
 import mix
 import packs  # noqa: E402
 import parts  # noqa: E402
@@ -517,6 +518,13 @@ async def animate_(request):
         return web.json_response({"jobs": await E.animate(r)})
     finally:
         E.preparing -= 1
+
+
+@routes.post("/api/animate/video")
+async def animate_video(request):
+    """How long a video is, and pictures of the chosen part"""
+    r = await request.json()
+    return web.json_response(await work(motion.about, r.get("video"), max(0.0, float(r.get("start") or 0)), min(5.0, max(1.0, float(r.get("seconds") or 3)))))
 
 
 @routes.post("/api/animate/remove")

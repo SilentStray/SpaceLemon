@@ -12,6 +12,7 @@ from PIL import Image
 
 import heads
 import mix
+import motion
 import store
 import wan
 import wear
@@ -265,7 +266,12 @@ def job(f, r):
         raise store.Problem("That picture is no longer in the library.")
     p = _prompt(f)
     clothes = _worn(p) if p["source"] in ("picture", "list") else []
-    text = suggest(f, r) if r.get("auto") or r.get("improve") else check(r.get("text"))
+    copies = bool(r.get("video"))
+    if copies:
+        a = ask(f, {"auto": "own"})
+        text = check(motion.words(a["known"], a["clothes"]))
+    else:
+        text = suggest(f, r) if r.get("auto") or r.get("improve") else check(r.get("text"))
     done = text.startswith(("An adult woman", "An adult man"))  # says what she wears already
     more = [adds(x["rating"]), "She wears: " + ", ".join(clothes) + "." if clothes and not done else ""]
     if store.man(p["prompt"]):
@@ -273,7 +279,7 @@ def job(f, r):
     check(" ".join(more) or "-")
     return {"kind": "anim", "adds": " ".join(y for y in more if y), "library": store.current()["id"], "old": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"], "stem": _job(f)["stem"] if _job(f) else os.path.splitext(os.path.basename(path))[0],
             "prompt": text, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],
-            "seconds": seconds, "rate": rate, "pace": pace, "loop": r.get("loop") is True, "large": bool(r.get("large"))}
+            "seconds": seconds, "rate": rate, "pace": pace, "loop": r.get("loop") is True and not copies, "large": bool(r.get("large")) and not copies, **({"every": RATES[rate], "model": motion.FILES["model"][1]} if copies else {})}
 
 
 def page(j, folder):
@@ -286,17 +292,28 @@ def page(j, folder):
     w, h = max(SIZES[j["large"]], key=fit)
     k = fit((w, h))
     im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
-    px = np.asarray(im).reshape(-1, 4)
-    px = px[px[:, 3] > 200][:, :3].astype(int)
-    back = max(BACKS, key=lambda c: np.percentile(np.abs(px - c).sum(1), 1) if len(px) else 0)
-    out = Image.new("RGBA", (w, h), back)
+    out = Image.new("RGBA", (w, h), _key(im))
     out.alpha_composite(im, ((w - im.width) // 2, h - im.height - round(h * .03)))
     name = j["id"] + "_anim.png"
     out.convert("RGB").save(os.path.join(folder, name))
     return name, w, h
 
 
+def _key(im):
+    """A flat colour that the character does not have."""
+    px = np.asarray(im.convert("RGBA")).reshape(-1, 4)
+    px = px[px[:, 3] > 200][:, :3].astype(int)
+    return max(BACKS, key=lambda c: np.percentile(np.abs(px - c).sum(1), 1) if len(px) else 0)
+
+
 def graph(j, folder, upscaler):
+    if j.get("video"):
+        with Image.open(picture(j["old"])) as im:
+            im = im.convert("RGBA")
+        back, name = _key(im), j["id"] + "_anim.png"
+        motion.page(im, j["video"], back).save(os.path.join(folder, name))
+        j["behind"], j["most"] = list(back), motion.most(im, back)
+        return motion.graph(j, name, upscaler, motion.COLOURS[back])
     name, w, h = page(j, folder)
     extra = " ".join([*(x["words"].rstrip(".") + "." for x in j.get("loras") or [] if x["words"]), j["adds"]])  # the words LoRAs need
     every = RATES[j["rate"]]
