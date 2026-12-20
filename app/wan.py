@@ -7,6 +7,7 @@ import re
 MOST = 170  # words. The makers of AniSora: the model works better with long, detailed prompts
 END = ("This is a 2D anime scene with clean line art and smooth, lively animation. The camera does not move. The background is one plain flat colour and stays the same, "
        "and the whole figure stays in view from head to toe.")
+NEAR = ("This is a 2D anime scene with clean line art. The camera does not move. A close-up of the face, sharply drawn, with clear and detailed eyes. The background is one plain flat colour and stays the same.")
 
 
 def scores(text):
@@ -15,7 +16,7 @@ def scores(text):
     return f"aesthetic score: 5.5. motion score: {much}. There is no text in the video."
 
 
-HAIR = (("dreadlocks",) * 2, ("braided ponytail", "braided ponytail"), ("braids?|braided hair|braided", "braid"), ("twintails|pigtails", "twintails"), ("ponytail",) * 2, ("hair bun|double bun", "loose strands of hair"), ("long hair", "long hair"), ("short hair|bob cut|bob", "hair"))
+HAIR = (("dreadlocks",) * 2, ("braided (?:hair )?bun|double bun|hair bun", "loose strands of hair"), ("braided ponytail", "braided ponytail"), ("braids?|braided hair|braided", "braid"), ("twintails|pigtails", "twintails"), ("ponytail",) * 2, ("hair bun|double bun", "loose strands of hair"), ("long hair", "long hair"), ("short hair|bob cut|bob", "hair"))
 WEAR = (("cape|cloak", "cape"), ("trench coat|coat", "coat"), ("robe", "robe"), ("kimono", "kimono sleeves"), ("wide sleeves", "wide sleeves"), ("wedding dress|gown|dress", "dress"), ("skirt|miniskirt", "skirt"), ("scarf", "scarf"), ("veil", "veil"), ("shawl",) * 2, ("ribbons?", "ribbons"),
         ("apron",) * 2, ("feathers?|feather boa", "feathers"), ("tail",) * 2, ("wings", "wings"), ("earrings", "earrings"), ("open jacket|open shirt|jacket", "jacket"))
 THINGS = ("magnifying glass|beaker|rifle|wine glass|cocktail glass|glass|lantern|mug|cup|teacup|goblet|book|notebook|clipboard|fan|umbrella|parasol|sword|katana|dagger|axe|hammer|spear|shield|staff|scepter|wand|quill|feather|flower|rose|bouquet|bottle|flask|"

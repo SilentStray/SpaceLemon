@@ -3,6 +3,7 @@ import asyncio
 import copy
 import hashlib
 import http.server
+import importlib.util
 import json
 import os
 import re
@@ -24,6 +25,7 @@ sys.path.insert(0, os.path.join(HOME, "app"))
 
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
+import animate  # noqa: E402
 import around  # noqa: E402
 import detail  # noqa: E402
 import face  # noqa: E402
@@ -31,7 +33,6 @@ import gaps  # noqa: E402
 import main  # noqa: E402
 import mix  # noqa: E402
 import packs  # noqa: E402
-import motion  # noqa: E402
 import parts  # noqa: E402
 import store  # noqa: E402
 import timing  # noqa: E402
@@ -99,15 +100,24 @@ class Content(unittest.TestCase):
 
     def test_hand_drawn_timing_keeps_the_length_and_holds_still_moments(self):
         with tempfile.TemporaryDirectory() as t:
-            p, pics = os.path.join(t, "a.webp"), []
-            for i in range(32):
-                im = Image.new("RGBA", (160, 200))
-                ImageDraw.Draw(im).rectangle((20 + max(0, i - 16) * 5, 50, 60 + max(0, i - 16) * 5, 150), fill=(200, 40, 40, 255))
-                pics.append(im)
-            pics[0].save(p, "WEBP", save_all=True, append_images=pics[1:], duration=62, loop=0, lossless=True)
-            n = timing.retime(p, "drawn")
+            for part, first in (("part_1", 0), ("part_2", 16)):
+                os.makedirs(os.path.join(t, part))
+                pics = []
+                for i in range(16):
+                    im = Image.new("RGBA", (200, 200))
+                    ImageDraw.Draw(im).rectangle((20 + max(0, first + i - 16) * 5, 50, 60 + max(0, first + i - 16) * 5, 150), fill=(200, 40, 40, 255))
+                    pics.append(im)
+                keep = timing.pick([np.asarray(x.convert("RGB")) for x in pics], "drawn")
+                self.assertEqual(timing.pick([np.asarray(x.convert("RGB")) for x in pics], ""), list(range(16)))  # an even pace keeps every drawing
+                for i in keep:
+                    pics[i].save(os.path.join(t, part, f"{i:04}.png"))
+                with open(os.path.join(t, part, "length.txt"), "w") as f:
+                    f.write("16")
+            p = os.path.join(t, "a.webp")
+            n = timing.finish(t, ["part_1", "part_2"], p)
             stay = []
             with Image.open(p) as im:
+                self.assertEqual(im.size[1], 117)  # cut to what is seen in any drawing, with a little room
                 for i in range(im.n_frames):
                     im.seek(i)
                     im.load()
@@ -115,6 +125,60 @@ class Content(unittest.TestCase):
             self.assertEqual(sum(stay), 2000)
             self.assertLess(n, 20)
             self.assertGreater(stay[0], stay[-3])  # the still start is held, the fast end is not
+
+    def test_sequences_and_quality_of_an_animation(self):
+        self.assertEqual(animate.parts("She waves.\n\n She winks. "), ["She waves.", "She winks."])
+        self.assertRaises(store.Problem, animate.parts, "\n".join(["She waves."] * 5))
+        self.assertRaises(store.Problem, animate.parts, " \n ")
+        self.assertRaises(store.Problem, animate.parts, "She waves.\nA schoolgirl winks.")
+        ready = {x["name"]: x["prompt"] for x in animate.presets()}
+        self.assertEqual(len(ready["Shy, then bold"].split("\n")), 3)
+        for x in ready.values():
+            self.assertLessEqual(len(animate.parts(x)), animate.PARTS)
+        with tempfile.TemporaryDirectory() as t:
+            pic = os.path.join(t, "p.png")
+            Image.new("RGBA", (300, 700), (200, 40, 40, 255)).save(pic)
+            j = {"id": "x", "old": "a", "prompt": "She waves.\nShe winks.", "adds": "", "rate": 16, "seconds": 3, "seed": 1, "loop": False}
+            with mock.patch.object(animate, "picture", return_value=pic):
+                quick, _ = animate.graph({**j, "quality": "quick"}, t, "up")
+                g, steps = animate.graph(one := {**j, "quality": "high"}, t, "up")
+            self.assertEqual(one["film"], ["part_1", "part_2"])
+            self.assertNotIn("StudioFaces", [x["class_type"] for x in quick.values()])
+            self.assertEqual([x["class_type"] for x in g.values()].count("StudioFaces"), 2)
+            self.assertIn("end_image", g["1012"]["inputs"])  # it leads back to the picture, where the next movement begins
+            self.assertNotIn("end_image", g["2012"]["inputs"])
+            with Image.open(os.path.join(t, "x_sharp.png")) as im:
+                self.assertEqual(im.size, (1920, 3120))
+            self.assertEqual(set(steps), set(g))
+            self.assertLessEqual(max(a + b for _, a, b in steps.values()), animate.LAST[1] + .01)
+            for x in g.values():  # every connection leads somewhere
+                for v in x["inputs"].values():
+                    if isinstance(v, list):
+                        self.assertIn(v[0], g)
+
+    def test_close_up_goes_back_where_it_came_from(self):
+        fake = {n: mock.MagicMock() for n in ("torch", "comfy", "comfy.model_management", "comfy.utils", "folder_paths")}
+        with mock.patch.dict(sys.modules, fake):
+            spec = importlib.util.spec_from_file_location("film", os.path.join(HOME, "app", "nodes", "studio_film", "__init__.py"))
+            film = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(film)
+        box = film.square([(100, 60, 50), (110, 64, 52), (400, 400, 300)], 640, 1040)  # the last one is a wrong find
+        self.assertLess(box[2] * 640, 110)
+        self.assertLess(box[0] * 640, 75)
+        self.assertIsNone(film.square([], 640, 1040))
+        y, x = np.mgrid[0:1040, 0:640]
+        page = np.dstack([x / 640, y / 1040, (np.sin(x / 9) + 1) / 2]).astype(np.float32)
+        self.assertLess(np.abs(film.paste(page, film.crop(page, box, 720), box) - page).max(), .04)
+        # a hand that picked up a tint gets its own colour back; the face may have new colours
+        skin, pink = (.85, .63, .5), (.95, .45, .55)
+        one, a = np.full((200, 200, 3), skin, np.float32), np.ones((200, 200), np.float32)
+        known, two = film.palette(one, a), one.copy()
+        two[120:160, 20:60] = two[20:60, 80:120] = pink
+        out = film.true_colours(two, a, known, (.3, 0, .4, .4))
+        near = lambda p, q: float(np.abs(film.lab(p)[..., 1:] - film.lab(np.full_like(p, q))[..., 1:]).max())
+        self.assertLess(near(out[135:145, 35:45], skin), 8)
+        self.assertLess(near(out[35:45, 95:105], pink), 1)
+        self.assertLess(np.abs(out[180:] - one[180:]).max(), .02)
 
     def test_wallpaper_keeps_the_picture(self):
         with tempfile.TemporaryDirectory() as t:
@@ -747,130 +811,6 @@ class AnimationLoras(unittest.TestCase):
             self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
         finally:
             loras.files = old
-
-
-class Motion(unittest.TestCase):
-    """Animations that copy a video"""
-
-    def setUp(self):
-        import av
-        self.dir = tempfile.mkdtemp()
-        self.clip = os.path.join(self.dir, "clip.mp4")
-        with av.open(self.clip, "w") as c:
-            s = c.add_stream("mpeg4", rate=24)
-            s.width, s.height, s.pix_fmt = 320, 240, "yuv420p"
-            for i in range(72):  # a person: a box from 60 to 220, that goes to the right
-                a = np.zeros((240, 320, 3), np.uint8)
-                a[60:220, 100 + i:140 + i] = 255
-                for p in s.encode(av.VideoFrame.from_ndarray(a, format="rgb24")):
-                    c.mux(p)
-            for p in s.encode():
-                c.mux(p)
-        self.was, motion._body = motion._body, self.body
-
-    def tearDown(self):
-        motion._body = self.was
-        shutil.rmtree(self.dir)
-
-    @staticmethod
-    def body(im):
-        ys, xs = np.nonzero(np.asarray(im.convert("L")) > 128)
-        return (float(xs.min()), float(ys.min()), float(xs.max()), float(ys.max()), float(np.ptp(ys)) * .75, float(xs.mean())) if len(xs) else None
-
-    def test_part_of_a_video(self):
-        pics, at = motion.take(self.clip, 1, 1, 16)
-        self.assertEqual(len(pics), 17)
-        self.assertIn((at["w"], at["h"]), motion.SIZES)
-        self.assertTrue(all(p.size == (at["w"], at["h"]) for p in pics))
-        for p in (pics[0], pics[-1]):  # in view from start to end
-            b = self.body(p)
-            self.assertTrue(b[0] > 1 and b[1] > 1 and b[2] < at["w"] - 2 and b[3] < at["h"] - 2, b)
-        self.assertGreater(self.body(pics[-1])[5], self.body(pics[0])[5] + 20)  # it moves
-
-    def test_end_of_a_video(self):
-        self.assertLess(len(motion.take(self.clip, 1.5, 5, 16)[0]), 30)
-        with self.assertRaises(store.Problem):
-            motion.take(self.clip, 2.8, 3, 16)
-        for bad in (os.path.join(self.dir, "no.mp4"), __file__, ""):
-            with self.assertRaises(store.Problem):
-                motion.about(bad, 0, 2)
-        with open(os.path.join(self.dir, "bad.mp4"), "wb") as f:
-            f.write(b"no video")
-        with self.assertRaises(store.Problem):
-            motion.about(os.path.join(self.dir, "bad.mp4"), 0, 2)
-
-    def test_window_sees_the_video(self):
-        got = motion.about(self.clip, 0, 3)
-        self.assertEqual((got["seconds"], len(got["pics"])), (3.0, 4))
-
-    def test_character_stands_where_the_person_is(self):
-        who = Image.new("RGBA", (500, 1000))
-        who.paste((255, 255, 255, 255), (100, 100, 300, 900))
-        out = motion.page(who, {"w": 480, "h": 832, "tall": 300.0, "low": 800.0, "middle": 200.0}, (0, 200, 70))
-        self.assertEqual((out.size, out.getpixel((2, 2))), ((480, 832), (0, 200, 70)))
-        box = np.nonzero((np.asarray(out) > 250).all(2))
-        self.assertAlmostEqual(float(box[0].max()), 800, delta=4)
-        self.assertAlmostEqual(float(box[1].mean()), 200, delta=4)
-
-    def test_colour_behind_is_taken_out(self):
-        back, f = (255, 0, 200), os.path.join(self.dir, "a.webp")
-        im = Image.new("RGBA", (40, 40), (250, 210, 30, 255))
-        limit = motion.most(im, back)
-        im.paste((252, 105, 115, 255), (0, 0, 20, 40))  # half the colour behind
-        im.save(f, lossless=True)
-        motion.clean(f, back, limit)
-        with Image.open(f) as got:
-            px = np.asarray(got.convert("RGBA")).astype(int)
-        self.assertTrue(px[20, 30, 3] > 250 and abs(px[20, 30, :3] - (250, 210, 30)).max() < 12, px[20, 30])
-        self.assertLess(px[20, 8, 3], 225)
-
-    def test_collection(self):
-        rows = motion.moves()
-        groups = {r["group"] for r in rows if not r["mine"]}
-        self.assertEqual(groups, {"Standing", "Moving", "Sitting", "Kneeling", "Crouching", "Lying"})
-        self.assertEqual(len({r["id"] for r in rows}), len(rows))
-        for r in rows:
-            self.assertTrue(os.path.isfile(motion.where(r["id"])), r["id"])
-            self.assertTrue(r["mine"] or r["tags"], r["id"])
-        self.assertEqual(len(motion.frames("move:sit_wave", 0, 12, 24)), 24)
-        for bad in ("move:nothing", "mine:../../x", "move:" + os.sep + "x"):
-            with self.assertRaises(store.Problem):
-                motion.where(bad)
-
-    def test_pose_of_the_picture(self):
-        for known, group in (("smile, standing, red hair", "Standing"), ("on stomach, lying", "Lying"), ("kneeling, hat", "Kneeling"), ("wariza", "Sitting"), ("sitting on a chair", "Sitting"), ("squatting", "Crouching"), ("", "Standing")):
-            self.assertEqual(motion.fits(known), group, known)
-
-    def test_own_clips(self):
-        with mock.patch.object(motion, "MINE", os.path.join(self.dir, "mine")):
-            i = motion.keep(self.clip, .5, 1.5, " My/dance: 1 ")
-            self.assertEqual(i, "mine:My dance 1")
-            self.assertTrue(any(r["id"] == i and r["mine"] for r in motion.moves()))
-            self.assertAlmostEqual(motion.about(i, 0, 1)["seconds"], 1.5, delta=.1)
-            with self.assertRaises(store.Problem):
-                motion.keep(self.clip, 0, 1, "My dance 1")
-            with self.assertRaises(store.Problem):
-                motion.drop("move:sit_wave")
-            motion.drop(i)
-            self.assertFalse(any(r["mine"] for r in motion.moves()))
-
-    def test_graph(self):
-        j = {"id": "x", "video": {"w": 480, "h": 832, "n": 33}, "prompt": "An adult woman with red hair", "adds": "", "seed": 1, "every": 1, "rate": 16}
-        g, steps = motion.graph(j, "x_anim.png", "up.pth", "green")
-        self.assertEqual(set(g), set(steps))
-        for n in g.values():
-            for v in n["inputs"].values():
-                if isinstance(v, list):
-                    self.assertIn(v[0], g)
-
-    def test_shared_files_come_once(self):
-        video, copy = (next(p for p in parts.LIST if p["id"] == i) for i in ("video", "motion"))
-        self.assertEqual(copy["need"], "optional")
-        same = {f["to"]: f for f in video["files"]}
-        shared = [f for f in copy["files"] if f["to"] in same]
-        self.assertEqual(len(shared), 2)
-        self.assertTrue(all(same[f["to"]]["sha256"] == f["sha256"] for f in shared))
-        self.assertEqual({os.path.basename(f["to"]) for f in copy["files"]}, {n for _, n in motion.FILES.values()})
 
 
 if __name__ == "__main__":

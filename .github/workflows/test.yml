@@ -23,7 +23,7 @@ jobs:
           python-version: "3.13"
       - name: Install what the tests need
         shell: bash
-        run: pip install --no-deps $(grep -iE '^(av|aiohttp|aiosignal|aiohappyeyeballs|attrs|frozenlist|idna|multidict|propcache|yarl|numpy|pillow|scipy|opencv-contrib-python)==' engine_parts/requirements.txt)
+        run: pip install --no-deps $(grep -iE '^(aiohttp|aiosignal|aiohappyeyeballs|attrs|frozenlist|idna|multidict|propcache|yarl|numpy|pillow|scipy|opencv-contrib-python)==' engine_parts/requirements.txt)
       - name: Test the app
         run: python -m unittest discover tests -v
       - name: Build the window

@@ -21,7 +21,7 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
 - **Repair and edit.** Redraw a hand, change a pose, remove leftover background, erase or paint an area with the magic wand, or crop.
 - **Replace what went wrong.** Select pictures in the library and draw them all again in one go.
-- **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime. Describe the movement, or let a character copy one: from a built-in collection (standing, sitting, kneeling, lying and more), or from your own video.
+- **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime, clear faces, and playful sequences of up to four movements.
 
 ![Creating a new picture of a character](docs/create.png)
 
@@ -32,7 +32,7 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 | Computer | Windows 10 or 11 |
 | Graphics card | NVIDIA GTX 16, RTX 20 or newer, with 8 GB of memory or more. About 16 GB for animations |
 | Graphics driver | Version 580 or newer, from [nvidia.com](https://www.nvidia.com/drivers). The app tells you if yours is too old |
-| Free disk space | About 30 GB. Animations need about 40 GB more, copying videos about 20 GB |
+| Free disk space | About 30 GB. Animations need about 40 GB more |
 | Internet | Only to download the parts, the first time |
 
 **You do not need to install anything else.** The app brings everything it needs and keeps it in its own folder.

@@ -195,7 +195,7 @@ def download(ids, agreed):
     if agreed is not True:
         raise store.Problem("Nothing is downloaded before you agree.")
     rows = [p for p in LIST if p["id"] in set(ids or [])]
-    todo = list({f["to"]: f for p in rows for f in p["files"] if not here(f)}.values())  # two parts can share a file
+    todo = [f for p in rows for f in p["files"] if not here(f)]
     if not todo:
         raise store.Problem("Tick what you want to download.")
     if not all(_allowed(f["url"]) for f in todo):
@@ -252,7 +252,7 @@ def adopt(where):
         raise store.Problem("Choose a file, or the folder with the models. Not a whole drive.")
 
     def work():
-        want = list({f["to"]: f for p in LIST for f in p["files"] if not here(f)}.values())
+        want = [f for p in LIST for f in p["files"] if not here(f)]
         sizes = {}
         for f in want:
             sizes.setdefault(f["size"], []).append(f)

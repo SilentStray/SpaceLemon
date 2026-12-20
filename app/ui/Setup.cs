@@ -156,8 +156,6 @@ partial class Studio
 
     PartList files; readonly HashSet<string> wants = new HashSet<string>(); bool wantsSet;
     static string GB(double n) => n >= 1e8 ? (n / 1e9).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB" : n >= 1e6 ? Math.Round(n / 1e6) + " MB" : Math.Max(1, Math.Round(n / 1e3)) + " KB";
-    /// How much has to come for these parts. Two parts can share a file: it counts once
-    static double Left(IEnumerable<Part> rows) => rows.SelectMany(p => p.files.Where(f => !f.here)).GroupBy(f => f.to).Sum(g => g.First().size - g.First().half);
     static string Site(string url) => new Uri(url).Host;
     static string Maker(string page) { var u = new Uri(page); return u.Host == "huggingface.co" ? u.Host + u.AbsolutePath : u.Host; }
     internal static TextBlock Link(string text, string url) { var h = new Hyperlink(new Run(text)) { Foreground = Brush("lemon") }; h.Click += (s, e) => Run(() => { if (url.StartsWith("https://")) Process.Start(url); }); h.ToolTip = "Opens in your browser: " + url; AutomationProperties.SetName(h, text); return new TextBlock(h) { FontSize = 13, TextWrapping = TextWrapping.Wrap }; }
@@ -179,7 +177,7 @@ partial class Studio
             List<Part> chosen() => files.parts.Where(p => !p.here && wants.Contains(p.id)).ToList();
             void total()
             {
-                double left = Left(chosen()); sum.Text = left > 0 ? "Chosen: " + GB(left) : "Nothing chosen";
+                double left = chosen().Sum(p => p.Left); sum.Text = left > 0 ? "Chosen: " + GB(left) : "Nothing chosen";
                 bool fits = left + 3e9 < files.free; rest.Text = $"{GB(files.free)} free on this drive" + (fits ? "" : ". That is not enough for what you chose."); rest.Foreground = Brush(fits ? "soft" : "bad"); get.IsEnabled = left > 0 && fits && !files.now.busy;
             }
             var list = new StackPanel();
@@ -229,12 +227,10 @@ partial class Studio
         };
     }
 
-    /// From another screen: opens the setup with only this part ticked, and shows its files and where they come from
-    async Task Fetch(string id) { await LoadFiles(); wants.Clear(); wants.Add(id); Go("setup"); if (files.now.busy) { Toast("Other files are on their way. Wait until they are here, then press Download."); return; } await Task.Delay(300); await Confirm(); }
     /// Every file with its size, site, licence and folder. Only the button in this window starts a download
     async Task Confirm()
     {
-        await LoadFiles(); var rows = files.parts.Where(p => !p.here && wants.Contains(p.id)).ToList(); var all = rows.SelectMany(p => p.files.Where(f => !f.here)).GroupBy(f => f.to).Select(g => g.First()).ToList(); if (all.Count == 0) return;
+        await LoadFiles(); var rows = files.parts.Where(p => !p.here && wants.Contains(p.id)).ToList(); var all = rows.SelectMany(p => p.files.Where(f => !f.here)).ToList(); if (all.Count == 0) return;
         var sites = string.Join(" and ", all.Select(f => Site(f.url)).Distinct()); bool yes = false;
         new Dialog("Download these files?", d =>
         {
@@ -244,7 +240,7 @@ partial class Studio
                 list.Children.Add(H3($"{p.name}, {GB(p.Left)}"));
                 foreach (var g in p.files.Where(f => !f.here).GroupBy(f => f.page)) list.Children.Add(new Border { Margin = new Thickness(0, 5, 0, 4), Child = Col(1, T(g.Count() > 3 ? $"{g.Count()} files, the largest is {g.OrderByDescending(f => f.size).First().name}" : string.Join(", ", g.Select(f => f.name)), "text", 13), Link("From " + Maker(g.Key), g.Key), Soft("Licence: " + g.First().licence)) });
             }
-            var ok = B(T("Download " + GB(Left(rows)), "dark", 14, true), () => { yes = true; d.Close(); }, "main", "Starts the download from " + sites); AutomationProperties.SetName(ok, "Yes, download"); ok.Width = double.NaN; ok.Height = 36; ok.Padding = new Thickness(16, 0, 16, 0);
+            var ok = B(T("Download " + GB(rows.Sum(p => p.Left)), "dark", 14, true), () => { yes = true; d.Close(); }, "main", "Starts the download from " + sites); AutomationProperties.SetName(ok, "Yes, download"); ok.Width = double.NaN; ok.Height = 36; ok.Padding = new Thickness(16, 0, 16, 0);
             return Col(14, T($"The app downloads {Many(all.Count, "file")} from {sites}, and puts them in {files.root}."), new Border { BorderBrush = Brush("line"), BorderThickness = new Thickness(0, 1, 0, 1), Padding = new Thickness(0, 4, 0, 8), Child = list }, Soft("By downloading you accept the licence of each maker."), Bar(ok, B("Cancel", () => d.Close())));
         }, 620).ShowDialog();
         if (!yes) return;

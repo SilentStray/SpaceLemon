@@ -222,45 +222,5 @@
     "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
    }
   ]
- },
- {
-  "id": "motion",
-  "name": "Copy the movement of a video: Wan Animate 2",
-  "need": "optional",
-  "about": "A character does what a person in a video does, such as a dance. Needs a graphics card with about 16 GB. Works with or without AniSora, and shares two files with it.",
-  "files": [
-   {
-    "to": "diffusion_models/wan_animate_2_distill_int8_convrot.safetensors",
-    "url": "https://huggingface.co/Comfy-Org/Wan-Animate-2/resolve/e7181fe1896b7f2ce34120d1a3663413548240d7/diffusion_models/wan_animate_2_distill_int8_convrot.safetensors",
-    "page": "https://huggingface.co/Comfy-Org/Wan-Animate-2",
-    "licence": "Apache 2.0",
-    "size": 16653175528,
-    "sha256": "d2e566ecac3f164cb1a6b63dc7d868d6678c9affa49fbceb3abe4f9458f89c8a"
-   },
-   {
-    "to": "clip_vision/clip_vision_h.safetensors",
-    "url": "https://huggingface.co/Comfy-Org/Wan-Animate-2/resolve/e7181fe1896b7f2ce34120d1a3663413548240d7/clip_vision/clip_vision_h.safetensors",
-    "page": "https://huggingface.co/Comfy-Org/Wan-Animate-2",
-    "licence": "Apache 2.0",
-    "size": 1264219396,
-    "sha256": "64a7ef761bfccbadbaa3da77366aac4185a6c58fa5de5f589b42a65bcc21f161"
-   },
-   {
-    "to": "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-    "url": "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/d6258323e18f14c60d37899da97ca555f3118259/split_files/text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-    "page": "https://huggingface.co/Comfy-Org/Wan-2.1",
-    "licence": "Apache 2.0",
-    "size": 6735906897,
-    "sha256": "c3355d30191f1f066b26d93fba017ae9809dce6c627dda5f6a66eaa651204f68"
-   },
-   {
-    "to": "vae/wan_2.1_vae.safetensors",
-    "url": "https://huggingface.co/Comfy-Org/Wan-2.1/resolve/d6258323e18f14c60d37899da97ca555f3118259/split_files/vae/wan_2.1_vae.safetensors",
-    "page": "https://huggingface.co/Comfy-Org/Wan-2.1",
-    "licence": "Apache 2.0",
-    "size": 253815318,
-    "sha256": "2fc39d31359a4b0a64f55876d8ff7fa8d780956ae2cb13463b0223e15148976b"
-   }
-  ]
  }
 ]

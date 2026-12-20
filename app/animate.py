@@ -11,10 +11,7 @@ import numpy as np
 from PIL import Image
 
 import heads
-import invent
 import mix
-import motion
-import pose
 import store
 import wan
 import wear
@@ -24,12 +21,16 @@ VIDEO = {"high": "Wan2_2-I2V_AniSoraV3_2_HIGH_14B_fp8_e4m3fn_scaled_KJ.safetenso
 WHERE = {"high": "diffusion_models", "low": "diffusion_models", "text": "text_encoders", "vae": "vae"}
 PACES = ("drawn", "few")  # the timing of hand-drawn anime, see timing.py
 RATES = {12: 1, 8: 2, 16: 1}  # 16: the model's own, for PACES. drawings a second, as in anime: on twos and on threes -> every how many frames of the model one is kept
-SIZES = {False: ((512, 832), (576, 736), (640, 640), (736, 576), (832, 512)), True: ((640, 1040), (720, 928), (800, 800), (928, 720), (1040, 640))}
+QUALITIES = {  # the shapes of the page, and how the close-up of the face is drawn: its side in pixels (0: none) and its steps
+    "quick": (((512, 832), (576, 736), (640, 640), (736, 576), (832, 512)), 0, 0),
+    "high": (((640, 1040), (720, 928), (800, 800), (928, 720), (1040, 640)), 720, 4),
+    "best": (((720, 1168), (800, 1040), (912, 912), (1040, 800), (1168, 720)), 880, 5)}
+CLOSE = .45  # how much of the close-up is drawn anew: the movement stays, the eyes and the mouth become clear
+PARTS = 4  # movements in one animation
 BACKS = ((0, 200, 70), (30, 80, 255), (255, 0, 200))
 STEPS, FIRST = 8, 3  # as its makers run it; the first model draws while more than 90% is noise
-SHARE = (.07, .03, .2, .32, .04, .3)  # the rest is for the copies the window plays
-LAST = ("Getting it ready to play", round(sum(SHARE), 3), round(1 - sum(SHARE), 3))
-COPIES = (540, 200, "head")
+LAST = ("Getting it ready to play", .95, .05)  # joining, saving and the copies the window plays
+COPIES = (800, 200, "head")
 READY = """# Animations to choose from. Name | what happens. Add your own lines; the app sees them when you open the list.
 # Name [sfw, nsfw] | ... is only offered for pictures with those ratings.
 # [sfw] | ... is added to every animation of a picture with that rating. A rating without such a line gets the one called [other].
@@ -62,6 +63,29 @@ Lean in | She leans in towards the viewer, tilts her head and smiles playfully.
 Beckon | She beckons to the viewer with one finger and a playful smile.
 Shy | She glances away shyly, tucks a strand of hair behind her ear and looks back.
 """
+FLIRTY = """# flirty and playful. || stands between movements that follow one another; each begins and ends as in the picture
+Over the shoulder wink | She turns her head away, then looks back over her shoulder, winks slowly and smiles.
+Catch the kiss | She kisses her fingertips, blows the kiss towards the viewer with a sweep of her hand, and follows it with her eyes, smiling.
+Finger to the lips | She raises one finger to her lips as if to share a secret, winks, and breaks into a playful smile.
+Come closer | She tilts her head, beckons slowly with one finger and raises an eyebrow with a confident half smile.
+Play with her hair | She winds a strand of hair around her finger, looks to the side, then back at the viewer with a soft smile.
+Slow look | She lowers her eyes, then slowly raises them to the viewer, and one corner of her mouth lifts into a smile.
+Giggle | She covers her mouth with her fingertips, giggles with her shoulders shaking, and peeks at the viewer.
+Pout and smile | She puffs out her cheeks in a playful pout, holds it for a moment, then bursts into a bright laugh.
+Cheeky tongue | She closes one eye, sticks out the tip of her tongue and tilts her head with a cheeky grin.
+Finger heart | She crosses her thumb and finger to a small heart, holds it towards the viewer and winks.
+Heart with both hands | She shapes a heart with both hands in front of her chest, tilts her head and beams.
+Hip sway | She puts a hand on her hip and sways her hips slowly from side to side to the music, smiling at the viewer.
+Confident hair toss | She slides one hand through her hair, tosses it back with a turn of her head and lifts her chin with a proud smile.
+Peekaboo | She hides her face behind both hands, peeks out between her fingers and laughs.
+Flustered | Her cheeks turn red, she looks away and fans herself with one hand, then glances back with a shy smile.
+Curtsy and wink | She bows with a graceful sweep of one arm, rises again and winks.
+Little teasing act | She tilts her head, looks the viewer up and down and smirks. || She beckons with one finger, then shakes the finger playfully as if to say no. || She laughs, winks and blows a kiss.
+Shy, then bold | She glances away shyly and tucks a strand of hair behind her ear. || She slowly raises her eyes to the viewer and smiles warmly. || She winks and blows a kiss with a sweep of her hand.
+Hello, you | She notices the viewer, her eyes open wide and she smiles brightly. || She waves with one hand, leaning a little towards the viewer. || She forms a heart with both hands and winks.
+Dance for fun | She sways her hips and shoulders to the beat, her arms moving softly. || She snaps her fingers on one side and then the other, nodding to the beat. || She raises both arms over her head, sways and laughs.
+Photo shoot | She puts a hand on her hip and lifts her chin with a confident smile. || She runs a hand through her hair and looks to the side. || She winks at the viewer and makes a peace sign beside her face.
+"""
 
 
 def _list():
@@ -73,15 +97,19 @@ def _read():
     p = _list()
     if not os.path.isfile(p):
         with open(p, "w", encoding="utf8") as f:
-            f.write(READY + "\n" + MORE)
+            f.write("\n".join((READY, MORE, FLIRTY)))
     with store.lock:
         with open(p, "rb") as f:
             whole = f.read()
-        if MORE.splitlines()[0].encode() not in whole:  # a list from before: the new ones go under it, once. What the person wrote stays as it is
+        for more in (MORE, FLIRTY):  # a list from before: the new ones go under it, once. What the person wrote stays as it is
+            if more.splitlines()[0].encode() in whole:
+                continue
             have = {x.partition("|")[0].split("[")[0].strip().lower() for x in whole.decode("utf-8-sig", "replace").splitlines()}
-            new = [x for x in MORE.splitlines() if x.startswith("#") or x.partition("|")[0].strip().lower() not in have]
+            new = [x for x in more.splitlines() if x.startswith("#") or x.partition("|")[0].strip().lower() not in have]
+            add = (b"" if whole.endswith(b"\n") else b"\n") + ("\n" + "\n".join(new) + "\n").encode()
             with open(p, "ab") as f:
-                f.write((b"" if whole.endswith(b"\n") else b"\n") + ("\n" + "\n".join(new) + "\n").encode())
+                f.write(add)
+            whole += add
     out, adds = {}, {}
     with open(p, encoding="utf-8-sig") as f:
         for line in f:
@@ -93,7 +121,7 @@ def _read():
             if m and not m[1]:
                 adds.update(dict.fromkeys(only, text))
             elif text:
-                out.setdefault(m[1] if m else name, {"prompt": text, "ratings": only})
+                out.setdefault(m[1] if m else name, {"prompt": "\n".join(x.strip() for x in text.split("||") if x.strip()), "ratings": only})
     return [{"name": k, **v} for k, v in out.items()], adds
 
 
@@ -127,6 +155,14 @@ def set_adds(rating, text):
         os.replace(_list() + ".part", _list())
 
 
+def parts(text):
+    """Every line is a movement of its own. They follow each other, and each begins and ends as in the picture."""
+    out = [check(x) for x in str(text or "").replace("||", "\n").splitlines() if x.strip()]
+    if len(out) > PARTS:
+        raise store.Problem(f"An animation has at most {PARTS} movements, so at most {PARTS} lines.")
+    return out or [check("")]
+
+
 def check(text):
     text = " ".join(str(text or "").split())[:1500]
     if not text:
@@ -138,7 +174,7 @@ def check(text):
 
 def add_preset(name, text, only=()):
     """only: the ratings it is offered for; none = all"""
-    name, text = " ".join(re.sub(r"[|#\[\]]", " ", str(name or "")).split())[:60], check(text).replace("|", " ")
+    name, text = " ".join(re.sub(r"[|#\[\]]", " ", str(name or "")).split())[:60], " || ".join(x.replace("|", " ") for x in parts(text))
     if not name:
         raise store.Problem("Give it a name first.")
     if any(x["name"].lower() == name.lower() for x in presets()):
@@ -170,7 +206,7 @@ def ask(f, r):
            "clothes": _worn(p) if sure else [], "seconds": _seconds(r), "pick": random.randrange(1, 10 ** 6) if r.get("auto") == "other" else 0}
     if r.get("auto"):
         return {**out, "acts": _words(f, r["auto"] == "other")[0]}
-    return {**out, "idea": check(r.get("text"))}
+    return {**out, "idea": check(r.get("text"))}  # one line
 
 
 def _worn(p):
@@ -219,6 +255,10 @@ def _item(f):
 
 def suggest(f, r):
     """The prompt for one picture. r: auto = "own" or "other" for a movement that suits it, or text = the words of the person; seconds, loop."""
+    if not r.get("auto"):
+        lines = parts(r.get("text"))
+        if len(lines) > 1:
+            return "\n".join(suggest(f, {**r, "text": x, "loop": True}) for x in lines)
     text = check(wan.write(**ask(f, r)))
     return _his(text) if store.man(_prompt(f)["prompt"]) else text
 
@@ -268,20 +308,19 @@ def job(f, r):
         raise store.Problem("That picture is no longer in the library.")
     p = _prompt(f)
     clothes = _worn(p) if p["source"] in ("picture", "list") else []
-    copies = bool(r.get("video"))
-    if copies:
-        a = ask(f, {"auto": "own"})
-        text = check(motion.words(a["known"], a["clothes"]))
-    else:
-        text = suggest(f, r) if r.get("auto") or r.get("improve") else check(r.get("text"))
+    text = suggest(f, r) if r.get("auto") or r.get("improve") else "\n".join(parts(r.get("text")))
     done = text.startswith(("An adult woman", "An adult man"))  # says what she wears already
     more = [adds(x["rating"]), "She wears: " + ", ".join(clothes) + "." if clothes and not done else ""]
     if store.man(p["prompt"]):
-        text, more = _his(text) if re.search(r"\bman\b", _his(text), re.I) else "An adult man. " + _his(text), [_his(y) for y in more]
+        text, more = "\n".join(_his(y) if re.search(r"\bman\b", _his(y), re.I) else "An adult man. " + _his(y) for y in text.split("\n")), [_his(y) for y in more]
     check(" ".join(more) or "-")
     return {"kind": "anim", "adds": " ".join(y for y in more if y), "library": store.current()["id"], "old": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"], "stem": _job(f)["stem"] if _job(f) else os.path.splitext(os.path.basename(path))[0],
             "prompt": text, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],
-            "seconds": seconds, "rate": rate, "pace": pace, "loop": r.get("loop") is True and not copies, "large": bool(r.get("large")) and not copies, **({"every": RATES[rate], "model": motion.FILES["model"][1]} if copies else {})}
+            "seconds": seconds, "rate": rate, "pace": pace, "loop": r.get("loop") is True, "quality": r["quality"] if r.get("quality") in QUALITIES else "high"}
+
+
+def _quality(j):
+    return QUALITIES[j.get("quality") or ("high" if j.get("large") else "quick")]
 
 
 def page(j, folder):
@@ -291,55 +330,75 @@ def page(j, folder):
     box = im.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
     im = im.crop(box) if box else im
     fit = lambda s: min(s[0] * .82 / im.width, s[1] * .9 / im.height)
-    w, h = max(SIZES[j["large"]], key=fit)
+    w, h = max(_quality(j)[0], key=fit)
     k = fit((w, h))
-    im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
-    out = Image.new("RGBA", (w, h), _key(im))
-    out.alpha_composite(im, ((w - im.width) // 2, h - im.height - round(h * .03)))
-    name = j["id"] + "_anim.png"
-    out.convert("RGB").save(os.path.join(folder, name))
-    return name, w, h
-
-
-def _key(im):
-    """A flat colour that the character does not have."""
-    px = np.asarray(im.convert("RGBA")).reshape(-1, 4)
+    px = np.asarray(im).reshape(-1, 4)
     px = px[px[:, 3] > 200][:, :3].astype(int)
-    return max(BACKS, key=lambda c: np.percentile(np.abs(px - c).sum(1), 1) if len(px) else 0)
+    back = max(BACKS, key=lambda c: np.percentile(np.abs(px - c).sum(1), 1) if len(px) else 0)  # a colour the character does not have
+    def lay(n):  # n times as large: the close-up of the face begins with the sharp picture
+        small = im.resize((max(1, round(im.width * k)) * n, max(1, round(im.height * k)) * n), Image.LANCZOS)
+        out = Image.new("RGBA", (w * n, h * n), back)
+        out.alpha_composite(small, ((w * n - small.width) // 2, h * n - small.height - round(h * .03) * n))
+        name = j["id"] + ("_anim.png" if n == 1 else "_sharp.png")
+        out.convert("RGB").save(os.path.join(folder, name))
+        return name
+    return lay(1), lay(3) if _quality(j)[1] else "", w, h
 
 
 def graph(j, folder, upscaler):
-    if j.get("video"):
-        with Image.open(picture(j["old"])) as im:
-            im = im.convert("RGBA")
-        back, name = _key(im), j["id"] + "_anim.png"
-        motion.page(im, j["video"], back).save(os.path.join(folder, name))
-        j["behind"], j["most"] = list(back), motion.most(im, back)
-        return motion.graph(j, name, upscaler, motion.COLOURS[back])
-    name, w, h = page(j, folder)
+    name, sharp, w, h = page(j, folder)
+    side, close = _quality(j)[1:]
     extra = " ".join([*(x["words"].rstrip(".") + "." for x in j.get("loras") or [] if x["words"]), j["adds"]])  # the words LoRAs need
     every = RATES[j["rate"]]
     n = max(5, int(round(j["seconds"] * j["rate"] * every / 4)) * 4 + 1)
     N = lambda c, **i: {"class_type": c, "inputs": i}
-    text = j["prompt"] + " " + extra + " " + wan.END + " " + wan.scores(j["prompt"])
-    if not re.search(r"\badult\b", j["prompt"], re.I):
-        text = "An adult woman. " + text
     g = {"1": N("UNETLoader", unet_name=VIDEO["high"], weight_dtype="default"), "2": N("UNETLoader", unet_name=VIDEO["low"], weight_dtype="default"),
          "5": N("ModelSamplingSD3", model=["1", 0], shift=5.0), "6": N("ModelSamplingSD3", model=["2", 0], shift=5.0),
          "7": N("CLIPLoader", clip_name=VIDEO["text"], type="wan"), "8": N("VAELoader", vae_name=VIDEO["vae"]),
-         "9": N("CLIPTextEncode", clip=["7", 0], text=text), "10": N("CLIPTextEncode", clip=["7", 0], text=""),
-         "11": N("LoadImage", image=name),
-         "12": N("WanFirstLastFrameToVideo", positive=["9", 0], negative=["10", 0], vae=["8", 0], width=w, height=h, length=n, batch_size=1, start_image=["11", 0], **({"end_image": ["11", 0]} if j["loop"] else {}))}
-    sample = dict(noise_seed=j["seed"], steps=STEPS, cfg=1.0, sampler_name="euler", scheduler="simple", positive=["12", 0], negative=["12", 1])
-    g["13"] = N("KSamplerAdvanced", model=["5", 0], add_noise="enable", latent_image=["12", 2], start_at_step=0, end_at_step=FIRST, return_with_leftover_noise="enable", **sample)
-    g["14"] = N("KSamplerAdvanced", model=["6", 0], add_noise="disable", latent_image=["13", 0], start_at_step=FIRST, end_at_step=STEPS, return_with_leftover_noise="disable", **sample)
-    g["15"] = N("VAEDecode", samples=["14", 0], vae=["8", 0])
-    g["16"] = N("UpscaleModelLoader", model_name=upscaler)
-    g["37"] = N("StudioAnimation", images=["15", 0], upscale_model=["16", 0], every=every, fps=j["rate"], loop=j["loop"], folder=j["id"])
+         "10": N("CLIPTextEncode", clip=["7", 0], text=""), "11": N("LoadImage", image=name), "16": N("UpscaleModelLoader", model_name=upscaler)}
+    if side:
+        g["17"] = N("LoadImage", image=sharp)
+    lines = j["prompt"].split("\n")
+    j["film"] = [f"part_{k}" for k in range(1, len(lines) + 1)]
+    loading, work = [*g], []  # (label, nodes, how long it takes compared with the others)
+    for k, line in enumerate(lines, 1):
+        text = line + " " + extra + " " + wan.END + " " + wan.scores(line)
+        if not re.search(r"\badult\b", line, re.I):
+            text = "An adult woman. " + text
+        back = j["loop"] or k < len(lines)  # it ends as it began: the next movement follows without a jump, and nothing gets worse from one to the next
+        at = lambda x: str(k * 1000 + x)
+        start = lambda x: {"start_image": x, **({"end_image": x} if back else {})}
+        sample = dict(steps=STEPS, cfg=1.0, sampler_name="euler", scheduler="simple", positive=[at(12), 0], negative=[at(12), 1], noise_seed=j["seed"] + k - 1)
+        g[at(9)] = N("CLIPTextEncode", clip=["7", 0], text=text)
+        g[at(12)] = N("WanFirstLastFrameToVideo", positive=[at(9), 0], negative=["10", 0], vae=["8", 0], width=w, height=h, length=n, batch_size=1, **start(["11", 0] if k == 1 else [str(k * 1000 - 1000 + 37), 0]))
+        g[at(13)] = N("KSamplerAdvanced", model=["5", 0], add_noise="enable", latent_image=[at(12), 2], start_at_step=0, end_at_step=FIRST, return_with_leftover_noise="enable", **sample)
+        g[at(14)] = N("KSamplerAdvanced", model=["6", 0], add_noise="disable", latent_image=[at(13), 0], start_at_step=FIRST, end_at_step=STEPS, return_with_leftover_noise="disable", **sample)
+        g[at(15)] = N("VAEDecode", samples=[at(14), 0], vae=["8", 0])
+        film = dict(begin=["11", 0], images=[at(15), 0], upscale_model=["16", 0], folder=j["id"], name=f"part_{k}", skip_last=back, every=every, pace=j.get("pace") or "")
+        of = f" ({k} of {len(lines)})" if len(lines) > 1 else ""
+        work += [("Preparing the movement" + of, [at(12)], .4), ("Drawing the movement" + of, [at(13)], FIRST), ("Drawing the details" + of, [at(14)], STEPS - FIRST), ("Making the pictures" + of, [at(15)], .6)]
+        if side:
+            g[at(20)] = N("StudioFaces", images=[at(15), 0], picture=["17", 0], side=side)
+            near = text.replace(wan.END, wan.NEAR)
+            g[at(21)] = N("CLIPTextEncode", clip=["7", 0], text=near)
+            g[at(24)] = N("WanFirstLastFrameToVideo", positive=[at(21), 0], negative=["10", 0], vae=["8", 0], width=side, height=side, length=n, batch_size=1, **start([at(20), 1]))
+            g[at(25)] = N("VAEEncode", pixels=[at(20), 0], vae=["8", 0])
+            g[at(26)] = N("KSampler", model=["6", 0], seed=j["seed"] + 50 + k, steps=close, cfg=1.0, sampler_name="euler", scheduler="simple", positive=[at(24), 0], negative=[at(24), 1], latent_image=[at(25), 0], denoise=CLOSE)
+            g[at(27)] = N("VAEDecode", samples=[at(26), 0], vae=["8", 0])
+            film.update(box=[at(20), 2], faces=[at(27), 0])
+            work.append(("Drawing the face up close" + of, [at(x) for x in (20, 24, 25, 26, 27)], close))
+        g[at(37)] = N("StudioFilm", **film)
+        work.append(("Enlarging and cutting out" + of, [at(37)], 2))
     # what each step is called, its nodes, and its share of the time: one bar for the whole process
-    steps = {"Loading the video model": ("1", "2", "5", "6", "7", "8", "9", "10", "11", "16", *(n for n, x in g.items() if "Lora" in x["class_type"])), "Preparing the movement": ("12",), "Drawing the movement": ("13",), "Drawing the details": ("14",),
-             "Making the pictures": ("15",), "Enlarging, cutting out and saving": ("37",)}
-    return g, {k: [label, round(sum(SHARE[:i]), 3), SHARE[i]] for i, (label, ids) in enumerate(steps.items()) for k in ids}
+    first, steps, done = .07, {}, 0
+    for x in [*loading, *(n for n, x in g.items() if x["class_type"] == "CLIPTextEncode")]:  # the texts are all read early on
+        steps[x] = ["Loading the video model", 0, first]
+    whole = sum(t for _, _, t in work)
+    for label, ids, t in work:
+        share = t / whole * (LAST[1] - first)
+        steps.update({x: [label, round(first + done, 3), round(share, 3)] for x in ids})
+        done += share
+    return g, steps
 
 
 # ---------------------------------------------------------------- beside the picture in the library
@@ -366,19 +425,6 @@ def drop(rel, must=True):
         raise store.Problem("This picture has no animation.")
 
 
-def stand(f, video, start):
-    """The order for a new picture of the same character, in the pose in which a movement begins."""
-    j = _job(f)
-    x, p = _item(f), j or store.prompt_of(f)
-    first = motion.frames(motion.where(video), start, 8, 1)
-    if not first:
-        raise store.Problem("The video has nothing at that moment. Choose an earlier start.")
-    tags = next((m["tags"] for m in motion.moves() if m["id"] == video), "")
-    stay = [t for t in (t.strip() for t in store.choose(p.get("prompt") or "").split(",")) if t and not invent.STANCE.match(re.sub(r":[\d.]+$", "", t.strip("()")))]
-    return {**({"label": f"{x['name']}, , , "} if j else {"old": f}), "theme": x["theme"], "rating": x["rating"], "mode": "new", "prompt": ", ".join([*(["solo"] if "solo" not in stay else []), *stay, *([tags] if tags else [])]),
-            "common": p.get("common") or "", "negative": p.get("negative") or "", "pose": pose.read(first[0])["pose"], "face": "normal", "clothes": True, "count": 1, "crop": False}
-
-
 # ---------------------------------------------------------------- for the window: all drawings on one page
 STRIPS = os.path.join(store.DATA, "strips")
 
@@ -391,31 +437,20 @@ def strip(path, size):
     got = store.read_json(note, None)
     if got and os.path.isfile(os.path.join(STRIPS, key + ".png")):
         return got
-    if path.lower().endswith(motion.KINDS):
-        pics = [im.convert("RGBA") for im in motion.frames(path, 0, 12, 60)]
-        if not pics:
-            raise store.Problem("This video could not be read.")
-        for im in pics:
-            im.thumbnail((size * 2, size), Image.LANCZOS)
-        return _strip(pics, [83] * len(pics), key)
     stay = []
     with Image.open(path) as im:
-        n, pics, box = getattr(im, "n_frames", 1), [], None
+        n, time, pics, box = getattr(im, "n_frames", 1), 0, [], None
         for i in range(n):
             im.seek(i)
             one = im.convert("RGBA")
             stay.append(im.info.get("duration") or 83)
+            time += stay[-1]
             if size == "head":
                 box = box or heads.where(one)[0]
                 one = one.crop(box).resize((200, 200), Image.LANCZOS)
             else:
                 one.thumbnail((size * 2, size), Image.LANCZOS)
             pics.append(one)
-    return _strip(pics, stay, key)
-
-
-def _strip(pics, stay, key):
-    n, note = len(pics), os.path.join(STRIPS, key + ".json")
     w, h = pics[0].size
     cols = max(1, min(n, 8192 // w))
     page = Image.new("RGBA", (cols * w, -(-n // cols) * h))
@@ -428,7 +463,7 @@ def _strip(pics, stay, key):
     with open(tmp, "wb") as f:
         f.write(out.getvalue())
     os.replace(tmp, os.path.join(STRIPS, key + ".png"))
-    got = {"key": key, "n": n, "fps": round(n * 1000 / sum(stay), 2), "cols": cols, "w": w, "h": h}
+    got = {"key": key, "n": n, "fps": round(n * 1000 / time, 2), "cols": cols, "w": w, "h": h}
     if max(stay) > min(stay) * 1.3:  # some drawings stay longer: which one to show on every beat
         got.update(fps=16, order=[i for i, t in enumerate(stay) for _ in range(max(1, round(t * .016)))])
     store.write_json(note, got)

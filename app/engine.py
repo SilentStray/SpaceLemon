@@ -22,7 +22,6 @@ import edit
 import face
 import gaps
 import loras
-import motion
 import pose
 import mix
 import parts
@@ -36,6 +35,7 @@ URL = f"http://127.0.0.1:{PORT}"
 DRAFTS = os.path.join(store.DATA, "drafts")
 INPUT = os.path.join(store.DATA, "input")
 USER = os.path.join(store.DATA, "engine_user")
+NODES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "nodes").replace("'", "''")  # as text in quotes
 GRAPH = store.read_json(os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.json"), {})
 SIZES = {"portrait tall": (896, 1344), "portrait": (960, 1280), "portrait roomy": (1152, 1280), "landscape": (1280, 960), "landscape roomy": (1280, 1152)}
 PAGE = {"portrait": (896, 1344), "landscape": (1344, 896)}  # the shapes that can be chosen; anything else follows the pose
@@ -119,6 +119,7 @@ class Engine:
         with open(paths, "w", encoding="utf8") as f:
             for i, d in enumerate(x for x in store.settings()["model_folders"] if os.path.isdir(x)):
                 f.write(f"more_{i}:\n    checkpoints: '{d}'\n")
+            f.write(f"studio:\n    custom_nodes: '{NODES}'\n")  # the app's own steps
         root = os.path.realpath(os.path.join(store.HOME, "engine"))
         cmd = [os.path.join(root, "python", "python.exe"), "-s", os.path.join(root, "ComfyUI", "main.py"), "--port", str(PORT),
                "--offline", "--disable-auto-launch", "--disable-metadata", "--disable-dynamic-vram", "--use-sage-attention",
@@ -126,8 +127,7 @@ class Engine:
                "--output-directory", DRAFTS, "--input-directory", INPUT, "--temp-directory", store.DATA, "--user-directory", USER]
         if os.environ.get("STUDIO_CPU"):  # only to see whether it starts, where there is no graphics card
             cmd += ["--cpu"]
-        if os.path.getsize(paths):
-            cmd += ["--extra-model-paths-config", paths]
+        cmd += ["--extra-model-paths-config", paths]
         env = {**os.environ, "STUDIO_PID": str(os.getpid()), "YOLO_CONFIG_DIR": USER, "YOLO_AUTOINSTALL": "false", "YOLO_OFFLINE": "true",
                "PYTHONIOENCODING": "utf8", "HF_HUB_OFFLINE": "1"}
         self.ready, self.message = False, "Starting"
@@ -184,7 +184,7 @@ class Engine:
                             if j and e["type"] == "executing" and d.get("node"):
                                 j["status"], j["began"] = "working", j.get("began") or time.time()
                                 step = (j.get("steps") or {}).get(str(d["node"]))
-                                if j["phase"] == "anim" and step and j.get("step") and step[1] < j["step"][0]:  # something is still loading: the bar does not go back
+                                if j["phase"] == "anim" and step and j.get("step") and step[1] < j["step"][0] and "face" not in step[0]:  # something is still loading: the bar does not go back. But the last step asks for the close-ups first
                                     continue
                                 j["part"] = 0
                                 j["stage"] = step[0] if step else STAGE.get(str(d["node"]), j.get("stage") or "Preparing")
@@ -245,13 +245,17 @@ class Engine:
                     j.update(status="done", file=name, took=round(time.time() - j["began"]) if j.get("began") else None)
                     self.keep_note(j)
                     continue
-            if j["phase"] == "anim" and h["status"]["status_str"] == "success" and h["outputs"].get("37", {}).get("animation"):
-                p = os.path.join(DRAFTS, j["id"], h["outputs"]["37"]["animation"][0])
-                if j.get("behind"):
-                    await asyncio.get_running_loop().run_in_executor(None, motion.clean, p, j["behind"], j["most"])
-                if j.get("pace"):
-                    await asyncio.get_running_loop().run_in_executor(None, timing.retime, p, j["pace"])
+            if j["phase"] == "anim" and h["status"]["status_str"] == "success" and j.get("film"):
+                place = os.path.join(DRAFTS, j["id"])
+                p = os.path.join(place, "animation.webp")
                 j.update(stage=animate.LAST[0], step=list(animate.LAST[1:]), part=0)
+                try:
+                    await asyncio.get_running_loop().run_in_executor(None, lambda: timing.finish(place, j["film"], p, j["rate"], 92 if j.get("quality") == "quick" else 98))
+                except (OSError, ValueError) as e:
+                    self.fail(j, str(e))
+                    continue
+                for x in j["film"]:  # only needed until here, and large
+                    shutil.rmtree(os.path.join(place, x), ignore_errors=True)
                 for n, size in enumerate(animate.COPIES, 1):  # so it plays at once
                     await asyncio.get_running_loop().run_in_executor(None, animate.strip, p, size)
                     j["part"] = round(n / len(animate.COPIES), 2)
@@ -390,7 +394,7 @@ class Engine:
         """The work for one step of one picture, with the LoRAs. Finishing a draft uses the ones it was drawn with."""
         if j["phase"] == "anim":
             j["loras"] = loras.chosen("anim")
-            return self.plan(j) if j.get("video") else loras.put_video(self.plan(j), j)
+            return loras.put_video(self.plan(j), j)
         if j["phase"] != "finish":
             j["loras"] = loras.chosen(j.get("kind"))
         plain = j["full"]
@@ -690,28 +694,20 @@ class Engine:
         return made
 
     async def animate(self, r):
-        """r: files, text, seconds, rate, loop, large, seed. One animation for each picture."""
+        """r: files, text, seconds (of every movement), rate, loop, quality, seed. One animation for each picture."""
         self.need_ready()
-        video, off = str(r.get("video") or ""), asyncio.get_running_loop().run_in_executor
-        if video and motion.missing():
-            raise store.Problem("Copying a video needs the Wan Animate 2 files, and they are not all here. Open Advanced, press Set up models, and tick it.")
-        if not video and animate.missing():
+        gone = animate.missing()
+        if gone:
             raise store.Problem("Animations need the AniSora files, and they are not all here. Open Advanced, press Set up models, and tick Animations.")
         files = list(dict.fromkeys(r.get("files") or []))
         if not 1 <= len(files) <= 20:
             raise store.Problem("Choose 1 to 20 pictures to animate.")
         seed, made, batch, stops = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else random.randrange(1, 2 ** 48), [], uuid.uuid4().hex[:8], self.stops
-        ready = await off(None, lambda: [animate.job(f, r) for f in files])
-        if video:
-            pics, at = await off(None, lambda: motion.take(video, max(0.0, float(r.get("start") or 0)), ready[0]["seconds"], ready[0]["rate"] * ready[0]["every"]))
-            at["n"] = len(pics)
+        ready = await asyncio.get_running_loop().run_in_executor(None, lambda: [animate.job(f, r) for f in files])
         for x in ready:
             if self.stops != stops:
                 break
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, **x, "seed": seed, "made": time.time()}
-            if video:
-                j["video"] = at
-                await off(None, motion.save, pics, os.path.join(INPUT, j["id"] + "_drive.webp"))
             os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
             await self.send(j, "anim")
             self.jobs[j["id"]] = j
@@ -856,9 +852,7 @@ class Engine:
         self.jobs.pop(j["id"], None)
         self.frames.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
-        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
+        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)
-        if os.path.exists(os.path.join(INPUT, j["id"] + "_drive.webp")):
-            os.remove(os.path.join(INPUT, j["id"] + "_drive.webp"))
