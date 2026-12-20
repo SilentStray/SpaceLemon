@@ -247,6 +247,13 @@ def swap(sid, old, new):
     return save(s)
 
 
+def swap_all(old, new):
+    """Another picture takes the place of this one on every sheet."""
+    for s in all_sheets():
+        if any(x and x.get("sticker") == old for x in s["slots"]):
+            swap(s["id"], old, new)
+
+
 def delete(sid):
     p = _file(sid)
     get(sid)

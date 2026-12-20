@@ -21,11 +21,12 @@ public class Job
 {
     public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape, scene;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
+    public string quality, auto; public double? seconds; public double left; public int place, redoing; public bool redo, better;
     public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
-public class State { public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
+public class State { public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
 public class PromptInfo { public string prompt, common, negative, source, model, shape, scene; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
 public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
@@ -125,7 +126,7 @@ static class Glyph
         Tell("Put on a character sheet", "Puts the selected pictures on a new sheet or one you already have");
         Tell("Select all shown", "Selects every picture that the filters show");
         Tell("Clear selection", "Nothing is selected any more. The pictures stay");
-        Tell("Remove from library", "Moves this picture to the folder data\\removed. Nothing is deleted for good");
+        Tell("Remove from library", "Moves this picture to Removed pictures. Nothing is deleted for good");
         Tell("All of these", "Ticks all characters in this list");
         Tell("None of these", "Unticks all characters in this list");
         Tell("All", "Ticks everything");
@@ -137,7 +138,7 @@ static class Glyph
         Tell("Finish", "Adds detail, enlarges it and removes the background");
         Tell("Discard ticked", "Throws the ticked drafts away");
         Tell("Save to library", "Keeps this character in the library that is open");
-        Tell("Save and remove old", "Saves the new one and moves the old picture to the folder data\\removed");
+        Tell("Save and remove old", "Saves the new one and moves the old picture to Removed pictures");
         Tell("Continue", "Puts the pictures on this sheet");
         Tell("Make sheet", "Makes the sheet and fills it with these characters");
         Tell("New sheet", "Makes a character sheet, for printing or for stickers");
@@ -175,9 +176,11 @@ static class Glyph
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");
         Add("E7C3", "Put on a character sheet", "Make sheet"); Add("E7A7", "Undo"); Add("E7A6", "Redo"); Add("E749", "Print", "Test print"); Add("E7AD", "Portrait", "Landscape"); Add("E8C8", "Fill"); Add("E8AB", "Use another character", "Mirror"); Add("E734", "Put the logo here");
         Add("E74E", "Save as my template", "Save to library", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
-        Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E714", "Live preview");
+        Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E7F4", "Live preview");
         Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E771", "Paint", "Create"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Library"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");
+        Tell("Put back", "They go back to where they were"); Tell("Delete for good", "Deletes the ticked pictures from this computer. It asks first");
+        Add("E74E", "Backup and storage"); Add("E777", "Removed pictures"); Add("E8B7", "Collections"); Add("E89A", "Compare"); Add("E768", "Go on"); Add("E769", "Pause"); Add("E74A", "Move up"); Add("E74B", "Move down"); Add("E898", "Move to the top"); Add("E71D", "Animations last"); Add("E714", "Export as video"); Add("E74D", "Delete for good", "Delete collection", "Clear space", "Clear file"); Add("E72C", "Make this movement again"); Add("E710", "New collection"); Add("E738", "Take out of the collection"); Add("E896", "Update");
     }
     public static bool Has(string text) => text != null && all.ContainsKey(text.StartsWith("Fill ") ? "Fill" : text);
     /// Only the icon
@@ -252,7 +255,7 @@ static class Pics
             if (!im.IsLoaded) { RoutedEventHandler again = null; again = (s, e) => { im.Loaded -= again; if (im.Source == null && (string)im.Tag == key) Fill(im, url, width); }; im.Loaded += again; return; }
             var p = Cached(key) ?? await Task.Run(async () => Decode(await Api.Bytes(url), width));
             Keep(key, p);
-            if ((string)im.Tag == key) im.Source = p;
+            if ((string)im.Tag == key) { bool first = im.Source == null; im.Source = p; if (first) Glide.Fade(im); }
         }
         catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is NotSupportedException || e is IOException || e is FileFormatException) { im.ToolTip = "The picture could not be loaded."; }
         finally { gate.Release(); }
@@ -465,10 +468,10 @@ static class U
     {
         var t = T(name); t.VerticalAlignment = VerticalAlignment.Center; var h = Head(url, name, 30); h.Margin = new Thickness(0, 0, 7, 0); var c = Tick(new DockPanel { Children = { h, t } }, value, changed); c.VerticalContentAlignment = VerticalAlignment.Center; AutomationProperties.SetName(c, name); return c;
     }
-    /// A tick box with an icon
+    /// An icon that is on or off: lemon with a line under it when it is on
     public static CheckBox IconTick(string text, string tip, Action<bool> changed)
     {
-        var i = Glyph.Of(text, 17); i.Foreground = Brush("soft"); var c = Tick(i, false, changed); c.ToolTip = Glyph.Tip(text, tip); ToolTipService.SetInitialShowDelay(c, 250); AutomationProperties.SetName(c, text); return c;
+        var c = Tick(Glyph.Of(text, 16), false, changed); c.Style = (Style)Application.Current.Resources["switch"]; c.ToolTip = Glyph.Tip(text, tip); ToolTipService.SetInitialShowDelay(c, 250); AutomationProperties.SetName(c, text); return c;
     }
     public static CheckBox Tick(object text, bool value, Action<bool> changed, string tip = null)
     {
@@ -550,7 +553,7 @@ class Dialog : Window
     {
         Title = title; Owner = Studio.Me; Width = width; SizeToContent = SizeToContent.Height; MaxHeight = Math.Max(400, Studio.Me.ActualHeight * .92); WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Background = U.Brush("panel"); FontFamily = Studio.Me.FontFamily; FontSize = 14; UseLayoutRounding = true;
-        Content = U.Scroll(inside(this), 18);
+        var all = U.Scroll(inside(this), 18); Content = all; Loaded += (s, e) => Glide.In((FrameworkElement)all.Content, 0, 10, 180);
         SourceInitialized += (s, e) => Program.DarkTitle(this);
         PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
     }

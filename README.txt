@@ -133,6 +133,17 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          Export character: all pictures of a character as transparent PNG files, with a headshot and a text file, in a folder or
          one zip file. Choose which ratings go along, and whether the prompts do. For a few pictures: tick them, then Export.
          Exports go to "Exported characters" and never replace an older one.
+         "Retry" on a picture draws it again at once. "Save as new" keeps both. "Overwrite" puts the new one in its place, also
+         on sheets; the old one moves to "Removed pictures", the round arrow above the pictures. There you can bring
+         pictures back or delete them for good.
+         "Compare" shows two to four pictures side by side. "Collections" are your own groups of pictures.
+
+Queue    Press "Making 3" at the top: change the order, pause, or let long animations start at a time you choose.
+
+Backup   The disk button at the top copies all you made to a folder you choose, and brings back what is missing. It also shows
+         what takes up space. "Update" appears beside it when a newer version is on GitHub. The old version is kept in
+         data\old_versions.
+
 Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, with the timing
          of hand-drawn anime: a drawing stays longer where little happens. Or with fewer drawings, or evenly with 12 or 8 a second. "Suggested for" writes the prompt from the picture
          itself: the looks and clothes, what the character holds and how they stand, their expression and what their prompt says they do.
@@ -157,6 +168,9 @@ Sheets   Make a character sheet from a theme, then print or export it. Click a c
          with the choice of your last one.
 The bar at the bottom of the window shows how busy the processor (CPU), memory (RAM), graphics card (GPU) and its memory (VRAM)
          are, for all programs together.
+
+         "Make it better" draws a Quick animation again in High or Best with the same movement. In a sequence, one movement can
+         be made again. "Export as video" makes an MP4 or GIF.
 
 Wallpaper  Draws a character from the library with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps

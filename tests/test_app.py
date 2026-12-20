@@ -26,6 +26,9 @@ sys.path.insert(0, os.path.join(HOME, "app"))
 import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 import animate  # noqa: E402
+import care  # noqa: E402
+import clips  # noqa: E402
+import renew  # noqa: E402
 import around  # noqa: E402
 import detail  # noqa: E402
 import face  # noqa: E402
@@ -125,6 +128,73 @@ class Content(unittest.TestCase):
             self.assertEqual(sum(stay), 2000)
             self.assertLess(n, 20)
             self.assertGreater(stay[0], stay[-3])  # the still start is held, the fast end is not
+
+    def test_a_better_version_follows_and_one_movement_is_made_again(self):
+        with tempfile.TemporaryDirectory() as t:
+            pic = os.path.join(t, "p.png")
+            Image.new("RGBA", (300, 700), (200, 40, 40, 255)).save(pic)
+            j = {"id": "x", "old": "a", "prompt": "She waves.\nShe winks.", "adds": "", "rate": 16, "seconds": 3, "seed": 1, "loop": False, "quality": "quick"}
+            with mock.patch.object(animate, "picture", return_value=pic):
+                animate.graph(j, t, "up")
+                self.assertEqual((j["seeds"], j["film"]), ([1, 2], ["part_1", "part_2"]))
+                g, steps = animate.graph(one := {**j, "quality": "high", "follow": j["lay"]}, t, "up")
+                again, _ = animate.graph({**j, "redo": {"part": 2, "line": "She bows.", "seed": 77, "name": "part_2_new"}}, t, "up")
+            kinds = [x["class_type"] for x in g.values()]
+            self.assertEqual((kinds.count("StudioFollow"), kinds.count("KSamplerAdvanced")), (2, 2))  # only the second model draws
+            self.assertEqual(one["lay"]["page"], j["lay"]["page"])
+            self.assertEqual(set(steps), set(g))
+            for made in (g, again):  # every connection leads somewhere
+                for x in made.values():
+                    for v in x["inputs"].values():
+                        if isinstance(v, list):
+                            self.assertIn(v[0], made)
+            self.assertEqual([x["inputs"]["name"] for x in again.values() if "skip_last" in x["inputs"]], ["part_2_new"])
+            self.assertIn(77, [x["inputs"].get("noise_seed") for x in again.values()])
+
+    def test_an_animation_as_a_video_or_gif(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(clips.export, "TO", t):
+            p = os.path.join(t, "a.webp")
+            a, b = Image.new("RGBA", (60, 120)), Image.new("RGBA", (60, 120))
+            a.paste((255, 0, 0, 255), (10, 10, 40, 110)), b.paste((0, 0, 255, 255), (20, 10, 50, 110))
+            a.save(p, "PNG", save_all=True, append_images=[b], duration=100, loop=0)
+            with Image.open(clips.run(p, "Ann", {"kind": "gif", "height": "480", "back": ""})) as im:
+                self.assertEqual((im.n_frames, im.height), (2, 480))
+                self.assertEqual(im.convert("RGBA").getpixel((2, 2))[3], 0)
+            self.assertRaises(store.Problem, clips.run, p, "Ann", {"kind": "gif", "height": "480", "back": "red"})
+
+    def test_only_a_release_of_this_app_is_installed(self):
+        good = "https://github.com/edgeofsanity76/SpaceLemon/releases/download/v1.4.0/SpaceLemon-Studio-1.4.0.zip"
+        self.assertTrue(renew.allowed(good))
+        for x in (good.replace("edgeofsanity76", "someone"), good.replace("https", "http"), "http://127.0.0.1:1/a.zip", good + "?x=1"):
+            self.assertFalse(renew.allowed(x))
+        self.assertGreater(renew.number("1.10.0"), renew.number("1.9.2"))
+
+    def test_backup_collections_and_removed_pictures(self):
+        with tempfile.TemporaryDirectory() as t:
+            lib = store.settings()["library"]
+            p = os.path.join(lib, "zz", "Back Up", "sfw", "a.png")
+            os.makedirs(os.path.dirname(p))
+            Image.new("RGBA", (9, 9), (1, 2, 3, 255)).save(p)
+            rel = "zz/Back Up/sfw/a.png"
+            try:
+                care.collect("Pack", [rel], True)
+                self.assertEqual(care.collections()["Pack"], [rel])
+                store.moved(rel, "zz/b.png")
+                self.assertEqual(care.collections()["Pack"], ["zz/b.png"])
+                care.drop_collection("Pack")
+                care.backup(t)
+                self.assertFalse(care.NOW["error"])
+                self.assertEqual(care.look(t)["missing"], 0)
+                self.assertRaises(store.Problem, care._place, lib)  # not inside what is copied
+                store.remove(rel)
+                gone = [x for x in care.removed() if x["name"] == "Back Up"]
+                self.assertEqual(len(gone), 1)
+                self.assertEqual(care.look(t)["missing"], 1)
+                care.bring_back(t, False)
+                self.assertTrue(os.path.isfile(p))
+                self.assertRaises(store.Problem, care.clear, "library")
+            finally:
+                shutil.rmtree(os.path.join(lib, "zz"), ignore_errors=True)
 
     def test_sequences_and_quality_of_an_animation(self):
         self.assertEqual(animate.parts("She waves.\n\n She winks. "), ["She waves.", "She winks."])

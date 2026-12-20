@@ -1,6 +1,7 @@
 """The app's own steps for animations: a close-up of the face, and the finished drawings. They belong to the app, not to the engine that is downloaded once."""
 import importlib
 import os
+import shutil
 import sys
 
 import cv2
@@ -157,22 +158,24 @@ class StudioFilm:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {"images": ("IMAGE",), "upscale_model": ("UPSCALE_MODEL",), "folder": ("STRING", {"default": ""}), "name": ("STRING", {"default": "part_1"}), "skip_last": ("BOOLEAN", {"default": False}), "every": ("INT", {"default": 1, "min": 1}), "pace": ("STRING", {"default": ""})},
-                "optional": {"box": ("STUDIO_BOX",), "faces": ("IMAGE", {"lazy": True}), "begin": ("IMAGE",)}}
+                "optional": {"box": ("STUDIO_BOX",), "faces": ("IMAGE", {"lazy": True}), "begin": ("IMAGE",), "raw": ("BOOLEAN", {"default": False})}}
 
     RETURN_TYPES, FUNCTION, OUTPUT_NODE, CATEGORY = ("IMAGE",), "save", True, "studio"
 
     def check_lazy_status(self, box=None, faces=None, **_):
         return ["faces"] if box is not None and faces is None else []
 
-    def save(self, images, upscale_model, folder, name, skip_last, every, pace, box=None, faces=None, begin=None):
-        """begin: the picture for the next movement. It goes on from here, so one movement is finished before the next one starts."""
+    def save(self, images, upscale_model, folder, name, skip_last, every, pace, box=None, faces=None, begin=None, raw=False):
+        """begin: the picture for the next movement. It goes on from here, so one movement is finished before the next one starts.
+        raw: keeps every drawing as the model made it, so the movement can be drawn again in a better quality."""
+        to = os.path.join(folder_paths.get_output_directory(), folder, name)
+        shutil.rmtree(to, ignore_errors=True)
+        os.makedirs(os.path.join(to, "raw") if raw else to)
+        for i, x in enumerate(images if raw else []):
+            Image.fromarray((x.cpu().numpy() * 255).round().clip(0, 255).astype(np.uint8)).save(os.path.join(to, "raw", f"{i:04}.png"), compress_level=1)
         images, faces = images[::every], faces[::every] if faces is not None and box is not None else None
         if skip_last and len(images) > 2:  # the last drawing is the first one again
             images = images[:-1]
-        to = os.path.join(folder_paths.get_output_directory(), folder, name)
-        os.makedirs(to, exist_ok=True)
-        for f in os.listdir(to):
-            os.remove(os.path.join(to, f))
         with open(os.path.join(to, "length.txt"), "w") as f:
             f.write(str(len(images)))
         keep = own("timing").pick([(x.cpu().numpy() * 255).round().clip(0, 255).astype(np.uint8) for x in images], pace)  # only these are worth the work
@@ -194,4 +197,26 @@ class StudioFilm:
         return {"ui": {"film": [name]}, "result": (begin,)}
 
 
-NODE_CLASS_MAPPINGS = {"StudioFaces": StudioFaces, "StudioFilm": StudioFilm}
+class StudioFollow:
+    """The drawings of a smaller version, laid on the larger page: the movement to follow."""
+    @classmethod
+    def INPUT_TYPES(cls):
+        n = ("FLOAT", {"default": 1.0, "min": -9999.0, "max": 9999.0, "step": .0001})
+        return {"required": {"folder": ("STRING", {"default": ""}), "name": ("STRING", {"default": ""}), "width": ("INT", {"default": 64, "max": 4096}), "height": ("INT", {"default": 64, "max": 4096}), "length": ("INT", {"default": 5, "max": 999}), "scale": n, "x": n, "y": n}}
+
+    RETURN_TYPES, FUNCTION, CATEGORY = ("IMAGE",), "load", "studio"
+
+    def load(self, folder, name, width, height, length, scale, x, y):
+        d = os.path.join(folder_paths.get_output_directory(), folder, name)
+        files = sorted(f for f in os.listdir(d) if f.endswith(".png"))
+        if not files:
+            raise RuntimeError("The drawings of the smaller version are gone. Make the animation again.")
+        m, out = np.array([[scale, 0, x], [0, scale, y]], np.float64), []
+        for i in range(length):
+            with Image.open(os.path.join(d, files[min(i, len(files) - 1)])) as im:
+                px = np.asarray(im.convert("RGB")).astype(np.float32) / 255
+            out.append(np.clip(cv2.warpAffine(px, m, (width, height), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE), 0, 1))
+        return (torch.from_numpy(np.stack(out)),)
+
+
+NODE_CLASS_MAPPINGS = {"StudioFollow": StudioFollow, "StudioFaces": StudioFaces, "StudioFilm": StudioFilm}

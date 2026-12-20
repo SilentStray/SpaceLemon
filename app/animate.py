@@ -27,6 +27,7 @@ QUALITIES = {  # the shapes of the page, and how the close-up of the face is dra
     "best": (((720, 1168), (800, 1040), (912, 912), (1040, 800), (1168, 720)), 880, 5)}
 CLOSE = .45  # how much of the close-up is drawn anew: the movement stays, the eyes and the mouth become clear
 PARTS = 4  # movements in one animation
+FOLLOW = 4  # a better version of an animation that is there begins at this step: the movement stays, all the drawing is done again
 BACKS = ((0, 200, 70), (30, 80, 255), (255, 0, 200))
 STEPS, FIRST = 8, 3  # as its makers run it; the first model draws while more than 90% is noise
 LAST = ("Getting it ready to play", .95, .05)  # joining, saving and the copies the window plays
@@ -330,8 +331,10 @@ def page(j, folder):
     box = im.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
     im = im.crop(box) if box else im
     fit = lambda s: min(s[0] * .82 / im.width, s[1] * .9 / im.height)
-    w, h = max(_quality(j)[0], key=fit)
+    pages = _quality(j)[0]
+    w, h = pages[j["follow"]["page"]] if j.get("follow") else max(pages, key=fit)  # the same shape as the version it follows
     k = fit((w, h))
+    j["lay"] = {"page": pages.index((w, h)), "k": k, "x": (w - max(1, round(im.width * k))) // 2, "y": h - max(1, round(im.height * k)) - round(h * .03)}
     px = np.asarray(im).reshape(-1, 4)
     px = px[px[:, 3] > 200][:, :3].astype(int)
     back = max(BACKS, key=lambda c: np.percentile(np.abs(px - c).sum(1), 1) if len(px) else 0)  # a colour the character does not have
@@ -359,44 +362,58 @@ def graph(j, folder, upscaler):
     if side:
         g["17"] = N("LoadImage", image=sharp)
     lines = j["prompt"].split("\n")
-    j["film"] = [f"part_{k}" for k in range(1, len(lines) + 1)]
+    redo = j.get("redo")  # only one of the movements is made again
+    names = [f"part_{k}" for k in range(1, len(lines) + 1)]
+    if redo:
+        lines, names = [redo["line"]], [redo["name"]]
+    else:
+        j["film"], j["seeds"] = names, [j["seed"] + k for k in range(len(lines))]
+    seeds, old = [redo["seed"]] if redo else j["seeds"], None if redo else j.get("follow")
+    if old:  # the first model draws the movement, and that is there already
+        del g["1"], g["5"]
     loading, work = [*g], []  # (label, nodes, how long it takes compared with the others)
     for k, line in enumerate(lines, 1):
         text = line + " " + extra + " " + wan.END + " " + wan.scores(line)
         if not re.search(r"\badult\b", line, re.I):
             text = "An adult woman. " + text
-        back = j["loop"] or k < len(lines)  # it ends as it began: the next movement follows without a jump, and nothing gets worse from one to the next
+        back = j["loop"] or k < len(lines) or bool(redo) and redo["part"] < len(j["film"])  # it ends as it began: the next movement follows without a jump, and nothing gets worse from one to the next
         at = lambda x: str(k * 1000 + x)
         start = lambda x: {"start_image": x, **({"end_image": x} if back else {})}
-        sample = dict(steps=STEPS, cfg=1.0, sampler_name="euler", scheduler="simple", positive=[at(12), 0], negative=[at(12), 1], noise_seed=j["seed"] + k - 1)
+        sample = dict(steps=STEPS, cfg=1.0, sampler_name="euler", scheduler="simple", positive=[at(12), 0], negative=[at(12), 1], noise_seed=seeds[k - 1])
         g[at(9)] = N("CLIPTextEncode", clip=["7", 0], text=text)
         g[at(12)] = N("WanFirstLastFrameToVideo", positive=[at(9), 0], negative=["10", 0], vae=["8", 0], width=w, height=h, length=n, batch_size=1, **start(["11", 0] if k == 1 else [str(k * 1000 - 1000 + 37), 0]))
-        g[at(13)] = N("KSamplerAdvanced", model=["5", 0], add_noise="enable", latent_image=[at(12), 2], start_at_step=0, end_at_step=FIRST, return_with_leftover_noise="enable", **sample)
-        g[at(14)] = N("KSamplerAdvanced", model=["6", 0], add_noise="disable", latent_image=[at(13), 0], start_at_step=FIRST, end_at_step=STEPS, return_with_leftover_noise="disable", **sample)
+        if old:
+            s = j["lay"]["k"] / old["k"]
+            g[at(10)] = N("StudioFollow", folder=j["id"], name=f"follow_{k}", width=w, height=h, length=n, scale=s, x=j["lay"]["x"] - old["x"] * s, y=j["lay"]["y"] - old["y"] * s)
+            g[at(13)] = N("VAEEncode", pixels=[at(10), 0], vae=["8", 0])
+        else:
+            g[at(13)] = N("KSamplerAdvanced", model=["5", 0], add_noise="enable", latent_image=[at(12), 2], start_at_step=0, end_at_step=FIRST, return_with_leftover_noise="enable", **sample)
+        first = FOLLOW if old else FIRST
+        g[at(14)] = N("KSamplerAdvanced", model=["6", 0], add_noise="enable" if old else "disable", latent_image=[at(13), 0], start_at_step=first, end_at_step=STEPS, return_with_leftover_noise="disable", **sample)
         g[at(15)] = N("VAEDecode", samples=[at(14), 0], vae=["8", 0])
-        film = dict(begin=["11", 0], images=[at(15), 0], upscale_model=["16", 0], folder=j["id"], name=f"part_{k}", skip_last=back, every=every, pace=j.get("pace") or "")
+        film = dict(begin=["11", 0], images=[at(15), 0], upscale_model=["16", 0], folder=j["id"], name=names[k - 1], raw=j.get("quality") != "best", skip_last=back, every=every, pace=j.get("pace") or "")
         of = f" ({k} of {len(lines)})" if len(lines) > 1 else ""
-        work += [("Preparing the movement" + of, [at(12)], .4), ("Drawing the movement" + of, [at(13)], FIRST), ("Drawing the details" + of, [at(14)], STEPS - FIRST), ("Making the pictures" + of, [at(15)], .6)]
+        work += [("Preparing the movement" + of, [at(12)], .4), ("Reading the movement" + of, [at(10), at(13)], .6) if old else ("Drawing the movement" + of, [at(13)], FIRST), ("Drawing the details" + of, [at(14)], STEPS - first), ("Making the pictures" + of, [at(15)], .6)]
         if side:
             g[at(20)] = N("StudioFaces", images=[at(15), 0], picture=["17", 0], side=side)
             near = text.replace(wan.END, wan.NEAR)
             g[at(21)] = N("CLIPTextEncode", clip=["7", 0], text=near)
             g[at(24)] = N("WanFirstLastFrameToVideo", positive=[at(21), 0], negative=["10", 0], vae=["8", 0], width=side, height=side, length=n, batch_size=1, **start([at(20), 1]))
             g[at(25)] = N("VAEEncode", pixels=[at(20), 0], vae=["8", 0])
-            g[at(26)] = N("KSampler", model=["6", 0], seed=j["seed"] + 50 + k, steps=close, cfg=1.0, sampler_name="euler", scheduler="simple", positive=[at(24), 0], negative=[at(24), 1], latent_image=[at(25), 0], denoise=CLOSE)
+            g[at(26)] = N("KSampler", model=["6", 0], seed=seeds[k - 1] + 50, steps=close, cfg=1.0, sampler_name="euler", scheduler="simple", positive=[at(24), 0], negative=[at(24), 1], latent_image=[at(25), 0], denoise=CLOSE)
             g[at(27)] = N("VAEDecode", samples=[at(26), 0], vae=["8", 0])
             film.update(box=[at(20), 2], faces=[at(27), 0])
             work.append(("Drawing the face up close" + of, [at(x) for x in (20, 24, 25, 26, 27)], close))
         g[at(37)] = N("StudioFilm", **film)
         work.append(("Enlarging and cutting out" + of, [at(37)], 2))
     # what each step is called, its nodes, and its share of the time: one bar for the whole process
-    first, steps, done = .07, {}, 0
+    share0, steps, done = .07, {}, 0
     for x in [*loading, *(n for n, x in g.items() if x["class_type"] == "CLIPTextEncode")]:  # the texts are all read early on
-        steps[x] = ["Loading the video model", 0, first]
+        steps[x] = ["Loading the video model", 0, share0]
     whole = sum(t for _, _, t in work)
     for label, ids, t in work:
-        share = t / whole * (LAST[1] - first)
-        steps.update({x: [label, round(first + done, 3), round(share, 3)] for x in ids})
+        share = t / whole * (LAST[1] - share0)
+        steps.update({x: [label, round(share0 + done, 3), round(share, 3)] for x in ids})
         done += share
     return g, steps
 

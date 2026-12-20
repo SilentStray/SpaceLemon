@@ -21,14 +21,19 @@ static class Program
     public static Application MakeApp()
     {
         var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
-        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("theme.xaml")) app.Resources = (ResourceDictionary)XamlReader.Load(s);
+        using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("theme.xaml")) using (var r = new StreamReader(s)) { var look = r.ReadToEnd(); if (!Glide.On) look = System.Text.RegularExpressions.Regex.Replace(look, "Duration=\"[0-9:.]+\"", "Duration=\"0\"").Replace("PopupAnimation=\"Fade\"", ""); app.Resources = (ResourceDictionary)XamlReader.Parse(look); }
         app.DispatcherUnhandledException += (s, e) => { Log(e.Exception); e.Handled = true; if (Studio.Me?.IsLoaded == true) Studio.Me.Toast("Something went wrong: " + e.Exception.Message); else { MessageBox.Show(e.Exception.Message, "SpaceLemon Studio"); app.Shutdown(1); } };
         return app;
     }
 #if !TEST
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        if (args.Length == 2 && args[0] == "--after" && int.TryParse(args[1], out int old)) // after an update: first the old window and its Python side have to be gone
+        {
+            try { Process.GetProcessById(old).WaitForExit(60000); } catch (ArgumentException) { }
+            for (int i = 0; i < 150; i++) { try { using (var c = new System.Net.Sockets.TcpClient()) c.Connect("127.0.0.1", new Uri(Api.Root).Port); Thread.Sleep(400); } catch (System.Net.Sockets.SocketException) { break; } }
+        }
         using (var one = new Mutex(true, "SpaceLemonStudio.Window", out bool first))
         {
             if (!first) { var h = FindWindow(null, "SpaceLemon Studio"); if (h != IntPtr.Zero) { if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); } return; }
@@ -76,34 +81,35 @@ partial class Studio : Window
     string template = "", standard = "", templateMan = "", standardMan = "", themeTemplate = "", themeStandard = "", pick; List<SizeRow> sizes = new List<SizeRow>(); readonly Dictionary<string, Form> forms = new Dictionary<string, Form>(); readonly Dictionary<string, string> redo = new Dictionary<string, string>(); readonly HashSet<string> ticks = new HashSet<string>();
     readonly Dictionary<string, PromptInfo> prompts = new Dictionary<string, PromptInfo>(); readonly HashSet<Action> live = new HashSet<Action>(); readonly Dictionary<string, double> scrolls = new Dictionary<string, double>();
     readonly StackPanel nav = new StackPanel { Orientation = Orientation.Horizontal }; readonly Grid root = new Grid(); readonly ContentControl left = new ContentControl(), centre = new ContentControl(), right = new ContentControl(); readonly Border leftBox, rightBox; readonly ColumnDefinition leftCol = new ColumnDefinition(), rightCol = new ColumnDefinition();
-    readonly Border toast; readonly DispatcherTimer toastTimer = new DispatcherTimer(); readonly Button engineButton; readonly DockPanel header; readonly Dictionary<string, CheckBox> switches = new Dictionary<string, CheckBox>();
+    readonly Border toast; readonly DispatcherTimer toastTimer = new DispatcherTimer(); readonly Button engineButton, updateButton; readonly DockPanel header; readonly Dictionary<string, CheckBox> switches = new Dictionary<string, CheckBox>();
     readonly Grid whole = new Grid { Visibility = Visibility.Collapsed, Background = new SolidColorBrush(Color.FromArgb(0xf5, 0x4b, 0x5f, 0x6e)), Cursor = Cursors.Hand, Focusable = true }; readonly Image wholePic = new Image { Stretch = Stretch.Uniform }; readonly TextBlock wholeText = T("", "text"); Matrix zoom = Matrix.Identity; Point? grab; Matrix grabbed; bool moved;
     Editor editor; Detailers detailers; int turn, fetching = -1; string lastJobs = ""; bool want, engineStopped; public bool Started;
 
     public Studio()
     {
-        Me = this; Title = "SpaceLemon Studio"; Width = Math.Min(1500, SystemParameters.WorkArea.Width); Height = Math.Min(950, SystemParameters.WorkArea.Height); MinWidth = 1230; MinHeight = 600; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        Me = this; Title = "SpaceLemon Studio"; Width = Math.Min(1500, SystemParameters.WorkArea.Width); Height = Math.Min(950, SystemParameters.WorkArea.Height); MinWidth = 1250; MinHeight = 600; WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Brush("bg"); Foreground = Brush("text"); FontFamily = new FontFamily("Segoe UI"); FontSize = 14; UseLayoutRounding = true; TextOptions.SetTextFormattingMode(this, TextFormattingMode.Display);
         string icon = Path.Combine(Program.Home, "app", "icon.ico"); BitmapFrame pic = null; if (File.Exists(icon)) { pic = BitmapDecoder.Create(new Uri(icon), BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames.OrderByDescending(f => f.PixelWidth).First(); Icon = pic; }
         SourceInitialized += (s, e) => Program.DarkTitle(this);
-        engineButton = B("Starting", () => Run(async () => { if (engineStopped) await Api.Do("/api/engine/restart"); else Go(fetching >= 0 ? "setup" : "create"); }), "", "What the drawing engine is doing. Click to go to your new pictures"); Fit(engineButton, "Restart engine", "App closed", "Files: 100%");
+        engineButton = B("Starting", () => Run(async () => { if (engineStopped) await Api.Do("/api/engine/restart"); else if (fetching >= 0) Go("setup"); else QueueDialog(); }), "", "What the drawing engine is doing. Click to see the queue: change the order, or pause"); Fit(engineButton, "Restart engine", "Making 99, 99 min", "Paused, 99 waiting");
+        updateButton = B("Update", () => UpdateDialog(), "", "A newer version of the app is ready"); updateButton.Background = updateButton.BorderBrush = Brush("lemon"); updateButton.Foreground = Brush("dark"); updateButton.Visibility = Visibility.Collapsed;
         header = new DockPanel { LastChildFill = true };
         var end = new StackPanel { Orientation = Orientation.Horizontal }; DockPanel.SetDock(end, Dock.Right); header.Children.Add(end);
         foreach (var (k, t, tip) in new[] { ("review", "Review drafts", "On: you see a quick draft first, and decide whether to finish it or draw it again. Off: every picture is finished straight away"), ("preview", "Live preview", "Show pictures while they are being drawn. Applies to the next ones you start") })
-        { var c = IconTick(t, tip, v => Run(async () => { await Api.Do("/api/option", new { key = k, value = v }); await Poll(); })); c.Margin = new Thickness(0, 0, 14, 0); switches[k] = c; end.Children.Add(c); }
-        foreach (var b in new[] { B("Folders", ModelFolders, "", "Open the folders for prompts, models, LoRAs and detector files"), engineButton, HelpButton(null), B("About", About, "", "The version, GitHub, Discord and credits") }) { b.Margin = new Thickness(0, 0, 7, 0); end.Children.Add(b); }
-        var start = new StackPanel { Orientation = Orientation.Horizontal }; if (pic != null) start.Children.Add(new Image { Source = pic, Width = 34, Height = 34, Margin = new Thickness(0, 0, 14, 0) }); start.Children.Add(nav); header.Children.Add(start);
+        { var c = IconTick(t, tip, v => Run(async () => { await Api.Do("/api/option", new { key = k, value = v }); await Poll(); })); c.Margin = new Thickness(0, 0, 7, 0); switches[k] = c; end.Children.Add(c); }
+        foreach (var b in new[] { updateButton, engineButton, B("Backup and storage", CareDialog, "", "Make a copy of everything you made, and see what takes up space"), B("Folders", ModelFolders, "", "Open the folders for prompts, models, LoRAs and detector files"), HelpButton(null), B("About", About, "", "The version, GitHub, Discord and credits") }) { b.Margin = new Thickness(0, 0, 7, 0); end.Children.Add(b); }
+        var start = new StackPanel { Orientation = Orientation.Horizontal }; if (pic != null) start.Children.Add(new Image { Source = pic, Width = 34, Height = 34, Margin = new Thickness(0, 0, 14, 0) }); start.Children.Add(navBox); header.Children.Add(start);
         var body = new Grid(); body.ColumnDefinitions.Add(leftCol); body.ColumnDefinitions.Add(new ColumnDefinition()); body.ColumnDefinitions.Add(rightCol);
         leftBox = new Border { Child = left, BorderBrush = Brush("line"), BorderThickness = new Thickness(0, 0, 1, 0) }; rightBox = new Border { Child = right, BorderBrush = Brush("line"), BorderThickness = new Thickness(1, 0, 0, 0), Background = Brush("panel") };
         foreach (var c in new[] { left, centre, right }) c.Focusable = false;
         Grid.SetColumn(centre, 1); Grid.SetColumn(rightBox, 2); body.Children.Add(leftBox); body.Children.Add(centre); body.Children.Add(rightBox);
         var all = new DockPanel(); var top = new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(14, 8, 8, 8), Child = header }; DockPanel.SetDock(top, Dock.Top); all.Children.Add(top); var usage = new UsageBar(); DockPanel.SetDock(usage, Dock.Bottom); all.Children.Add(usage); all.Children.Add(body);
         toast = new Border { Background = Brush("text"), CornerRadius = new CornerRadius(9), Padding = new Thickness(15, 9, 15, 9), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 44), MaxWidth = 900, Visibility = Visibility.Collapsed };
-        AutomationProperties.SetLiveSetting(toast, AutomationLiveSetting.Polite); toastTimer.Tick += (s, e) => { toastTimer.Stop(); toast.Visibility = Visibility.Collapsed; };
+        AutomationProperties.SetLiveSetting(toast, AutomationLiveSetting.Polite); toastTimer.Tick += (s, e) => { toastTimer.Stop(); Glide.Out(toast, () => { if (!toastTimer.IsEnabled) toast.Visibility = Visibility.Collapsed; }); };
         MakeWhole(); root.Children.Add(all); root.Children.Add(whole); root.Children.Add(toast); Content = root;
         centre.Content = new Border { Padding = new Thickness(18), Child = T("Starting SpaceLemon Studio...", "soft") };
         PreviewKeyDown += Keys; MouseDown += (s, e) => { if (Keyboard.FocusedElement is TextBox) Keyboard.ClearFocus(); };
-        Loaded += (s, e) => Run(async () => { if (!prepared) await Prepare(t => { }); await Watch(); }); Closing += Leave; Activated += (s, e) => { if (Started && View == "create") Run(async () => { if (await LoadFolders()) Render(); }); }; // back from the prompts folder
+        Loaded += (s, e) => Run(async () => { if (!prepared) await Prepare(t => { }); await Watch(); }); Closing += Leave; Closed += (s, e) => bell?.Dispose(); Activated += (s, e) => { if (Started && View == "create") Run(async () => { if (await LoadFolders()) Render(); }); }; // back from the prompts folder
     }
 
     bool prepared; public string StatusText => engineButton.Content as string;
@@ -122,7 +128,7 @@ partial class Studio : Window
         say("Opening your library");
         var setup = await Api.Get<Setup>("/api/setup"); Ratings = setup.ratings; template = setup.template; standard = setup.standard; templateMan = setup.template_man; standardMan = setup.standard_man; themeTemplate = setup.theme_template; themeStandard = setup.theme_standard; sizes = setup.sizes; Scenes = setup.scenes ?? new List<Scene>();
         editor = new Editor(this); detailers = new Detailers(this);
-        await Task.WhenAll(LoadLibs(), LoadLib(), LoadSheets()); await LoadThemes(); say("Checking the model files"); await LoadFiles(); if (!files.ready) View = "setup"; await Poll(); Started = true; say("Ready"); Render();
+        await Task.WhenAll(LoadLibs(), LoadLib(), LoadSheets()); await LoadThemes(); say("Checking the model files"); await LoadFiles(); if (!files.ready) View = "setup"; await Poll(); Started = true; say("Ready"); Render(); if (Updates) Run(async () => { await Task.Delay(4000); await LookForUpdate(false); });
     }
     async Task Watch()
     {
@@ -141,7 +147,7 @@ partial class Studio : Window
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal }; var t = T(text, "dark"); t.MaxWidth = 720; line.Children.Add(t);
         if (label != null) { var b = B(T(label), act, "", label == "Undo" ? "Takes it back" : "Shows it"); AutomationProperties.SetName(b, label); b.Margin = new Thickness(12, 0, 0, 0); line.Children.Add(b); b.Click += (s, e) => toast.Visibility = Visibility.Collapsed; }
-        toast.Child = line; toast.Visibility = Visibility.Visible; toastTimer.Stop(); toastTimer.Interval = TimeSpan.FromSeconds(label != null ? 9 : 5); toastTimer.Start();
+        bool there = toast.Visibility == Visibility.Visible; toast.Child = line; toast.Visibility = Visibility.Visible; if (there) toast.BeginAnimation(OpacityProperty, null); else Glide.In(toast, 0, 16); toastTimer.Stop(); toastTimer.Interval = TimeSpan.FromSeconds(label != null ? 9 : 5); toastTimer.Start();
     }
     void MakeWhole()
     {
@@ -161,7 +167,7 @@ partial class Studio : Window
     }
     Vector Offset => VisualTreeHelper.GetOffset(wholePic);
     public void WholeDrag(Vector d) { if (d.Length > 4) moved = true; if (moved && zoom.M11 > 1) { zoom = grabbed; zoom.Translate(d.X, d.Y); wholePic.RenderTransform = new MatrixTransform(zoom); } }
-    public void Whole(string url, string name, string film = null) { Film.Stop(wholePic); zoom = Matrix.Identity; wholePic.RenderTransform = Transform.Identity; wholePic.Source = null; whole.Visibility = Visibility.Visible; whole.Focus(); Pics.Fill(wholePic, url, 0); if (film != null) Film.Play(wholePic, film + "&h=1600"); wholeText.Text = name + " - wheel to zoom, drag to move, click to close"; }
+    public void Whole(string url, string name, string film = null) { Film.Stop(wholePic); zoom = Matrix.Identity; wholePic.RenderTransform = Transform.Identity; wholePic.Source = null; whole.Visibility = Visibility.Visible; Glide.Fade(whole, 150); whole.Focus(); Pics.Fill(wholePic, url, 0); if (film != null) Film.Play(wholePic, film + "&h=1600"); wholeText.Text = name + " - wheel to zoom, drag to move, click to close"; }
     void CloseWhole() { Film.Stop(wholePic); whole.Visibility = Visibility.Collapsed; wholePic.Source = null; wholePic.Tag = ""; }
     void Keys(object o, KeyEventArgs e)
     {
@@ -202,17 +208,9 @@ partial class Studio : Window
                 Soft("These prompts are made by somebody else. The rating decides how revealing your pictures are."), Bar(yes, B("Cancel", () => d.Close())));
         }, 520).ShowDialog();
     }
-    void DrawNav()
-    {
-        var wait = Jobs.Where(j => j.Done || j.Draft).ToList(); nav.Children.Clear();
-        foreach (var (k, t, n) in new[] { ("create", "Create", wait.Count(j => !OnSheet(j) && j.kind != "wall")), ("edit", "Edit", 0), ("library", "Library", 0), ("sheets", "Sheets", wait.Count(OnSheet)), ("wall", "Wallpaper", wait.Count(j => j.kind == "wall")), ("detailers", "Detailers", 0), ("advanced", "Advanced", 0) })
-        {
-            var text = Glyph.With(t, Brush(View == k || k == "advanced" && View == "setup" ? "lemon" : "text")); object inside = text;
-            if (k == "create" || k == "sheets" || k == "wall") inside = new StackPanel { Orientation = Orientation.Horizontal, Children = { text, new Border { Background = Brush("lemon"), CornerRadius = new CornerRadius(9), Width = 28, Visibility = n > 0 ? Visibility.Visible : Visibility.Hidden, Padding = new Thickness(0, 0, 0, 1), Margin = new Thickness(6, 0, 0, 0), Child = new TextBlock { Text = n > 99 ? "99+" : n.ToString(), Foreground = Brush("dark"), FontSize = 12, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center } } } };
-            var b = B(inside, () => Go(k), "plain", k == "create" ? "Make new characters and check what is ready" : k == "sheets" ? "Put characters on a page, to print or cut" : k == "library" ? "Every character you saved" : k == "edit" ? "Redraw a part, crop, erase or paint" : k == "wall" ? "Characters with a background, in the size of a screen" : k == "advanced" ? "Another model, and LoRAs" : "What improves faces, eyes, hands and more"); if (View == k) b.Background = Brush("raise"); AutomationProperties.SetName(b, t); nav.Children.Add(b);
-        }
-    }
-    public void Go(string view) { View = view; pick = null; Render(); }
+    bool arrive; public void Go(string view) { arrive = arrive || View != view; View = view; pick = null; Render(); }
+    /// A screen that was just opened glides in
+    void Arrive() { if (!arrive) return; arrive = false; Glide.In(centre, 0, 12, 190); Glide.In(leftBox, -16, 0, 220); Glide.In(rightBox, 16, 0, 220); }
 
     // ------------------------------------------------------------ drawing and following the engine
     ScrollViewer Keep(UIElement inside, string key)
@@ -233,9 +231,9 @@ partial class Studio : Window
         int mine = ++turn; want = false; DrawNav();
         try
         {
-            if (View == "edit") { Put(null, 0, editor.Centre, editor.Side, 390); editor.Draw(); return; }
+            if (View == "edit") { Put(null, 0, editor.Centre, editor.Side, 390); editor.Draw(); Arrive(); return; }
             Action show = View == "sheets" ? await SheetsView() : View == "library" ? await LibraryView() : View == "detailers" ? await detailers.View() : View == "wall" ? await WallView() : View == "setup" ? await SetupView() : View == "advanced" ? await AdvancedView() : await CreateView();
-            if (mine == turn) show();
+            if (mine == turn) { show(); Arrive(); }
         }
         catch (Problem e) { if (mine == turn) Put(null, 0, new Border { Padding = new Thickness(18), Child = T(e.Message, "bad") }, null, 0); }
         catch (Exception e) { Program.Log(e); Toast("Something went wrong: " + e.Message); }
@@ -246,16 +244,17 @@ partial class Studio : Window
     public async Task Poll()
     {
         State s;
-        try { s = await Api.Get<State>("/api/state"); } catch (Problem) { s = new State { fetch = -1, engine = "App closed", jobs = Jobs.Concat(Fix).ToList(), preview = Preview, review = Review, crop = Crop, play = Play, face = FaceLevel, clothes = SameClothes }; }
+        try { s = await Api.Get<State>("/api/state"); } catch (Problem) { s = new State { fetch = -1, engine = "App closed", jobs = Jobs.Concat(Fix).ToList(), preview = Preview, review = Review, crop = Crop, play = Play, face = FaceLevel, clothes = SameClothes, notify = Notify, updates = Updates, paused = Paused, until = until, left = left0 }; }
         bool changed = Ready != s.ready; Ready = s.ready; Preview = s.preview; Review = s.review; Crop = s.crop; Play = s.play; FaceLevel = s.face ?? "normal"; SameClothes = s.clothes; Jobs = s.jobs.Where(j => j.kind != "edit").ToList(); Fix = s.jobs.Where(j => j.kind == "edit").ToList();
         string sig = string.Join(",", Jobs.Select(j => j.id + (j.Live ? "live" : j.status) + j.seed + "." + j.rev)) + Preview;
         foreach (var (k, v) in new[] { ("review", Review), ("preview", Preview) }) switches[k].IsChecked = v;
-        fetching = s.fetch; int n = s.jobs.Count(j => j.Live); engineStopped = s.engine == "Stopped";
-        engineButton.Content = engineStopped ? "Restart engine" : fetching >= 0 ? $"Files: {fetching}%" : n > 0 ? $"Making {n}" : s.ready ? "Ready" : s.engine; engineButton.Foreground = Brush(s.ready ? "good" : s.engine == "Starting" ? "text" : "bad");
+        Paused = s.paused; left0 = s.left; until = s.until; fetching = s.fetch; int n = s.jobs.Count(j => j.Live); engineStopped = s.engine == "Stopped";
+        engineButton.Content = engineStopped ? "Restart engine" : fetching >= 0 ? $"Files: {fetching}%" : n > 0 ? Busy1(n) : s.ready ? "Ready" : s.engine; engineButton.Foreground = Brush(Paused && n > 0 ? "lemon" : s.ready ? "good" : s.engine == "Starting" ? "text" : "bad");
         foreach (var a in live.ToList()) a();
         if (!Started) { lastJobs = sig; return; }
         if (View == "edit") editor.Update();
         if (sig != lastJobs || changed) { lastJobs = sig; DrawNav(); if (View == "create" && !changed) DrawJobs(); else if (View == "wall" && !changed) DrawWalls(); else if (View != "edit" && View != "detailers" && View != "advanced" && View != "setup") want = true; }
+        await AfterPoll(s);
         if (want && !Busy) Render();
     }
     public async Task Refresh() { await Poll(); Render(); }
@@ -364,7 +363,7 @@ partial class Studio : Window
         if (!(AskLibrary("Add a library", "For example: " + Path.GetFileName(path)) is (string name, string people))) return;
         var r = await Api.Post<LibRow>("/api/libraries", new { name, path, people }); await LoadLibs(); await OpenLibrary(r.id);
     }
-    public async Task LoadLib() => Lib = (await Api.Get<List<LibItem>>("/api/library")).OrderBy(x => x.name, StringComparer.CurrentCultureIgnoreCase).ThenBy(x => x.f, StringComparer.Ordinal).ToList(); // by name, everywhere
+    public async Task LoadLib() { await LoadCollections(); Lib = (await Api.Get<List<LibItem>>("/api/library")).OrderBy(x => x.name, StringComparer.CurrentCultureIgnoreCase).ThenBy(x => x.f, StringComparer.Ordinal).ToList(); } // by name, everywhere
     public async Task LoadSheets() { Sheets = await Api.Get<List<Sheet>>("/api/sheets"); Sheet = Sheets.FirstOrDefault(s => s.id == Sheet?.id) ?? Sheets.FirstOrDefault(); }
     /// The ratings a picture can have: the prompts folders, and what is in the library
     public List<string> AllRatings => Ratings.Concat(Lib.Select(x => x.rating).Where(x => !string.IsNullOrEmpty(x)).Distinct()).Distinct().ToList();
@@ -385,7 +384,7 @@ partial class Studio : Window
     /// A job made for a sheet belongs to that sheet, unless its sticker was taken off it
     bool OnSheet(Job j) => !string.IsNullOrEmpty(j.sheet) && Sheets.Any(s => s.id == j.sheet && s.slots.Any(x => x?.sticker != null && x.sticker == j.old));
     public Button Look(string url, string name, double height = 270, string film = null) { var pic = Pics.Show(url, 800, height, name); if (film != null) Film.Play(pic, film + "&h=800"); var b = B(pic, () => Whole(url, name, film), "card", "Show the whole picture"); AutomationProperties.SetName(b, name); return b; }
-    public static string Stage(Job j) => j.held ? "Waiting for the first picture, to copy its clothes" : j.status == "waiting" ? "Waiting its turn" : j.kind == "anim" ? $"{j.stage}, {Math.Floor(Part(j))}% of all" : j.stage + (j.part > 0 && j.part < 1 ? $" {Math.Round(j.part.Value * 100)}%" : "");
+    public static string Stage(Job j) => j.held ? "Waiting for the first picture, to copy its clothes" : j.status == "waiting" ? Me.Paused ? "Paused" : "Waiting its turn" : j.kind == "anim" ? $"{j.stage}, {Math.Floor(Part(j))}% of all" : j.stage + (j.part > 0 && j.part < 1 ? $" {Math.Round(j.part.Value * 100)}%" : "");
     static double Part(Job j)
     {
         double p = j.part ?? 0; if (j.status == "waiting") return 0; if (j.kind == "anim") return j.step != null && j.step.Length > 1 ? Math.Min(99, 100 * (j.step[0] + p * j.step[1])) : 1;
@@ -394,19 +393,19 @@ partial class Studio : Window
     }
     public FrameworkElement Progress(Job job)
     {
-        var text = T(Stage(job)); var fill = new Border { Background = Brush("lemon"), CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Height = 8 }; var track = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(4), Height = 8, Child = fill };
+        var text = T(Stage(job)); var rest = Soft(" "); var fill = new Border { Background = Brush("lemon"), CornerRadius = new CornerRadius(4), HorizontalAlignment = HorizontalAlignment.Left, Height = 8, Width = 0 }; var track = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(4), Height = 8, Child = fill };
         var pic = new Image { Height = 270 }; var mat = new Border { Background = Brush("mat"), CornerRadius = new CornerRadius(8), Padding = new Thickness(7), Child = pic }; AutomationProperties.SetName(pic, "Live preview"); int shown = 0; bool loading = false;
         var retry = job.kind == "edit" ? null : B("Retry", async () =>
         {
             if (job.kind == "anim" && !Dialog.Sure($"Start the animation of {job.title} again? What is done so far is lost.", "Start again")) return;
             try { await Api.Do($"/api/jobs/{job.id}/restart"); } finally { await Poll(); }
         }); if (retry != null) retry.IsEnabled = job.retry;
-        var all = Col(6, mat, text, track, Bar(retry, B("Stop", async () => { if (!Dialog.Sure($"Stop making {job.title}? What is done so far is lost.", "Stop")) return; await Api.Do($"/api/jobs/{job.id}/cancel"); await Poll(); })));
+        var all = Col(6, mat, text, track, rest, Bar(retry, B("Stop", async () => { if (!Dialog.Sure($"Stop making {job.title}? What is done so far is lost.", "Stop")) return; await Api.Do($"/api/jobs/{job.id}/cancel"); await Poll(); })));
         Follow(all, async () =>
         {
             var j = Jobs.Concat(Fix).FirstOrDefault(x => x.id == job.id); if (j == null || !j.Live) return;
             if (retry != null) retry.IsEnabled = j.retry; if (j.frame < shown) { shown = 0; pic.Source = null; }  // it was started again
-            text.Text = Stage(j); fill.Width = track.ActualWidth * Part(j) / 100;
+            text.Text = Stage(j); Glide.Width(fill, track.ActualWidth * Part(j) / 100); rest.Text = (j.redoing > 0 ? $"Movement {j.redoing} again. " : "") + (j.held ? " " : $"About {Span(j.left)}" + (j.status == "waiting" ? " of work" : " left"));
             if (!Preview || j.frame <= shown || loading) return;
             loading = true; int n = j.frame;
             try { var p = await Task.Run(async () => Pics.Decode(await Api.Bytes($"/img/live/{j.id}?n={n}"), 0)); shown = n; pic.Source = p; } catch (Exception) { /* the sticker was just finished */ } finally { loading = false; }
@@ -455,7 +454,7 @@ partial class Studio : Window
             var cost = Soft(" "); void told() { int m = Math.Max(1, Math.Min(4, (text ?? "").Split('\n').Count(x => x.Trim() != ""))); double s = double.TryParse(aSeconds.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Max(1, Math.Min(5, v)) : 3; cost.Text = $"{(m == 1 ? "One movement" : m + " movements one after another")}, {m * s:0.#} seconds long. On an RTX 5070 Ti this takes about {Math.Max(1, Math.Ceiling(m * s * (aQuality == "quick" ? .6 : aQuality == "high" ? 1.6 : 2.1))):0} minutes{(one ? "" : " for each picture")}. Check it in Create, then save it. The picture itself stays as it is."; }
             what.TextChanged += (s, e) => told(); told();
             return Col(14, slot, Field("What happens", what, "Plain sentences work best. Say what moves: She turns her head and smiles. Every line is a movement of its own, up to four. They play one after another, and each begins and ends as in the picture"), saw, Bar(dice, improve), Tick("Complete my text with the character's looks", aWrite, v => { aWrite = v; if (aName != "" && aName != "auto") Run(() => { what.Text = fits().FirstOrDefault(x => x.name == aName)?.prompt ?? text; return write(); }); }, "Adds who is in the picture, what they wear and what moves along. AniSora works better with such long prompts. Switch it off to use your text as it is"),
-                Row(Field("Quality", Pick(new[] { ("quick", "Quick, to try a movement"), ("high", "High"), ("best", "Best, the slowest") }, aQuality, v => { aQuality = v; told(); }), "Quick: small drawings. High: larger drawings, and the face is drawn again up close, so eyes and mouth stay clear. Best: the largest drawings and the sharpest face"), Field("Seconds (1 to 5)", Box(aSeconds, v => { aSeconds = v; told(); }), "For each movement. Longer takes more time to make")), more, cost, Bar(Fit(B(Ready ? "Animate" : "Engine is starting", async () =>
+                Row(Field("Quality", Pick(new[] { ("quick", "Quick, to try it first"), ("high", "High"), ("best", "Best, the slowest") }, aQuality, v => { aQuality = v; told(); }), "Quick: small drawings. If you like the movement, you can have it drawn again in High or Best with one click. High: larger drawings, and the face is drawn again up close, so eyes and mouth stay clear. Best: the largest drawings and the sharpest face"), Field("Seconds (1 to 5)", Box(aSeconds, v => { aSeconds = v; told(); }), "For each movement. Longer takes more time to make")), more, cost, Bar(Fit(B(Ready ? "Animate" : "Engine is starting", async () =>
             {
                 if (seed.Trim() != "" && !seed.Trim().All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
                 var r = await Api.Post<Started>("/api/animate", new { files = items.Select(x => x.f).ToList(), text, auto = aName == "auto" && (!one || wrote == null && !other && text == basis) ? other ? "other" : "own" : "", improve = aWrite && wrote == null, adds, seconds = Read(aSeconds, "Seconds", 1, 5), rate = aRate, loop = aLoop, quality = aQuality, seed = seed.Trim() });
@@ -471,9 +470,19 @@ partial class Studio : Window
             return Col(14, Field("Name", Box("", v => name = v, "For example: Bow", 60)), Col(6, Soft("Offer it for pictures with these ratings"), Col(4, Ratings.Select(r => Tick(r, true, v => { if (v) on.Add(r); else on.Remove(r); })))), Bar(ok, B("Cancel", () => d.Close()))); }, 440).ShowDialog();
         return got;
     }
+    Button Better(Job j, string quality, string name)
+    {
+        var b = B(T(name), async () => { await Act(j.id, "better", new { quality }); await Refresh(); Toast($"The animation of {j.title} in {name} is on the way. This one stays."); }, "", quality == "high" ? "Larger drawings, and the face is drawn again up close" : "The largest drawings and the sharpest face. Takes the longest"); AutomationProperties.SetName(b, "Make it in " + name); return b;
+    }
+    /// What happens in it. Of a sequence, each movement can be made again
+    object Movements(Job j)
+    {
+        var lines = (j.prompt ?? "").Split('\n'); if (lines.Length < 2) return Soft(j.prompt); if (!j.redo) return Col(4, lines.Select((x, i) => Soft($"{i + 1}. {x}")));
+        return Col(6, lines.Select((x, i) => { var t = Soft($"{i + 1}. {x}"); t.MaxHeight = 54; t.TextTrimming = TextTrimming.CharacterEllipsis; t.ToolTip = x; var b = B("Make this movement again", () => RedoDialog(j, i + 1), "", "Only this one. The others stay as they are"); AutomationProperties.SetName(b, $"Make movement {i + 1} again"); return Join(t, b); }));
+    }
     /// An animation that is being made, or waits to be saved
-    FrameworkElement AnimCard(Job j) => j.Live ? Progress(j) : j.Done ? Col(Look(Still(j), j.title + " (animation)", 270, FilmOf(j)), Soft(j.prompt), Soft(Item(j.old)?.anim > 0 ? "Saving it replaces the animation this picture has." : j.old.StartsWith("job:") ? "The picture is not saved yet. Saving the animation saves both to the library." : "Save it to play it in the library."), Bar(B("Save animation", async () => { if (Item(j.old)?.anim > 0 && !Dialog.Sure($"Replace the animation that this picture of {j.title} has? The old one moves to the folder data\\removed.", "Replace")) return; await Act(j.id, "keep", new { }); await LoadLib(); await Refresh(); Toast($"Saved. {j.title} now moves in the library."); }, "main"),
-            B("Animate again", async () => { await Act(j.id, "again", new { }); await Refresh(); }, "", "Makes another one with the same text"), B("Discard", async () => { if (!SureDrop(j)) return; await Act(j.id, "discard"); await Refresh(); })))
+    FrameworkElement AnimCard(Job j) => j.Live ? Progress(j) : j.Done ? Col(Look(Still(j), j.title + " (animation)", 270, FilmOf(j)), string.IsNullOrEmpty(j.error) ? null : Note(j.error, "bad"), Movements(j), Soft($"Quality: {(j.quality == "best" ? "Best" : j.quality == "high" ? "High" : "Quick")}. " + (Item(j.old)?.anim > 0 ? "Saving it replaces the animation this picture has." : j.old.StartsWith("job:") ? "The picture is not saved yet. Saving the animation saves both to the library." : "Save it to play it in the library.")), !j.better ? null : Col(4, Label("Make it better", "Draws this animation again in a higher quality, with the same movement. This one stays too, so you can compare them"), Bar(j.quality == "high" ? null : Better(j, "high", "High"), Better(j, "best", "Best"))), Bar(B("Save animation", async () => { if (Item(j.old)?.anim > 0 && !Dialog.Sure($"Replace the animation that this picture of {j.title} has? The old one moves to Removed pictures.", "Replace")) return; await Act(j.id, "keep", new { }); await LoadLib(); await Refresh(); Toast($"Saved. {j.title} now moves in the library."); }, "main"),
+            B("Animate again", async () => { await Act(j.id, "again", new { }); await Refresh(); }, "", "Makes another one with the same text and another movement"), B("Export as video", () => ClipDialog(null, j.id, j.title), "", "MP4 or GIF, with a colour or a picture as the background"), B("Discard", async () => { if (!SureDrop(j)) return; await Act(j.id, "discard"); await Refresh(); })))
         : Col(T(j.error ?? "", "bad"), Bar(B("Try again", async () => { await Act(j.id, "again", new { }); await Refresh(); }), B("Discard", async () => { await Act(j.id, "discard"); await Refresh(); })));
 
     /// Pictures of one or more characters go to a folder or a zip file, with a headshot and a text about each character
@@ -596,8 +605,14 @@ partial class Studio : Window
         }
         return Col(H3(jobs.Count > 1 ? $"{jobs.Count} new versions are ready" : "A new version is ready"), Row(Col(4, Look(Full(f), "Old", 220), T("Old")), Col(4, Look(Draft(j), "New", 220), T("New"))), string.IsNullOrEmpty(j.warn) ? null : Note(j.warn),
             jobs.Count > 1 ? Bar(jobs.Select(x => { var b = B(Col(3, Pics.Show(Draft(x), 200, 84, "Version"), T($"Seed {x.seed}", "text", 11)), () => { pick = x.id; Render(); }, "card", "Compares this version with the old one"); b.Width = 100; if (x == j) b.BorderBrush = Brush("lemon"); return b; })) : null,
-            Bar(B(sheet != null ? "Use the new one" : "Save as a new version", () => finish(false), "main", sheet != null ? "The old one stays in the library" : "You keep both"), B("Replace the old one", async () => { if (Dialog.Sure($"Replace the old picture of {NameOf(f)}? It moves to the folder data\\removed.", "Replace")) await finish(true); }, "", "The old picture moves to the folder data\\removed"), EditJob(j), PoseButton(Draft(j), j.title), B("Keep only the old one", async () => { if (!Dialog.Sure($"Discard {(jobs.Count > 1 ? $"these {jobs.Count} new versions" : "the new version")}? This can't be undone.", "Discard")) return; foreach (var x in jobs) await Act(x.id, "discard"); await Refresh(); })));
+            Bar(B(sheet != null ? "Use the new one" : "Save as a new version", () => finish(false), "main", sheet != null ? "The old one stays in the library" : "You keep both"), B("Replace the old one", async () => { if (Dialog.Sure($"Replace the old picture of {NameOf(f)}? It moves to Removed pictures.", "Replace")) await finish(true); }, "", "The old picture moves to Removed pictures"), EditJob(j), PoseButton(Draft(j), j.title), B("Keep only the old one", async () => { if (!Dialog.Sure($"Discard {(jobs.Count > 1 ? $"these {jobs.Count} new versions" : "the new version")}? This can't be undone.", "Discard")) return; foreach (var x in jobs) await Act(x.id, "discard"); await Refresh(); })));
     }
+
+    Button RetryButton(string f) { var b = B(Glyph.With("Retry"), () => RetryDialog(f), "", "Draws this picture again at once, without going to Create. You choose whether it overwrites this one or is saved as a new one"); AutomationProperties.SetName(b, "Retry"); return b; }
+    /// A new version of the picture that is open in the library
+    FrameworkElement Coming(Job j) => j.Live ? Col(6, H3(j.auto == "replace" ? "The new picture, to overwrite this one" : "A new version"), Progress(j))
+        : j.status == "failed" ? Note(Col(T(j.error ?? "", "bad"), Bar(B("Try again", async () => { await Act(j.id, "again", new { }); await Refresh(); }), B("Discard", async () => { await Act(j.id, "discard"); await Refresh(); }))))
+        : Note(Col(T("A new version waits for you in Create." + (string.IsNullOrEmpty(j.warn) ? "" : " " + j.warn)), Bar(B(T("Open Create"), () => Go("create"), "", "Save it there, or discard it"))));
 
     /// Everything you can do with one sticker: look, compare, remake
     async Task<Func<StackPanel>> StickerPanel(string f, Sheet sheet)
@@ -606,8 +621,9 @@ partial class Studio : Window
         return () =>
         {
             var mine = sheet == null ? new List<Job>() : Jobs.Where(j => j.old == f && j.sheet == sheet.id).ToList(); var done = mine.Where(j => j.Done).ToList(); var drafts = mine.Where(j => j.Draft).ToList();
-            return Col(10, Col(2, H2(NameOf(f)), Soft(f.Split('/')[0] + (string.IsNullOrEmpty(it?.rating) ? "" : ", " + it.rating))), sheet != null || it == null ? null : Field("Rating of this picture", Pick(Same(Ratings.Contains(it.rating) ? Ratings : Ratings.Concat(new[] { it.rating ?? "" })), it.rating ?? "", v => { if (v != it.rating) Run(() => Rate(new List<string> { f }, v)); }, "Rating of this picture")),
-                done.Count > 0 ? (object)Compare(done, f, sheet) : new object[] { Look(Full(f), NameOf(f), 270, FilmOf(it)), Bar(sheet != null || it == null ? null : B("Create new version", () => NewVersion(f), "main", "Opens the Create tab with this character, theme, rating and prompt filled in"), sheet == null || it == null ? null : B(T("Open in Create"), () => NewVersion(f, sheet), "", "Opens the Create tab with everything about this character filled in: theme, rating, outfit, face and pose. What you save there takes this place on the sheet"), B("Edit this picture", () => EditFile(f, sheet?.id), "", "Redraw part of it, crop it, or fix it by hand"), it == null ? null : B("Show file", () => Api.Do("/api/show", new { f }), "", "Opens the folder in Windows with this picture selected"), sheet != null ? null : PoseButton(Full(f), NameOf(f)), it == null || sheet != null ? null : B("Animate", () => AnimateThem(new List<string> { f }), "", "Brings this character to life: a short animation that plays in the library"), !(it?.anim > 0) || sheet != null ? null : B("Remove animation", async () => { if (!Dialog.Sure($"Remove this animation of {it.name}? It moves to the folder data\\removed, and the picture stays.", "Remove animation")) return; var r = await Api.Post<Kept>("/api/animate/remove", new { f }); await LoadLib(); Render(); string film = f.Substring(0, f.LastIndexOf('.')) + ".webp"; Toast("The animation is removed. The picture stays.", "Undo", async () => { await Api.Do("/api/restore", new { r.kept, f = film }); await LoadLib(); Render(); }); }, "", "Takes the animation away. The picture stays"), it == null || sheet != null ? null : B("Make a wallpaper", () => WallFrom(new List<string> { f }), "", "Opens the Wallpaper tab with this character chosen"), it == null || sheet != null ? null : B(it.fav ? "Remove from favourites" : "Add to favourites", () => Love(new List<string> { f }, null, !it.fav), "", "A star for this picture. In the library, choose Favourites to see only those"), it == null || sheet != null ? null : B("Export character", () => ExportCharacters(Lib.Where(x => x.name == it.name).Select(x => x.f).ToList()), "", "Saves all pictures of this character, a headshot and a text file in a folder or zip file")) },
+            return Col(10, Col(2, H2(NameOf(f)), Soft(f.Split('/')[0] + (string.IsNullOrEmpty(it?.rating) ? "" : ", " + it.rating))), sheet != null || it == null ? null : Row(Field("Rating of this picture", Pick(Same(Ratings.Contains(it.rating) ? Ratings : Ratings.Concat(new[] { it.rating ?? "" })), it.rating ?? "", v => { if (v != it.rating) Run(() => Rate(new List<string> { f }, v)); }, "Rating of this picture")), Field("Collection", CollectPick(() => new List<string> { f }))), sheet != null || Collections.All(x => !x.files.Contains(f)) ? null : Soft("In: " + string.Join(", ", Collections.Where(x => x.files.Contains(f)).Select(x => x.name))),
+                done.Count > 0 ? (object)Compare(done, f, sheet) : new object[] { Look(Full(f), NameOf(f), 270, FilmOf(it)), Bar(sheet != null || it == null ? null : B("Create new version", () => NewVersion(f), "main", "Opens the Create tab with this character, theme, rating and prompt filled in"), sheet != null || it == null ? null : RetryButton(f), sheet == null || it == null ? null : B(T("Open in Create"), () => NewVersion(f, sheet), "", "Opens the Create tab with everything about this character filled in: theme, rating, outfit, face and pose. What you save there takes this place on the sheet"), B("Edit this picture", () => EditFile(f, sheet?.id), "", "Redraw part of it, crop it, or fix it by hand"), it == null ? null : B("Show file", () => Api.Do("/api/show", new { f }), "", "Opens the folder in Windows with this picture selected"), sheet != null ? null : PoseButton(Full(f), NameOf(f)), it == null || sheet != null ? null : B("Animate", () => AnimateThem(new List<string> { f }), "", "Brings this character to life: a short animation that plays in the library"), !(it?.anim > 0) || sheet != null ? null : B("Remove animation", async () => { if (!Dialog.Sure($"Remove this animation of {it.name}? It moves to Removed pictures, and the picture stays.", "Remove animation")) return; var r = await Api.Post<Kept>("/api/animate/remove", new { f }); await LoadLib(); Render(); string film = f.Substring(0, f.LastIndexOf('.')) + ".webp"; Toast("The animation is removed. The picture stays.", "Undo", async () => { await Api.Do("/api/restore", new { r.kept, f = film }); await LoadLib(); Render(); }); }, "", "Takes the animation away. The picture stays"), !(it?.anim > 0) || sheet != null ? null : B("Export as video", () => ClipDialog(f, null, it.name), "", "The animation as MP4 or GIF, with a colour or a picture as the background"), it == null || sheet != null ? null : B("Make a wallpaper", () => WallFrom(new List<string> { f }), "", "Opens the Wallpaper tab with this character chosen"), it == null || sheet != null ? null : B(it.fav ? "Remove from favourites" : "Add to favourites", () => Love(new List<string> { f }, null, !it.fav), "", "A star for this picture. In the library, choose Favourites to see only those"), it == null || sheet != null ? null : B("Export character", () => ExportCharacters(Lib.Where(x => x.name == it.name).Select(x => x.f).ToList()), "", "Saves all pictures of this character, a headshot and a text file in a folder or zip file")) },
+                sheet != null ? null : Jobs.Where(j => j.old == f && j.kind != "anim" && j.kind != "wall" && string.IsNullOrEmpty(j.sheet)).Select(Coming),
                 sheet != null ? null : Jobs.Where(j => j.kind == "anim" && j.old == f).Select(j => Col(6, H3("Animation"), AnimCard(j))),
                 mine.Where(j => j.Live).Select(Progress), drafts.Count > 0 ? H3(drafts.Count > 1 ? $"{drafts.Count} drafts to check" : "A draft to check") : null, drafts.Select(Review1),
                 mine.Where(j => j.status == "failed").Select(j => Note(Col(T(j.error ?? "", "bad"), Bar(B("OK", async () => { await Act(j.id, "discard"); await Refresh(); }))))),

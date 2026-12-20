@@ -17,6 +17,8 @@ from aiohttp import web  # noqa: E402
 from PIL import Image, ImageOps  # noqa: E402
 
 import animate  # noqa: E402
+import care  # noqa: E402
+import clips  # noqa: E402
 import detail  # noqa: E402
 import edit  # noqa: E402
 import engine as eng  # noqa: E402
@@ -30,6 +32,7 @@ import mix
 import packs  # noqa: E402
 import parts  # noqa: E402
 import pose  # noqa: E402
+import renew  # noqa: E402
 import sheets  # noqa: E402
 import store  # noqa: E402
 import wall  # noqa: E402
@@ -140,11 +143,12 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "model", "face_of", "w", "h")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
-    return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"],
-                              "jobs": [{**{k: j.get(k) for k in show}, "whole": bool(j.get("whole")), "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
+    return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"],
+                              "paused": E.paused, "until": E.until or 0, "left": sum(E.left(j) for j in E.live()), "saved": SAVED[-20:],
+                              "jobs": [{**{k: j.get(k) for k in show}, "whole": bool(j.get("whole")), "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "left": E.left(j), "place": E.place(j), "redo": E.may_redo(j), "better": E.may_follow(j), "redoing": (j.get("redo") or {}).get("part", 0), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
 
 
 @routes.get("/api/models")
@@ -253,7 +257,7 @@ async def option(request):
     if r.get("key") == "face" and (r.get("value") in face.LEVELS or r.get("value") == face.OFF):
         await work(partial(store.save_settings, face=r["value"]))
         return web.json_response({})
-    if r.get("key") not in ("review", "preview", "crop", "clothes", "play"):
+    if r.get("key") not in ("review", "preview", "crop", "clothes", "play", "notify", "updates"):
         raise store.Problem("Unknown setting.")
     store.save_settings(**{r["key"]: bool(r.get("value"))})
     return web.json_response({})
@@ -472,11 +476,124 @@ async def remove(request):
     return web.json_response({"kept": await work(store.remove, f)})
 
 
+# ---------------------------------------------------------------- removed pictures, collections, backup, storage, new versions
+@routes.get("/api/removed")
+async def removed(request):
+    return web.json_response(await work(care.removed))
+
+
+@routes.get("/img/removed")
+async def removed_picture(request):
+    p = await work(care.removed_path, request.query["f"])
+    if p.lower().endswith(".webp"):
+        return picture(await work(_still, p))
+    return picture(await work(_thumb, p, os.path.getmtime(p), 240)) if request.query.get("small") else web.FileResponse(p)
+
+
+def _still(p):
+    with Image.open(p) as im:
+        im = im.convert("RGBA")
+    im.thumbnail((240, 240), Image.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
+@routes.post("/api/removed/back")
+async def removed_back(request):
+    return web.json_response({"files": await work(care.put_back, (await request.json()).get("files") or [])})
+
+
+@routes.post("/api/removed/wipe")
+async def removed_wipe(request):
+    return web.json_response({"n": await work(care.wipe, (await request.json()).get("files") or [])})
+
+
+@routes.get("/api/collections")
+async def collections(request):
+    return web.json_response([{"name": k, "files": v} for k, v in (await work(care.collections)).items()])
+
+
+@routes.post("/api/collections")
+async def collect(request):
+    """r: name, and files to put in or (on = false) take out; or rename; or drop."""
+    r = await request.json()
+    if r.get("drop"):
+        await work(care.drop_collection, r.get("name"))
+        return web.json_response({"name": ""})
+    if r.get("rename"):
+        return web.json_response({"name": await work(care.rename_collection, r.get("name"), r["rename"])})
+    return web.json_response({"name": await work(care.collect, r.get("name"), r.get("files") or [], r.get("on") is not False)})
+
+
+@routes.get("/api/backup")
+async def backup_state(request):
+    s = await work(store.settings)
+    return web.json_response({**care.NOW, "folder": s["backup"], "at": s["backup_at"]})
+
+
+@routes.post("/api/backup")
+async def backup(request):
+    """r: folder, what = look, back (what is missing here) or nothing (a backup); small = also prompts, sheets and settings."""
+    r = await request.json()
+    if r.get("what") == "look":
+        return web.json_response(await work(care.look, r.get("folder")))
+    await work(care._place, r.get("folder"))  # a wrong folder is said at once
+    if care.NOW["busy"]:
+        raise store.Problem("A backup is already running.")
+    asyncio.create_task(work(care.bring_back, r.get("folder"), bool(r.get("small"))) if r.get("what") == "back" else work(care.backup, r.get("folder")))
+    await asyncio.sleep(.2)
+    return web.json_response({})
+
+
+@routes.get("/api/storage")
+async def storage(request):
+    return web.json_response(await work(care.storage))
+
+
+@routes.post("/api/storage/clear")
+async def storage_clear(request):
+    return web.json_response({"freed": await work(care.clear, str((await request.json()).get("id") or ""))})
+
+
+@routes.get("/api/update")
+async def update_look(request):
+    return web.json_response(renew.NOW if request.query.get("now") else await work(renew.newest))
+
+
+@routes.post("/api/update")
+async def update(request):
+    if E.live() or care.NOW["busy"] or parts.NOW["busy"]:
+        raise store.Problem("Wait until everything is finished, then update.")
+    return web.json_response({"version": await work(renew.update)})
+
+
+@routes.post("/api/queue")
+async def queue(request):
+    """r: order (ids), paused, until (seconds since 1970: goes on by itself then)"""
+    r = await request.json()
+    if "order" in r or "paused" in r:
+        await E.arrange([str(x) for x in r.get("order") or []], bool(r["paused"]) if "paused" in r else None)
+    if E.paused:
+        E.until = float(r["until"]) if r.get("until") else None
+    return web.json_response({})
+
+
 @routes.post("/api/restore")
 async def restore(request):
     r = await request.json()
     await work(store.restore, r["kept"], r["f"])
     return web.json_response({})
+
+
+@routes.post("/api/library/undo")
+async def undo_overwrite(request):
+    """The old picture takes its place again, and the one that took it goes to the removed pictures."""
+    r = await request.json()
+    await work(store.restore, r["kept"], r["old"])
+    await work(sheets.swap_all, r["f"], r["old"])
+    await work(store.moved, r["f"], r["old"])
+    return web.json_response({"kept": await work(store.remove, r["f"])})
 
 
 # ---------------------------------------------------------------- making stickers
@@ -522,6 +639,34 @@ async def animate_(request):
 @routes.post("/api/animate/remove")
 async def animate_remove(request):
     return web.json_response({"kept": await work(animate.drop, (await request.json()).get("f"))})
+
+
+@routes.post("/api/jobs/{id}/redo")
+async def redo(request):
+    """One movement of an animation again."""
+    await E.redo(job(request), await request.json())
+    return web.json_response({})
+
+
+@routes.post("/api/jobs/{id}/better")
+async def better(request):
+    return web.json_response({"jobs": [await E.better(job(request), (await request.json()).get("quality"))]})
+
+
+@routes.post("/api/clip")
+async def clip(request):
+    """An animation as MP4 or GIF. r: f (a picture of the library) or job, and what clips.run() needs."""
+    r = await request.json()
+    if r.get("job"):
+        j = E.jobs.get(r["job"])
+        if not j or j["status"] != "done":
+            raise store.Problem("That animation is no longer waiting here.")
+        p, name = E.draft(j), j["title"]
+    else:
+        p, name = animate.beside(store.sticker_path(r.get("f") or "")), next((x["name"] for x in await work(store.library) if x["f"] == r.get("f")), "animation")
+    if not os.path.isfile(p):
+        raise store.Problem("This picture has no animation.")
+    return web.json_response({"folder": await work(clips.run, p, name, r)})
 
 
 @routes.get("/api/strip")
@@ -638,6 +783,32 @@ async def keep_job(j, r):
     E.moved(j, new)
     await work(E.forget, j)
     return out
+
+
+SAVED = []  # what went into the library by itself, for the window
+
+
+async def auto_keep(j):
+    """A picture that was drawn again from the library: saved as a new version, or in the place of the old one. The old one goes to the removed pictures."""
+    how, old = j.pop("auto"), j["old"]
+    try:
+        out = await keep_job(j, {})
+        new, kept = out["f"], ""
+        if how == "replace":
+            await work(sheets.swap_all, old, new)
+            await work(store.moved, old, new)
+            for x in E.jobs.values():  # others that were made from the old one
+                if x.get("old") == old and x.get("kind") != "anim":
+                    x["old"] = new
+            kept = await work(store.remove, old)
+        SAVED.append({"n": (SAVED[-1]["n"] if SAVED else 0) + 1, "f": new, "old": old, "how": how, "title": j["title"], "kept": kept})
+    except (store.Problem, OSError) as e:  # it waits in Create
+        if j["id"] in E.jobs:
+            j["warn"] = str(e)
+            j["rev"] = (j.get("rev") or 0) + 1
+
+
+E.kept = auto_keep
 
 
 async def settle(new, old, sheet, remove_old):
@@ -909,6 +1080,7 @@ async def main():
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", PORT).start()
+    await work(renew.tidy)
     task = asyncio.create_task(E.run())
     quiet = asyncio.create_task(all_heads())
     try:

@@ -41,6 +41,8 @@ SIZES = {"portrait tall": (896, 1344), "portrait": (960, 1280), "portrait roomy"
 PAGE = {"portrait": (896, 1344), "landscape": (1344, 896)}  # the shapes that can be chosen; anything else follows the pose
 STAGE = {"3": "Loading the model", "212": "Face first", "13": "Drawing", "18": "Enlarging", "25": "Face", "27": "Eyes", "29": "Hands", "72": "Adding detail", "73": "Adding detail", "76": "Enlarging", "77": "Saving", "15": "Cutting out", "37": "Saving", "70": "Saving"}
 LIVE = ("waiting", "working")
+TIMES = os.path.join(store.DATA, "times.json")  # how long things took on this computer
+USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90}  # seconds on an RTX 5070 Ti; for a second of animation
 TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
 SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
 LITTLE = .2       # a figure that touches the edge over less than this part of the short side is only a little cut off: the missing strip is drawn
@@ -98,6 +100,11 @@ class Engine:
         self.frames = {}  # newest live preview of each sticker: id -> (number, type, picture)
         self.stops = 0
         self.client = uuid.uuid4().hex
+        self.bodies = {}  # what was sent to the engine for each waiting picture: id -> request
+        self.parked = {}  # the same for those that are held back while the queue is paused, in their order
+        self.paused, self.until, self.line, self.moving = False, None, [], asyncio.Lock()  # until: goes on by itself at this time; line: the order in the engine
+        self.kept = lambda j: None  # called for a finished picture that goes into the library by itself
+        self.times = store.read_json(TIMES, {})
         self.log = None
         animate.JOBS, animate.DRAFTS = self.jobs, DRAFTS
         for d in os.listdir(DRAFTS) if os.path.isdir(DRAFTS) else []:  # finished stickers that were not looked at yet
@@ -162,6 +169,8 @@ class Engine:
                     await self.get("/system_stats")
                     self.ready, self.message = True, "Ready"
                 else:
+                    if self.until and time.time() >= self.until:
+                        await self.arrange(paused=False)
                     await self.collect()
             except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
                 pass
@@ -209,12 +218,107 @@ class Engine:
         """The picture to show: the finished sticker, or the draft while it is being looked at."""
         return os.path.join(DRAFTS, j["id"], (j.get("file") if j["status"] == "done" else j.get("draft")) or "none")
 
+    # ------------------------------------------------------------ how long it takes
+    @staticmethod
+    def pace(j):
+        """(what kind of work this is, how much of it)"""
+        if j.get("kind") == "anim":
+            many = 1 if j.get("redo") else len(j["prompt"].split("\n"))
+            return f"anim {j.get('quality') or 'quick'}" + (" follow" if j.get("follow") and not j.get("redo") else ""), max(1, many * float(j.get("seconds") or 3))
+        if j.get("kind") == "edit":
+            return "edit", 1
+        return ("wall " if j.get("kind") == "wall" else "") + ("full" if j.get("onward") or j["phase"] == "full" else j["phase"]), 1
+
+    def took(self, j):
+        """Remembers how long it took, for the next time."""
+        if j.get("took"):
+            k, n = self.pace(j)
+            was = self.times.get(k)
+            self.times[k] = round(j["took"] / n if was is None else was * .7 + j["took"] / n * .3, 2)
+            store.write_json(TIMES, self.times)
+
+    def left(self, j):
+        """About how many seconds are left for this one."""
+        if j["status"] not in LIVE:
+            return 0
+        k, n = self.pace(j)
+        whole = self.times.get(k, USUAL.get(k, 40)) * n
+        if not j.get("began"):
+            return round(whole)
+        gone = time.time() - j["began"]
+        if j.get("kind") == "anim" and j.get("step"):
+            p = j["step"][0] + (j.get("part") or 0) * j["step"][1]
+            if p > .2:  # by now it shows how fast this one goes
+                whole = gone / p
+        return round(max(whole - gone, whole * .04, 1))
+
+    def place(self, j):
+        """Where it is in the queue: a small number is sooner."""
+        if j["status"] == "working":
+            return 0
+        if j["id"] in self.parked:
+            return 2000 + list(self.parked).index(j["id"])
+        return 1 + self.line.index(j["prompt_id"]) if j.get("prompt_id") in self.line else 1000 if j.get("prompt_id") else 5000
+
+    # ------------------------------------------------------------ the queue
+    async def arrange(self, order=None, paused=None):
+        """Another order for what is waiting (ids, the rest follows as it was), or pause and go on. What is being drawn now is always finished first."""
+        async with self.moving:
+            q = await self.get("/queue")
+            mine = {j["prompt_id"]: j for j in self.live() if j.get("prompt_id") and j["id"] in self.bodies and not j.get("sending")}
+            wait = [mine[x[1]] for x in sorted(q["queue_pending"], key=lambda x: x[0]) if x[1] in mine]
+            for j in wait:
+                j["sending"] = True
+            try:
+                if wait:
+                    await self.post("/queue", {"delete": [j["prompt_id"] for j in wait]})
+                    now = {x[1] for x in (await self.get("/queue"))["queue_running"]}
+                    for j in wait:
+                        if j["prompt_id"] not in now and j["status"] in LIVE:
+                            self.parked[j["id"]] = self.bodies[j["id"]]
+                            j["prompt_id"] = None
+            finally:
+                for j in wait:
+                    j.pop("sending", None)
+            if paused is not None:
+                self.paused, self.until = paused, None
+            if order:
+                at = {x: i for i, x in enumerate(order)}
+                self.parked = dict(sorted(self.parked.items(), key=lambda x: at.get(x[0], len(at))))
+            if not self.paused:
+                for i in list(self.parked):
+                    body, j = self.parked.pop(i, None), self.jobs.get(i)
+                    if body and j and j["status"] in LIVE:
+                        j["sending"] = True  # nobody else sends it meanwhile
+                        try:
+                            await self.hand(j, {**body, "front": False})
+                        except store.Problem as e:
+                            self.fail(j, str(e))
+                        finally:
+                            j.pop("sending", None)
+            q = await self.get("/queue")
+            self.line = [x[1] for x in q["queue_running"]] + [x[1] for x in sorted(q["queue_pending"], key=lambda x: x[0])]
+
+    async def hand(self, j, body):
+        """Gives the work for one picture to the engine."""
+        code, a = await self.post("/prompt", body)
+        if code != 200:
+            why = [x["message"] + " " + x["details"] for n in (a or {}).get("node_errors", {}).values() for x in n["errors"]]
+            raise store.Problem("The engine refused this character: " + ("; ".join(why) or str((a or {}).get("error"))))
+        j["prompt_id"] = a["prompt_id"]
+        self.bodies[j["id"]] = body
+
     def keep_note(self, j):
         store.write_json(os.path.join(DRAFTS, j["id"], "job.json"), {k: v for k, v in j.items() if k != "frame"})
 
     def fail(self, j, why):
         self.frames.pop(j["id"], None)
-        if j["phase"] == "finish":  # the draft is still good
+        self.parked.pop(j["id"], None)
+        redo = j.pop("redo", None)
+        if redo:  # the animation is as it was before
+            shutil.rmtree(os.path.join(DRAFTS, j["id"], redo["name"]), ignore_errors=True)
+            j.update(status="done", error="" if why == "Stopped." else why)
+        elif j["phase"] == "finish":  # the draft is still good
             j.update(status="review", error=why)
         else:
             j.update(status="failed", error=why)
@@ -225,9 +329,10 @@ class Engine:
             return
         q = await self.get("/queue")
         waiting = {x[1] for x in q["queue_running"] + q["queue_pending"]}
+        self.line = [x[1] for x in q["queue_running"]] + [x[1] for x in sorted(q["queue_pending"], key=lambda x: x[0])]
         for j in live:
             pid = j["prompt_id"]
-            if pid in waiting or j.get("sending"):
+            if pid in waiting or j.get("sending") or j["id"] in self.parked:
                 continue
             if not pid:
                 await self.release(j)
@@ -248,14 +353,20 @@ class Engine:
             if j["phase"] == "anim" and h["status"]["status_str"] == "success" and j.get("film"):
                 place = os.path.join(DRAFTS, j["id"])
                 p = os.path.join(place, "animation.webp")
+                redo, film = j.get("redo"), list(j["film"])
+                if redo:
+                    film[redo["part"] - 1] = redo["name"]
                 j.update(stage=animate.LAST[0], step=list(animate.LAST[1:]), part=0)
                 try:
-                    await asyncio.get_running_loop().run_in_executor(None, lambda: timing.finish(place, j["film"], p, j["rate"], 92 if j.get("quality") == "quick" else 98))
+                    await asyncio.get_running_loop().run_in_executor(None, lambda: timing.finish(place, film, p, j["rate"], 92 if j.get("quality") == "quick" else 98))
                 except (OSError, ValueError) as e:
                     self.fail(j, str(e))
                     continue
-                for x in j["film"]:  # only needed until here, and large
-                    shutil.rmtree(os.path.join(place, x), ignore_errors=True)
+                if redo:  # the drawings stay until the animation is saved, so that one movement can be made again
+                    shutil.rmtree(os.path.join(place, j["film"][redo["part"] - 1]), ignore_errors=True)
+                    lines = j["prompt"].split("\n")
+                    lines[redo["part"] - 1], j["seeds"][redo["part"] - 1] = redo["line"], redo["seed"]
+                    j.update(film=film, prompt="\n".join(lines))
                 for n, size in enumerate(animate.COPIES, 1):  # so it plays at once
                     await asyncio.get_running_loop().run_in_executor(None, animate.strip, p, size)
                     j["part"] = round(n / len(animate.COPIES), 2)
@@ -263,6 +374,8 @@ class Engine:
                     continue
                 self.frames.pop(j["id"], None)
                 j.update(status="done", file=os.path.basename(p), error=None, rev=(j.get("rev") or 0) + 1, took=round(time.time() - j["began"]) if j.get("began") else None)
+                self.took(j)
+                j.pop("redo", None)
                 self.keep_note(j)
                 continue
             files = h["outputs"].get("70" if j["phase"] == "draft" else "37", {}).get("images") or []
@@ -292,7 +405,12 @@ class Engine:
                 warn = "" if j.get("kind") == "wall" or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
                 self.frames.pop(j["id"], None)
                 j.update(status=done, warn=warn, error=None, took=round(time.time() - j["began"]) if j.get("began") else None)
+                self.took(j)
+                if done == "done" and j.get("auto") and warn:  # worth a look before it takes a place in the library
+                    j.pop("auto")
                 self.keep_note(j)
+                if done == "done" and j.get("auto"):
+                    asyncio.create_task(self.kept(j))
             else:
                 e = next((m[1].get("exception_message") for m in h["status"]["messages"] if m[0] == "execution_error"), None)
                 stopped = any(m[0] == "execution_interrupted" for m in h["status"]["messages"])
@@ -514,11 +632,13 @@ class Engine:
         j["phase"] = phase
         extra = {"preview_method": "taesd" if store.settings()["preview"] else "none"}
         graph = await asyncio.get_running_loop().run_in_executor(None, self.build, j)
-        code, a = await self.post("/prompt", {"prompt": graph, "client_id": self.client, "extra_data": extra, "front": again or front})
-        if code != 200:
-            why = [x["message"] + " " + x["details"] for n in (a or {}).get("node_errors", {}).values() for x in n["errors"]]
-            raise store.Problem("The engine refused this character: " + ("; ".join(why) or str((a or {}).get("error"))))
-        j.update(prompt_id=a["prompt_id"], status="waiting", stage="Waiting", step=None, part=0, error=None, began=None, warn="")
+        body = {"prompt": graph, "client_id": self.client, "extra_data": extra, "front": again or front}
+        if self.paused and not again and not front:
+            self.bodies[j["id"]] = self.parked[j["id"]] = body
+            j["prompt_id"] = None
+        else:
+            await self.hand(j, body)
+        j.update(status="waiting", stage="Waiting", step=None, part=0, error=None, began=None, warn="")
 
     async def generate(self, r):
         """r: old (sticker to replace), or theme + label, or theme + labels (a batch from the list);
@@ -630,6 +750,8 @@ class Engine:
                  "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
                  "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene,
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
+            if old and r.get("auto") in ("new", "replace"):  # goes into the library by itself
+                j["auto"] = r["auto"]
             if follow != face.OFF:
                 if j["title"] not in of:
                     src = await asyncio.get_running_loop().run_in_executor(None, face.source, j["title"], old)
@@ -714,6 +836,52 @@ class Engine:
             made.append(j["id"])
         return made
 
+    @staticmethod
+    def may_redo(j):
+        """Are the drawings of every movement still here?"""
+        return j.get("kind") == "anim" and j["status"] == "done" and bool(j.get("film")) and bool(j.get("seeds")) and all(os.path.isfile(os.path.join(DRAFTS, j["id"], x, "length.txt")) for x in j["film"])
+
+    @staticmethod
+    def may_follow(j):
+        """Can a better version be made from this one?"""
+        return Engine.may_redo(j) and bool(j.get("lay")) and j.get("quality") != "best" and all(os.path.isdir(os.path.join(DRAFTS, j["id"], x, "raw")) for x in j["film"])
+
+    async def redo(self, j, r):
+        """Makes one movement of an animation again, with another seed. r: part (from 1), text (other words, if wanted)"""
+        self.need_ready()
+        if not self.may_redo(j):
+            raise store.Problem("The drawings of this animation are not here any more. Use Animate again.")
+        lines, k = j["prompt"].split("\n"), int(r.get("part") or 1)
+        if not 1 <= k <= len(lines):
+            raise store.Problem("Choose one of the movements.")
+        text = animate.parts(r.get("text") or lines[k - 1])
+        if len(text) != 1:
+            raise store.Problem("Write one movement, on one line.")
+        j["redo"] = {"part": k, "line": text[0], "seed": random.randrange(1, 2 ** 48), "name": f"part_{k}_{uuid.uuid4().hex[:6]}"}
+        try:
+            await self.send(j, "anim")
+        except BaseException:
+            j.pop("redo", None)
+            raise
+
+    async def better(self, j, quality):
+        """The same animation in a better quality. It follows the drawings of this one, so the movement stays. The first one stays too."""
+        self.need_ready()
+        if not self.may_follow(j) or quality not in ("high", "best") or quality == j.get("quality"):
+            raise store.Problem("A better version can't be made from this one. Use Animate again.")
+        animate.picture(j["old"])
+        new = {**{k: j[k] for k in ("kind", "adds", "library", "old", "sheet", "theme", "rating", "title", "stem", "prompt", "common", "negative", "mode", "model", "seconds", "rate", "pace", "loop", "seed")},
+               "id": uuid.uuid4().hex[:12], "batch": uuid.uuid4().hex[:8], "quality": quality, "follow": j["lay"], "made": time.time()}
+        a, b = os.path.join(DRAFTS, j["id"]), os.path.join(DRAFTS, new["id"])
+
+        def copy_():
+            for k, x in enumerate(j["film"], 1):
+                shutil.copytree(os.path.join(a, x, "raw"), os.path.join(b, f"follow_{k}"))
+        await asyncio.get_running_loop().run_in_executor(None, copy_)
+        await self.send(new, "anim")
+        self.jobs[new["id"]] = new
+        return new["id"]
+
     async def wallpaper(self, r):
         """r: files, width, height, scene, light, shot, count, seed, review. One wallpaper for each picture and number."""
         self.need_ready()
@@ -769,6 +937,7 @@ class Engine:
             raise store.Problem("This character is still being made.")
         if j.get("kind") == "anim":
             j["seed"] = random.randrange(1, 2 ** 48)
+            j.pop("follow", None)  # another movement
             return await self.send(j, "anim")
         if prompt is not None and prompt.strip() != j["prompt"].strip():
             full, neg = wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
@@ -801,6 +970,8 @@ class Engine:
             else:
                 await self.post("/queue", {"delete": [pid]})
             j["seed"] = random.randrange(1, 2 ** 48)
+            if j.get("redo"):
+                j["redo"]["seed"] = j["seed"]
             new = j.get("face_new")
             if new and j.get("stage") == "Face first" and not any(x is not j and x["status"] in LIVE and x.get("face_new") == new for x in self.jobs.values()):
                 j["face_new"] = {**new, "seed": random.randrange(1, 2 ** 48)}  # it was the face that was being drawn
@@ -850,7 +1021,8 @@ class Engine:
     def forget(self, j):
         """Drops a draft this app made. The library is not touched."""
         self.jobs.pop(j["id"], None)
-        self.frames.pop(j["id"], None)
+        for x in (self.frames, self.bodies, self.parked):
+            x.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
         for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
             p = os.path.join(INPUT, j["id"] + end + ".png")

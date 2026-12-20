@@ -20,8 +20,11 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels. Use a picture from your library exactly as it is, and the app draws the scene around it.
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
 - **Repair and edit.** Redraw a hand, change a pose, remove leftover background, erase or paint an area with the magic wand, or crop.
-- **Replace what went wrong.** Select pictures in the library and draw them all again in one go.
-- **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime, clear faces, and playful sequences of up to four movements.
+- **Replace what went wrong.** Press Retry on a picture to draw it again at once, as a new one or in its place. Or select many and draw them all again in one go.
+- **Keep order.** Compare pictures side by side, make your own collections, and bring back pictures you removed.
+- **Plan the work.** See how long the queue takes, change the order, pause, and let long animations run at night.
+- **Keep it safe.** Back up everything to another drive, and update from inside the app.
+- **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime, clear faces, and playful sequences of up to four movements. Try a quick version first, then have the same movement drawn in high quality. Export as MP4 or GIF.
 
 ![Creating a new picture of a character](docs/create.png)
 

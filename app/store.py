@@ -65,7 +65,7 @@ def write_json(path, value):
 def settings():
     s = {"library": os.path.join(HOME, "library"), "prompts": os.path.join(HOME, "prompts"), "wallpapers": os.path.join(HOME, "wallpapers"),
          "model_folders": [], "own_model": "", "loras": [],
-         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
+         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
     s.update(read_json(os.path.join(DATA, "settings.json"), {}))
     for k, own in (("library", os.path.join(HOME, "library")), ("prompts", os.path.join(HOME, "prompts"))):  # folder is gone: use the app's own
         if not os.path.isdir(s[k]):
@@ -328,11 +328,18 @@ def models():
     return sorted(found, key=str.lower)
 
 
-def inside(root, rel):
-    """Full path of a picture, only when it really is inside root."""
+def within(root, rel):
+    """Full path of a file, only when it really is inside root."""
     p = os.path.realpath(os.path.join(root, *str(rel).replace("\\", "/").split("/")))
-    ok = os.path.normcase(p).startswith(os.path.normcase(os.path.realpath(root)) + os.sep)
-    if not ok or not p.lower().endswith((".png", ".webp", ".jpg", ".jpeg")):
+    if not os.path.normcase(p).startswith(os.path.normcase(os.path.realpath(root)) + os.sep):
+        raise Problem("That file is outside its folder.")
+    return p
+
+
+def inside(root, rel):
+    """The same for a picture."""
+    p = within(root, rel)
+    if not p.lower().endswith((".png", ".webp", ".jpg", ".jpeg")):
         raise Problem("That picture is not in the library.")
     return p
 
@@ -495,6 +502,13 @@ def set_rating(rel, rating):
             if os.path.normcase(x) != os.path.normcase(os.path.join(settings()["library"], theme)) and not os.listdir(x):
                 os.rmdir(x)
         new = f"{theme}/{name}/{rating}/{os.path.basename(p)}"
+        moved(rel, new)
+    return new
+
+
+def moved(rel, new):
+    """A picture has another place now, or another one takes its place: chosen faces and clothes, favourites and collections follow."""
+    with lock:
         for saved in (own("faces.json"), own("clothes.json")):
             rows = read_json(saved, {})
             if rel in rows.values():
@@ -502,7 +516,9 @@ def set_rating(rel, rating):
         fav = read_json(own("favourites.json"), {})
         if rel in fav.get("pictures", []):
             write_json(own("favourites.json"), {**fav, "pictures": [new if v == rel else v for v in fav["pictures"]]})
-    return new
+        rows = read_json(own("collections.json"), {})
+        if any(rel in v for v in rows.values()):
+            write_json(own("collections.json"), {k: [new if x == rel else x for x in v] for k, v in rows.items()})
 
 
 def remove(rel):
