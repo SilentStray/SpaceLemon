@@ -110,6 +110,8 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          "Create new version" opens the Create tab with the character, theme, rating and prompt of the picture filled in. Change
          what you like and press Generate. The picture itself stays.
          "Show file" opens the folder in Windows with the picture selected.
+         Find by tags: type booru tags in the tag box, with commas between them. You see the pictures whose prompt has all of
+         them. A minus leaves pictures out: red hair, -glasses.
          Favourites and recent: the star on a character or picture makes it a favourite. The first list above the pictures
          shows only favourites, or what was made or animated lately, newest first.
          Libraries: "New library" makes one with its own pictures, sheets and characters. It starts with no characters,
@@ -129,8 +131,8 @@ Animate  (in the Library, and on finished characters in Create) Makes a short mo
          prompt is written the way AniSora learned them: who is in
          the picture, then the movement step by step, then the hair and clothes, with a fixed camera. Longer animations get more steps. Switch off "Complete my text" to use your text as it is. The prompt is the movement, what the
          rating adds and the clothes of the picture. The result waits in Create. "Save animation" puts it beside the picture as a
-         .webp file with the same name; it moves, exports and goes away with the picture. "Play animations" in the Library
-         switches them on or off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
+         .webp file with the same name; it moves, exports and goes away with the picture. In the Library
+         a small play sign marks them, and they play while the mouse is over the thumbnail. "Play animations" switches that off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
          Bilibili) in engine\ComfyUI\models.
          prompts\animations.txt has the list. Name | what happens. Name [sfw, nsfw] | ... is only offered for those ratings.
          "Save as preset" in the Animate window adds a line for you, with the ratings you tick.

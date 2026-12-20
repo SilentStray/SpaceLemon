@@ -438,6 +438,23 @@ class Shapes(unittest.TestCase):
         self.assertAlmostEqual(q["points"][1][1], .9)
 
 
+class FindByTags(unittest.TestCase):
+    HAVE = {"a": {"long red hair", "glasses", "witch hat"}, "b": {"red hair", "holding bow (weapon)"}, "c": {"blue hair", "glasses", "chat"}}
+
+    def test_find(self):
+        import find
+        with mock.patch.object(find, "index", lambda: self.HAVE):
+            for text, want in {"red hair": "ab", "red_hair, glasses": "a", "red hair, -glasses": "b", "(glasses:1.2)": "ac", "hat": "a", "-hat": "bc", "blu": "c", "blu, glasses": "",
+                               "bow (weapon)": "b", "-gla": "abc", "": "abc", ",": "abc", "nothing": ""}.items():
+                self.assertEqual("".join(find.pictures(text)), want, text)
+            self.assertEqual(find.tags("-gla"), [{"tag": "glasses", "n": 2}])
+            self.assertEqual(find.tags("r"), [])
+
+    def test_plain(self):
+        import find
+        self.assertEqual([find.plain(x) for x in ("(Long_Hair:1.2)", "bow \\(weapon\\)", "((smile))", "1girl")], ["long hair", "bow (weapon)", "smile", "1girl"])
+
+
 class Retry(unittest.TestCase):
     def test_restart(self):
         """The same picture starts again at the front of the queue, and nobody sees it as stopped meanwhile."""

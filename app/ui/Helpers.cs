@@ -257,7 +257,7 @@ static class Pics
 static class Film
 {
     class Reel { public BitmapSource[] pics; public double fps; }
-    class Player { public Image im; public Reel reel; public bool seen; public DateTime since = DateTime.Now; }
+    class Player { public Image im; public Reel reel; public bool seen; public DateTime since = DateTime.Now; public double from = clock.Elapsed.TotalSeconds; }
     static readonly Dictionary<string, Reel> have = new Dictionary<string, Reel>(); static readonly List<string> order = new List<string>(); static readonly List<Player> on = new List<Player>(); static readonly SemaphoreSlim gate = new SemaphoreSlim(2);
     static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew(); static readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(25) };
     static Film() { timer.Tick += (s, e) => Turn(); }
@@ -268,12 +268,26 @@ static class Film
         foreach (var p in on.ToList())
         {
             if (p.im.IsLoaded) p.seen = true; else if (p.seen || (DateTime.Now - p.since).TotalSeconds > 10) { on.Remove(p); continue; }
-            if (!p.im.IsVisible) continue; var now = p.reel.pics[(int)(clock.Elapsed.TotalSeconds * p.reel.fps) % p.reel.pics.Length]; if (p.im.Source != now) p.im.Source = now;
+            if (!p.im.IsVisible) continue; var now = p.reel.pics[(int)((clock.Elapsed.TotalSeconds - p.from) * p.reel.fps) % p.reel.pics.Length]; if (p.im.Source != now) p.im.Source = now;
         }
         if (on.Count == 0) timer.Stop();
     }
     public static void Stop(Image im) { on.RemoveAll(p => p.im == im); wanted.Remove(im); }
     static readonly Dictionary<Image, string> wanted = new Dictionary<Image, string>();
+    /// Plays only while the mouse is over it, from the start, and shows the picture again after that
+    public static void Hover(UIElement over, Image im, string which)
+    {
+        ImageSource still = null;
+        over.MouseEnter += (s, e) => { if (im.Source == null) return; still = im.Source; Play(im, which); };
+        over.MouseLeave += (s, e) => { Stop(im); if (still != null) im.Source = still; still = null; };
+    }
+    /// The small sign on a thumbnail that has an animation
+    public static FrameworkElement Mark()
+    {
+        var sign = Glyph.Of("Play animations", 11); sign.Foreground = U.Brush("lemon"); sign.VerticalAlignment = VerticalAlignment.Center; sign.HorizontalAlignment = HorizontalAlignment.Center;
+        var mark = new Border { Background = new SolidColorBrush(Color.FromArgb(215, 26, 22, 40)), CornerRadius = new CornerRadius(11), Width = 22, Height = 22, Child = sign, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 22), IsHitTestVisible = false };
+        AutomationProperties.SetName(mark, "Has an animation"); return mark;
+    }
     /// which: f=... or job=..., with h= the height or head
     public static async void Play(Image im, string which)
     {
@@ -563,7 +577,7 @@ static class TagHelp
     static (int from, int end, string text) Word(TextBox t)
     {
         int end = t.CaretIndex, from = end; while (from > 0 && t.Text[from - 1] != ',' && t.Text[from - 1] != '\n') from--;
-        while (from < end && " \r({[".IndexOf(t.Text[from]) >= 0) from++;
+        while (from < end && (" \r({[".IndexOf(t.Text[from]) >= 0 || t.Text[from] == '-' && t.Name == "Minus")) from++;  // a minus in front of a tag stays, where it means "without"
         return (from, end, t.Text.Substring(from, end - from));
     }
     static string Short(long n) => n >= 1_000_000 ? (n / 1e6).ToString("0.0", CultureInfo.InvariantCulture) + "M" : n >= 1000 ? n / 1000 + "k" : n.ToString();
@@ -587,7 +601,7 @@ static class TagHelp
         Close(); mute = true;
         try { t.Select(w.from, stop - w.from); t.SelectedText = tag + (comma ? "" : ", "); t.Select(w.from + tag.Length + (comma ? 0 : 2), 0); } finally { mute = false; }
     }
-    public static void Attach(TextBox t)
+    public static void Attach(TextBox t, string from = "/api/tags")
     {
         t.TextChanged += async (s, e) =>
         {
@@ -595,7 +609,7 @@ static class TagHelp
             int mine = ++turn; await Task.Delay(130);
             if (mine != turn) return;
             var w = Word(t); if (w.text.Trim().Length < 2 || t.SelectionLength > 0) { Close(); return; }
-            List<TagRow> found; try { found = await Api.Get<List<TagRow>>("/api/tags?q=" + Api.Enc(w.text)); } catch (Problem) { return; }
+            List<TagRow> found; try { found = await Api.Get<List<TagRow>>(from + "?q=" + Api.Enc(w.text)); } catch (Problem) { return; }
             if (mine != turn || !t.IsKeyboardFocused) return;
             if (found.Count == 0 || found.Count == 1 && found[0].tag == w.text.Trim()) { Close(); return; }
             at = t; list = found; pick = 0; Draw(); pop.PlacementTarget = t; pop.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; pop.VerticalOffset = 3; pop.IsOpen = true;

@@ -21,6 +21,7 @@ import edit  # noqa: E402
 import engine as eng  # noqa: E402
 import export as export_  # noqa: E402
 import face  # noqa: E402
+import find  # noqa: E402
 import heads  # noqa: E402
 import loras  # noqa: E402
 import mix
@@ -357,6 +358,16 @@ async def library_folder(request):
 @routes.get("/api/library")
 async def library(request):
     return web.json_response(await work(store.library))
+
+
+@routes.get("/api/library/find")
+async def find_pictures(request):
+    return web.json_response(await work(find.pictures, request.query.get("tags", "")))
+
+
+@routes.get("/api/library/tags")
+async def library_tags(request):
+    return web.json_response(await work(find.tags, request.query.get("q", "")))
 
 
 @routes.get("/api/prompt")

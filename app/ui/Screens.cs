@@ -6,7 +6,7 @@ using static U;
 partial class Studio
 {
     // ------------------------------------------------------------ choosing from the library
-    string fTheme = "", fRating = "", fName = "", fText = "", fShow = ""; bool fPeople = true; public string open; readonly List<string> picked = new List<string>(); int anchor = -1; string plain(string name) => new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+    string fTheme = "", fRating = "", fName = "", fText = "", fShow = "", fTags = ""; HashSet<string> tagged; int tagTurn; bool fPeople = true; public string open; readonly List<string> picked = new List<string>(); int anchor = -1; string plain(string name) => new string(name.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
     Dictionary<string, LibItem> faces; List<LibItem> facesOf;
     /// The address of a character's headshot, or "" when there is no picture of them yet
     public string Face(string name)
@@ -18,7 +18,7 @@ partial class Studio
     /// Filters and a grid of pictures. rating: only this one, for a sheet; null = the person chooses. library: also a list of characters, and selecting several
     public DockPanel Chooser(string rating, double least, double row, Action<string> click, Func<string> on, out Action refill, bool library = false)
     {
-        var count = Soft(""); ContentControl themes = new ContentControl { Focusable = false }, names = new ContentControl { Focusable = false }, sort = new ContentControl { Focusable = false }, many = new ContentControl { Focusable = false }; List<LibItem> list = null; VGrid grid = null; Dictionary<string, int> sums = null; Action<bool> refresh = null; Action<string> only = null; bool people() => library && fPeople && fName == "";
+        var count = Soft(""); ContentControl themes = new ContentControl { Focusable = false }, names = new ContentControl { Focusable = false }, sort = new ContentControl { Focusable = false }, many = new ContentControl { Focusable = false }; List<LibItem> list = null; VGrid grid = null; Dictionary<string, int> sums = null; Dictionary<string, LibItem> moving = null; Action<bool> refresh = null; Action<string> only = null; bool people() => library && fPeople && fName == "" && tagged == null;
         void mark(int i, bool range)
         {
             var f = list[i].f; if (range && anchor >= 0 && anchor < list.Count) { for (int k = Math.Min(i, anchor); k <= Math.Max(i, anchor); k++) if (!picked.Contains(list[k].f)) picked.Add(list[k].f); } else if (!picked.Remove(f)) picked.Add(f);
@@ -26,7 +26,7 @@ partial class Studio
         }
         grid = new VGrid(least, row, i =>
         {
-            var x = list[i]; bool who = people(), has = library && picked.Contains(x.f); var text = T(who && sums[x.name] > 1 ? $"{x.name} ({sums[x.name]})" : x.name, "text", 12); text.TextWrapping = TextWrapping.NoWrap; text.TextTrimming = TextTrimming.CharacterEllipsis; text.TextAlignment = TextAlignment.Center; text.Margin = new Thickness(0, 4, 0, 0); DockPanel.SetDock(text, Dock.Bottom); var pic = Pics.Show(who ? FaceOf(x) : Thumb(x.f)); if (FilmOf(x) is string film) Film.Play(pic, film + (who ? "&h=head" : "&h=200"));
+            var x = list[i]; bool who = people(), has = library && picked.Contains(x.f); var text = T(who && sums[x.name] > 1 ? $"{x.name} ({sums[x.name]})" : x.name, "text", 12); text.TextWrapping = TextWrapping.NoWrap; text.TextTrimming = TextTrimming.CharacterEllipsis; text.TextAlignment = TextAlignment.Center; text.Margin = new Thickness(0, 4, 0, 0); DockPanel.SetDock(text, Dock.Bottom); var pic = Pics.Show(who ? FaceOf(x) : Thumb(x.f));
             var g = new Grid { Children = { new DockPanel { Children = { text, pic } } } }; CheckBox tick = null;
             if (library) { tick = Tick("", has, v => mark(i, false), "Select. You can also use Ctrl+click, and Shift+click for a row of them"); tick.HorizontalAlignment = HorizontalAlignment.Left; tick.VerticalAlignment = VerticalAlignment.Top; AutomationProperties.SetName(tick, "Select " + x.name); tick.Click += (o, e) => e.Handled = true; g.Children.Add(tick); }
             Button star = null;
@@ -36,6 +36,7 @@ partial class Studio
                 star.Width = 28; star.Height = 26; star.HorizontalAlignment = HorizontalAlignment.Right; star.VerticalAlignment = VerticalAlignment.Top; star.Click += (o, e) => e.Handled = true; if (loved) star.Foreground = ((TextBlock)star.Content).Foreground = Brush("lemon"); else star.Opacity = .45; g.Children.Add(star);
             }
             var b = B(g, () => { if (library && (Keyboard.Modifiers & (ModifierKeys.Control | ModifierKeys.Shift)) != 0) mark(i, (Keyboard.Modifiers & ModifierKeys.Shift) != 0); else click(x.f); }, "card", library ? x.name + ". Double-click to see only this character" : $"{x.name}, {x.theme}, {x.rating}"); AutomationProperties.SetName(b, x.name);
+            LibItem m = who ? moving.TryGetValue(x.name, out var mv) ? mv : null : x; if (m?.anim > 0) g.Children.Add(Film.Mark()); if (FilmOf(m) is string film) Film.Hover(b, pic, film + (who ? "&h=head" : "&h=200"));
             if (has || (who ? on?.Invoke() is string o && Item(o)?.name == x.name : on?.Invoke() == x.f)) b.BorderBrush = Brush("lemon"); if (has) b.Background = Brush("line");
             if (library) b.PreviewMouseLeftButtonDown += (s, e) => { if (e.ClickCount != 2 || tick.IsMouseOver || star.IsMouseOver) return; e.Handled = true; only(x.name); };
             Drag(b, () => "f:" + x.f); return b;
@@ -45,14 +46,14 @@ partial class Studio
             if (!library || !fShow.StartsWith("new")) return 0; if (fShow == "new") return Lib.Count == 0 ? 0 : Lib.Select(x => x.When).OrderByDescending(x => x).Take(100).Last();
             return (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds - 86400 * int.Parse(fShow.Substring(3));
         }
-        IEnumerable<LibItem> scope() { double from = since(); return Lib.Where(x => (!library || fShow != "fav" || x.fav || x.favp) && x.When >= from && (fTheme == "" || x.theme == fTheme) && ((rating ?? fRating) == "" || x.rating == (rating ?? fRating))); }
+        IEnumerable<LibItem> scope() { double from = since(); return Lib.Where(x => (tagged == null || tagged.Contains(x.f)) && (!library || fShow != "fav" || x.fav || x.favp) && x.When >= from && (fTheme == "" || x.theme == fTheme) && ((rating ?? fRating) == "" || x.rating == (rating ?? fRating))); }
         void fill(bool top)
         {
             list = scope().Where(x => (fName == "" || x.name == fName) && (x.name + " " + x.f).IndexOf(fText.Trim(), StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            if (people()) { sums = list.GroupBy(x => x.name).ToDictionary(g => g.Key, g => g.Count()); list = list.GroupBy(x => x.name).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => g.FirstOrDefault(x => x.head) ?? g.OrderByDescending(x => x.t).First()).ToList(); }
+            if (people()) { sums = list.GroupBy(x => x.name).ToDictionary(g => g.Key, g => g.Count()); moving = list.Where(x => x.anim > 0).GroupBy(x => x.name).ToDictionary(g => g.Key, g => g.FirstOrDefault(x => x.head) ?? g.OrderByDescending(x => x.anim).First()); list = list.GroupBy(x => x.name).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => g.FirstOrDefault(x => x.head) ?? g.OrderByDescending(x => x.t).First()).ToList(); }
             if (library && fShow.StartsWith("new")) { var last = scope().GroupBy(x => x.name).ToDictionary(g => g.Key, g => g.Max(x => x.When)); list = (people() ? list.OrderByDescending(x => last[x.name]) : list.OrderByDescending(x => x.When)).ToList(); } // newest first
             count.Text = list.Count == 0 && library && fShow == "fav" && Lib.All(x => !x.fav && !x.favp) ? "No favourites yet" : people() ? Many(list.Count, "character") : Many(list.Count, "picture"); if (top) anchor = -1; picked.RemoveAll(f => Item(f) == null); grid.Set(list.Count, top); if (!library) return;
-            sort.Content = fName != "" ? B("All characters", () => { fName = ""; lists(true); }, "", "Back to the whole list") : B(fPeople ? "Show all pictures" : "Show one per character", () => { fPeople = !fPeople; fill(true); }, "", "Switches between one headshot for each character and all their pictures");
+            sort.Content = fName != "" ? B("All characters", () => { fName = ""; lists(true); }, "", "Back to the whole list") : B(fPeople ? "Show all pictures" : "Show one per character", () => { fPeople = !fPeople; fill(true); }, "", "Switches between one headshot for each character and all their pictures"); if (tagged != null && fName == "") ((Button)sort.Content).IsEnabled = false;
             many.Content = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 8, 8, 0), Child = Bar(Fit(T($"{picked.Count} selected", "text", 14, true), "0000 selected"), B("Put on a character sheet", () => SheetFrom(picked.ToList()), "main"), B("Export", () => ExportCharacters(picked.ToList()), "", "Put the selected pictures in a folder or zip file"), B("Animate", () => AnimateThem(picked.ToList()), "", "Brings the selected characters to life, up to 20 in one go"), B("Add to favourites", () => Love(picked.ToList(), null, true), "", "Marks the selected pictures with a star"), Pick(new[] { ("", "Change rating to...") }.Concat(Same(Ratings)), "", v => { if (v != "") Run(() => Rate(picked.ToList(), v)); }, "Change rating"), B("Select all shown", () => { foreach (var x in list) if (!picked.Contains(x.f)) picked.Add(x.f); fill(false); }), B("Clear selection", () => { picked.Clear(); fill(false); }, "plain")) };
             idle();
         }
@@ -70,14 +71,23 @@ partial class Studio
         {
             themes.Content = Pick(new[] { ("", "All themes") }.Concat(Same(Lib.Select(x => x.theme).Distinct().OrderBy(x => x, StringComparer.Ordinal))), fTheme, v => { fTheme = v; lists(true); }, "Theme"); lists(top);
         }
+        // the pictures with the tags that were typed; null = no tags. The server looks in the prompts
+        async Task look(bool top)
+        {
+            int me = ++tagTurn; if (fTags.Trim(' ', ',', '-') == "") tagged = null; else { var got = new HashSet<string>(await Api.Get<List<string>>("/api/library/find?tags=" + Api.Enc(fTags))); if (me != tagTurn) return; tagged = got; }
+            all(top);
+        }
+        TextBox byTag = new TextBox { Name = "Minus", Text = fTags, Tag = "Tags: red hair, glasses", Width = 210, ToolTip = "Finds pictures by the booru tags they were made with, separated by commas: all of them have to fit. Put a minus in front to leave pictures out, such as: red hair, -glasses" };
+        AutomationProperties.SetName(byTag, "Search tags"); TagHelp.Attach(byTag, "/api/library/tags");
+        byTag.TextChanged += async (s, e) => { fTags = byTag.Text; int me = ++tagTurn; await Task.Delay(250); if (me == tagTurn) Run(() => look(true)); };
         var find = Box(fText, v => { fText = v; fill(true); }, "Search names"); AutomationProperties.SetName(find, "Search names");
         themes.Width = 150; names.Width = 230; find.Width = 150; count.Width = 110; sort.Width = 40; foreach (var x in new[] { themes, names, sort }) x.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         var rates = rating != null ? null : Pick(new[] { ("", "All ratings") }.Concat(Same(AllRatings)), fRating, v => { fRating = v; lists(true); }, "Rating"); if (rates != null) rates.Width = 130;
-        CheckBox play = null; if (library) { play = IconTick("Play animations", "Off: only the pictures are shown", v => Run(async () => { Play = v; await Api.Do("/api/option", new { key = "play", value = v }); Render(); })); play.IsChecked = Play; }
+        CheckBox play = null; if (library) { play = IconTick("Play animations", "On: an animation plays while the mouse is over its thumbnail. Off: only the pictures are shown", v => Run(async () => { Play = v; await Api.Do("/api/option", new { key = "play", value = v }); Render(); })); play.IsChecked = Play; }
         FrameworkElement show = null; ComboBox shows = null;
         if (library) { shows = Pick(new[] { ("", "Everything"), ("fav", "Favourites"), ("new", "Recent: newest 100"), ("new1", "Recent: last 24 hours"), ("new7", "Recent: last 7 days"), ("new30", "Recent: last 30 days") }, fShow, v => { fShow = v; lists(true); }, "Show"); shows.Width = 175; shows.ToolTip = "Favourites, or what was made or animated lately, newest first"; show = shows; }
-        var bar = Bar(show, themes, rates, names, find, library ? sort : null, B("Clear filters", () => { fTheme = fRating = fName = fShow = ""; find.Text = ""; if (shows != null) shows.SelectedIndex = 0; if (rates != null) rates.SelectedIndex = 0; all(true); }, "plain", "Show everything again"), play, count); bar.Margin = new Thickness(0, 0, 0, 6);
-        refresh = fill; only = v => { fName = v; lists(true); }; DockPanel.SetDock(bar, Dock.Top); DockPanel.SetDock(many, Dock.Bottom); refill = () => all(false); all(true);
+        var bar = Bar(show, themes, rates, names, find, byTag, library ? sort : null, B("Clear filters", () => { fTheme = fRating = fName = fShow = ""; find.Text = ""; byTag.Text = ""; tagTurn++; tagged = null; if (shows != null) shows.SelectedIndex = 0; if (rates != null) rates.SelectedIndex = 0; all(true); }, "plain", "Show everything again"), play, count); bar.Margin = new Thickness(0, 0, 0, 6);
+        refresh = fill; only = v => { fName = v; lists(true); }; DockPanel.SetDock(bar, Dock.Top); DockPanel.SetDock(many, Dock.Bottom); refill = () => { if (tagged == null) all(false); else Run(() => look(false)); }; all(true); if (fTags != "") Run(() => look(true));
         return new DockPanel { Children = { bar, many, grid } };
     }
     /// A star for pictures, or for a whole character
