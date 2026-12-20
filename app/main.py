@@ -132,7 +132,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "prompt", "common", "negative", "model", "face_of", "w", "h")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "model", "face_of", "w", "h")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"],
@@ -255,7 +255,7 @@ async def option(request):
 async def setup(request):
     """What the screens need once at the start."""
     s = await work(store.settings)
-    return web.json_response({"ratings": await work(store.ratings), "template": s["template"], "standard": store.TEMPLATE, "theme_template": s["theme_template"], "theme_standard": store.THEME_TEMPLATE,
+    return web.json_response({"ratings": await work(store.ratings), "template": s["template"], "standard": store.TEMPLATE, "theme_template": s["theme_template"], "theme_standard": store.THEME_TEMPLATE, "scenes": await work(wall.scenes),
                               "sizes": [{"name": k, "w": w, "h": h, "note": sheets.cricut_note({"name": k})} for k, (w, h) in sheets.SIZES.items()]})
 
 
@@ -594,6 +594,8 @@ async def keep_job(j, r):
         meta["pose"] = j["pose"]
     if j.get("shape"):
         meta["shape"] = j["shape"]
+    if j.get("scene"):
+        meta["scene"] = j["scene"]
     new = await work(store.add_to_library, E.draft(j), j["stem"], j["theme"], j["rating"], meta)
     await make_head(new)
     if not j["old"] and r.get("replaces"):  # made in Create for a place on a sheet
@@ -663,7 +665,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", "shape") if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", "shape", "scene") if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

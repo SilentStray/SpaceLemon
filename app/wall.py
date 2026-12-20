@@ -159,6 +159,14 @@ def words(p, scene, light, shot):
     return person, common, f"(no humans:1.3), {back}, masterpiece, best quality, amazing quality", ", ".join(x for x in (drop(p["negative"], SCENERY, store.FRAMING), AVOID) if x)
 
 
+def behind(prompt, common, negative, scene):
+    """(prompt, negative) for the engine, for a picture from Create that gets a background instead of a white page."""
+    if not scene:
+        return store.final_prompt(prompt, common, negative)
+    person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, "", "full")
+    return store.final_prompt(person, common, negative)
+
+
 def jobs(r):
     """r: files, width, height, scene (text) or '' for one that fits the theme, light, shot, count. Everything is checked before anything starts."""
     w, h = check(r.get("width"), r.get("height"))

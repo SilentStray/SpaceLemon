@@ -119,10 +119,21 @@ def guides(name, theme, jobs, draft):
     return out
 
 
+def scenic(im):
+    """Does this picture have a background of its own? Not one that is cut out, or that stands on white."""
+    im = im.convert("RGBA")
+    im.thumbnail((400, 400))
+    px = np.asarray(im).astype(int)
+    rim = np.concatenate([px[:3].reshape(-1, 4), px[-3:].reshape(-1, 4), px[:, :3].reshape(-1, 4), px[:, -3:].reshape(-1, 4)])
+    return bool((rim[:, 3] > 250).mean() > .98 and (rim[:, :3].min(-1) < 235).mean() > .5)
+
+
 def picture(path, to):
     """The figure without the head, on white: only the clothes should be copied, not the face."""
     with Image.open(path) as im:
         im = im.convert("RGBA")
+    if scenic(im):  # the background would be copied too; the words for the clothes still count
+        return
     page = Image.new("RGBA", im.size, "white")
     page.alpha_composite(im)
     page = page.convert("RGB")

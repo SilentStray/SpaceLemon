@@ -276,7 +276,7 @@ class Engine:
                             self.fail(j, str(e) or "The engine did not answer. Try again.")
                         continue
                 j["draft" if done == "review" else "file"] = name
-                warn = "" if j.get("kind") == "wall" else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
+                warn = "" if j.get("kind") == "wall" or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
                 self.frames.pop(j["id"], None)
                 j.update(status=done, warn=warn, error=None, took=round(time.time() - j["began"]) if j.get("began") else None)
                 self.keep_note(j)
@@ -288,7 +288,7 @@ class Engine:
     @staticmethod
     def may_retry(j):
         """Only new drawings whose figure can fit: not when running off the picture is allowed, or when the pose itself does."""
-        if j.get("kind") or j["mode"] == "redraw" or store.settings()["crop"]:
+        if j.get("kind") or j["mode"] == "redraw" or j.get("scene") or j.get("crop", store.settings()["crop"]):
             return False
         return not any(q and not (0 <= q[0] <= 1 and 0 <= q[1] <= 1) for q in (j.get("pose") or {}).get("points") or [])
 
@@ -401,8 +401,8 @@ class Engine:
             g["18"]["inputs"]["image"] = ["71", 0]
             for n in ("10", "11", "12", "13", "203"):
                 g.pop(n, None)
-            return g
-        crop = store.settings()["crop"]
+            return self.behind(g, j)
+        crop = j.get("crop", store.settings()["crop"]) and not j.get("scene")
         g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = (j["full"], j["full_negative"]) if crop else store.whole(j["full"], j["full_negative"])
         if j["phase"] == "draft" and j.get("grow"):
             return edit.extended({k: g[k] for k in ("3", "4", "10", "11")}, j)
@@ -433,6 +433,16 @@ class Engine:
             face.put(g, j, INPUT)
             wear.put(g, j, INPUT)
             g["70"] = {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": j["id"] + "/draft"}}
+        return self.behind(g, j)
+
+    @staticmethod
+    def behind(g, j):
+        """A picture with a background is not cut out: the whole page is saved."""
+        if j.get("scene"):
+            if "13" in g:
+                wall.calm(g, "13")
+            if "15" in g:
+                g["37"] = {"class_type": "SaveImage", "inputs": {"images": g.pop("15")["inputs"]["image"], "filename_prefix": f"{j['id']}/{j['stem']}"}}
         return g
 
     @staticmethod
@@ -440,6 +450,11 @@ class Engine:
         """The picked sticker on a white page, as the starting point for redrawing it."""
         with Image.open(store.sticker_path(j["old"])) as im:
             im = im.convert("RGBA")
+        if j.get("scene"):  # with a background it fills the page
+            k = math.sqrt(896 * 1344 / (im.width * im.height))
+            name = j["id"] + ".png"
+            im.convert("RGB").resize(tuple(max(512, round(v * k / 8) * 8) for v in im.size), Image.LANCZOS).save(os.path.join(INPUT, name))
+            return name
         w, h = min(SIZES.values(), key=lambda s: abs(math.log(s[0] / s[1] * im.height / im.width)))
         k = min(w / im.width, h / im.height) * .94
         im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
@@ -554,21 +569,29 @@ class Engine:
                     got = await asyncio.get_running_loop().run_in_executor(None, self.guide, x.replace("_", " "), t)
                     suits[x, t] = got[0]["clothes"] if got else wear.colour(wear.parts(store.choose(todo[i][1]))[0], wear.key(x, t))
                 todo[i] = (todo[i][0], wear.dress(todo[i][1], suits[x, t]), *todo[i][2:])
+        redraw = r.get("mode") == "redraw" and bool(old)
+        # the background: '' none, 'auto' one that fits the theme, otherwise in words. A redrawn picture keeps what it has
+        want_scene, rows = " ".join(str(r.get("scene") or "").split()).strip(" ,"), None
+        if redraw:
+            want_scene = store.prompt_of(old).get("scene") or ""
+        if want_scene == "auto":
+            rows = wall.scenes()
         for (stem, p, c, n), at in zip(todo, where or [(theme, rating)] * len(todo)):
             for v in vary:
                 whole = ", ".join(x for x in (y.strip().strip(",").strip() for y in (p, extra, v)) if x)
                 store.final_prompt(whole, c, n)
                 for i in range(count):  # checks every prompt before anything starts
                     one, all_ = store.choose(whole), store.choose(c)
-                    ready.append((at, i, stem, one, all_, n, *store.final_prompt(one, all_, n)))
-        redraw = r.get("mode") == "redraw" and bool(old)
+                    scene = wall.scene_for(at[0], rows) if rows is not None else want_scene
+                    scene = store.choose(scene) if scene else ""
+                    ready.append((at, i, stem, one, all_, n, scene, *wall.behind(one, all_, n, scene)))
         stands = [None] if redraw else [pose.check(x) for x in r.get("poses") or [r.get("pose")]]  # a redrawn picture keeps the pose it has
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else None
         follow = face.level(r.get("face"))
         of = {}  # title -> the picture whose face is followed
         review, batch, made = r.get("review", store.settings()["review"]), uuid.uuid4().hex[:8], []
         stops = self.stops
-        for k, ((theme, rating), i, stem, p, c, n, full, neg) in enumerate(ready):
+        for k, ((theme, rating), i, stem, p, c, n, scene, full, neg) in enumerate(ready):
             if self.stops != stops:  # "Stop all" was pressed meanwhile
                 break
             if i == 0:
@@ -576,6 +599,7 @@ class Engine:
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n,
                  "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
+                 "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene,
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             if follow != face.OFF:
                 if j["title"] not in of:
@@ -623,7 +647,8 @@ class Engine:
         if model not in store.models():
             raise store.Problem(f"The model {model} was not found. Choose another one in Advanced.")
         text = str(r.get("prompt") or "").strip() or str(r.get("fallback") or "").strip() or "clean details"
-        full, neg = store.final_prompt(text, edit.COMMON, edit.NEGATIVE)
+        plain = not await asyncio.get_running_loop().run_in_executor(None, lambda: wear.scenic(edit.picture(r.get("image"))))
+        full, neg = store.final_prompt(text, edit.COMMON if plain else wall.drop(edit.COMMON, wall.PLAIN), edit.NEGATIVE)
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else random.randrange(1, 2 ** 48)
         made, loop = [], asyncio.get_running_loop()
         im, marked = await loop.run_in_executor(None, lambda: (edit.picture(r.get("image")), edit.picture(r.get("mask"))))
@@ -715,7 +740,7 @@ class Engine:
             j["seed"] = random.randrange(1, 2 ** 48)
             return await self.send(j, "anim")
         if prompt is not None and prompt.strip() != j["prompt"].strip():
-            full, neg = store.final_prompt(prompt, j["common"], j["negative"])
+            full, neg = wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("face_new"):
                 draw = face.first(prompt, j["face_new"]["seed"])

@@ -438,6 +438,40 @@ class Shapes(unittest.TestCase):
         self.assertAlmostEqual(q["points"][1][1], .9)
 
 
+class Backgrounds(unittest.TestCase):
+    P, C, N = "red hair, coat, boots", "1girl, solo, adult woman, (white background, simple background:1.2), {prompt}, masterpiece", "scenery, blurry"
+
+    def test_prompt(self):
+        """The background takes the place of the white page; without one nothing changes."""
+        import store
+        import wall
+        full, neg = wall.behind(self.P, self.C, self.N, "beach, palm tree")
+        self.assertIn("beach, palm tree", full)
+        self.assertIn("red hair", full)
+        self.assertNotIn("white background", full)
+        self.assertNotIn("scenery,", neg)
+        self.assertEqual(wall.behind(self.P, self.C, self.N, ""), store.final_prompt(self.P, self.C, self.N))
+        with self.assertRaises(store.Problem):
+            wall.behind(self.P, self.C, self.N, "teenager in a park")
+
+    def test_saved_whole_and_never_cropped(self):
+        import engine
+        j = {"id": "a", "stem": "x", "mode": "new", "scene": "beach", "crop": True, "page": [896, 1344]}
+        self.assertFalse(engine.Engine.may_retry(j))
+        g = engine.Engine.behind({"13": {"inputs": {"model": ["3", 0], "cfg": 5.5}}, "15": {"inputs": {"image": ["29", 0]}}, "37": {}}, j)
+        self.assertNotIn("15", g)
+        self.assertEqual((g["37"]["class_type"], g["37"]["inputs"]["images"]), ("SaveImage", ["29", 0]))
+        self.assertTrue(engine.Engine.may_retry({"mode": "new", "scene": "", "crop": False}))
+        self.assertFalse(engine.Engine.may_retry({"mode": "new", "scene": "", "crop": True}))
+
+    def test_scenic(self):
+        import wear
+        from PIL import Image
+        self.assertTrue(wear.scenic(Image.new("RGB", (300, 400), (40, 90, 160))))
+        self.assertFalse(wear.scenic(Image.new("RGB", (300, 400), "white")))
+        self.assertFalse(wear.scenic(Image.new("RGBA", (300, 400), (40, 90, 160, 0))))
+
+
 class AnimationPrompts(unittest.TestCase):
     LOOK = "orange hair, ponytail, holding a lantern, standing, red coat, white shirt, boots"
 

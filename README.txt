@@ -81,6 +81,13 @@ Create   Make new characters, one or several at once. They go into the library w
          next one becomes the guide.
          "Stop all" stops everything that is being made or waiting. "Discard all" throws away the drafts and finished pictures
          you did not save. The library is not touched by either.
+         Background: "None" cuts the character out, for sheets and stickers. "Fits the theme", one from the list, or your own
+         words draws the character in a complete scene, and the picture is saved whole. The list is backgrounds.txt in the
+         prompts folder. For exact screen sizes, use Wallpaper.
+         Allow cropping: keeps a character that runs off the picture, with a straight edge on that side. The draft says so.
+         Switched off, the app adds "full body, wide shot, very wide shot" to every prompt, leaves out words that ask for less
+         (upper body, close-up, portrait), and completes or redraws a character that is still cut off. With a background it
+         is always off, and the app cannot check whether something is cut off, so look at the draft.
          Shape: Automatic follows the pose. Portrait and Landscape make every new picture upright or wide. Landscape suits lying,
          sitting and wide poses. "Several" has it under More options.
          A character that is cut off a little gets the missing part added, and the rest of the picture stays as it is. If more
@@ -148,10 +155,6 @@ Folders (top): opens the folders for models, LoRAs and detector files. Press the
 
 Review drafts (top): stops after the first drawing. Press Finish to enlarge, detail and cut it out, or Regenerate to draw
          it again. In a batch, tick the drafts to draw again. Switch it off to go straight to the finished character.
-Allow cropping (top): keeps a character that runs off the picture instead of drawing it again. The character then gets a
-         straight edge on that side. The draft says so.
-         Switched off: the app adds "full body, wide shot, very wide shot" to every prompt, leaves out words that ask for less
-         (upper body, close-up, portrait), and completes or redraws a character that is still cut off.
 Live preview (top): shows the picture while it is being made.
 
 Where things are

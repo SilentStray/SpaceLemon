@@ -7,7 +7,7 @@ class Problem : Exception { public Problem(string t) : base(t) { } }
 // What the app sends and receives. The names are those of the Python side.
 public class Page { public string name; public double w, h; public Page Copy() => new Page { name = name, w = w, h = h }; }
 public class SizeRow { public string name, note; public double w, h; }
-public class Setup { public List<string> ratings; public string template, standard, theme_template, theme_standard; public List<SizeRow> sizes; }
+public class Setup { public List<string> ratings; public string template, standard, theme_template, theme_standard; public List<Scene> scenes; public List<SizeRow> sizes; }
 public class PackRow { public string name; public int files, prompts, there; public bool @new; }
 public class Pack { public List<PackRow> ratings; public int left; public List<string> choices; }
 public class Packed { public List<string> ratings; public int files, prompts, left; }
@@ -19,14 +19,14 @@ public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape, scene;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
     public Pose pose; public bool own_face, held; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
 public class State { public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public string prompt, common, negative, source, model, shape; public long? seed; public Pose pose; }
+public class PromptInfo { public string prompt, common, negative, source, model, shape, scene; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; }
 public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
@@ -390,7 +390,7 @@ static class U
     /// A label with its control beside it, for a tidy list of options
     public static FrameworkElement Line(string label, FrameworkElement e, string tip = null)
     {
-        var g = new Grid { MinHeight = 34 }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+        var g = new Grid { MinHeight = 34 }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(98) }); g.ColumnDefinitions.Add(new ColumnDefinition());
         var t = Label(label, tip); t.VerticalAlignment = VerticalAlignment.Center; e.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(e, 1); g.Children.Add(t); g.Children.Add(e); return g;
     }
     public static FrameworkElement Field(string label, FrameworkElement e, string tip = null) { AutomationProperties.SetName(e is DockPanel d ? d.Children[d.Children.Count - 1] : e, label); return Col(3, Label(label, tip), e); }
