@@ -7,28 +7,27 @@ class Problem : Exception { public Problem(string t) : base(t) { } }
 // What the app sends and receives. The names are those of the Python side.
 public class Page { public string name; public double w, h; public Page Copy() => new Page { name = name, w = w, h = h }; }
 public class SizeRow { public string name, note; public double w, h; }
-public class Setup { public List<string> ratings; public string template, standard, theme_template, theme_standard; public List<SizeRow> sizes; }
+public class Setup { public List<string> ratings; public string template, standard, theme_template, theme_standard, template_man, standard_man; public List<Scene> scenes; public List<SizeRow> sizes; }
 public class PackRow { public string name; public int files, prompts, there; public bool @new; }
 public class Pack { public List<PackRow> ratings; public int left; public List<string> choices; }
 public class Packed { public List<string> ratings; public int files, prompts, left; }
 public class AnimRow { public string name, prompt; public List<string> ratings; }
-public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; public string reader; }
-public class Wrote { public string prompt, saw, end, caption; }
+public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; }
 public class StripInfo { public string key; public int n, cols, w, h; public double fps; }
 public class LibItem { public string f, name, rating, theme; public double t, anim; public bool head, face, fav, favp; public double When => Math.Max(t, anim); }
 public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape, scene;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
-    public Pose pose; public bool own_face, held; public bool Live => status == "waiting" || status == "working";
+    public Pose pose; public bool own_face, held, retry; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
 public class State { public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public string prompt, common, negative, source, model, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
-public class Person { public string name, theme, job; }
+public class PromptInfo { public string prompt, common, negative, source, model, shape, scene, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
+public class Person { public string name, theme, job; public bool man; }
 public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label, skin_tone, undertone, bust_size; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated { public List<Moved> moved; public List<string> left; }
@@ -151,6 +150,7 @@ static class Glyph
         Tell("Show folder", "Opens the folder of this library in Windows");
         Tell("New library", "Makes a library with its own pictures, sheets and characters, and opens it");
         Tell("Stop", "Stops making this one");
+        Tell("Retry", "Does the preview look wrong? Stops this one and starts it again at once, with a new seed");
         Tell("Animate", "Brings the character to life: a short animation");
         Tell("Engine is starting", "The engine that draws is starting. This takes about half a minute");
         Tell("Save animation", "Keeps the animation beside its picture, so it plays in the library");
@@ -163,7 +163,7 @@ static class Glyph
         Tell("Generate new version", "Draws this character again with this prompt");
         Tell("Show old", "Hold it down to see the old picture");
         Add("E734", "Add to favourites"); Add("E735", "Remove from favourites");
-        Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from library", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
+        Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from library", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
         Add("E711", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
         Add("E8B1", "Another", "Random", "Random names", "Pick at random"); Add("E838", "Open folder", "Show folder", "Prompts folder", "Folders"); Add("E713", "Manage libraries"); Add("E710", "Add", "New library", "New sheet", "Add page", "Add detailer", "Create new version");
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");
@@ -257,7 +257,7 @@ static class Pics
 static class Film
 {
     class Reel { public BitmapSource[] pics; public double fps; }
-    class Player { public Image im; public Reel reel; public bool seen; public DateTime since = DateTime.Now; }
+    class Player { public Image im; public Reel reel; public bool seen; public DateTime since = DateTime.Now; public double from = clock.Elapsed.TotalSeconds; }
     static readonly Dictionary<string, Reel> have = new Dictionary<string, Reel>(); static readonly List<string> order = new List<string>(); static readonly List<Player> on = new List<Player>(); static readonly SemaphoreSlim gate = new SemaphoreSlim(2);
     static readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew(); static readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(25) };
     static Film() { timer.Tick += (s, e) => Turn(); }
@@ -268,12 +268,26 @@ static class Film
         foreach (var p in on.ToList())
         {
             if (p.im.IsLoaded) p.seen = true; else if (p.seen || (DateTime.Now - p.since).TotalSeconds > 10) { on.Remove(p); continue; }
-            if (!p.im.IsVisible) continue; var now = p.reel.pics[(int)(clock.Elapsed.TotalSeconds * p.reel.fps) % p.reel.pics.Length]; if (p.im.Source != now) p.im.Source = now;
+            if (!p.im.IsVisible) continue; var now = p.reel.pics[(int)((clock.Elapsed.TotalSeconds - p.from) * p.reel.fps) % p.reel.pics.Length]; if (p.im.Source != now) p.im.Source = now;
         }
         if (on.Count == 0) timer.Stop();
     }
     public static void Stop(Image im) { on.RemoveAll(p => p.im == im); wanted.Remove(im); }
     static readonly Dictionary<Image, string> wanted = new Dictionary<Image, string>();
+    /// Plays only while the mouse is over it, from the start, and shows the picture again after that
+    public static void Hover(UIElement over, Image im, string which)
+    {
+        ImageSource still = null;
+        over.MouseEnter += (s, e) => { if (im.Source == null) return; still = im.Source; Play(im, which); };
+        over.MouseLeave += (s, e) => { Stop(im); if (still != null) im.Source = still; still = null; };
+    }
+    /// The small sign on a thumbnail that has an animation
+    public static FrameworkElement Mark()
+    {
+        var sign = Glyph.Of("Play animations", 11); sign.Foreground = U.Brush("lemon"); sign.VerticalAlignment = VerticalAlignment.Center; sign.HorizontalAlignment = HorizontalAlignment.Center;
+        var mark = new Border { Background = new SolidColorBrush(Color.FromArgb(215, 26, 22, 40)), CornerRadius = new CornerRadius(11), Width = 22, Height = 22, Child = sign, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 22), IsHitTestVisible = false };
+        AutomationProperties.SetName(mark, "Has an animation"); return mark;
+    }
     /// which: f=... or job=..., with h= the height or head
     public static async void Play(Image im, string which)
     {
@@ -391,7 +405,7 @@ static class U
     /// A label with its control beside it, for a tidy list of options
     public static FrameworkElement Line(string label, FrameworkElement e, string tip = null)
     {
-        var g = new Grid { MinHeight = 34 }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) }); g.ColumnDefinitions.Add(new ColumnDefinition());
+        var g = new Grid { MinHeight = 34 }; g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(98) }); g.ColumnDefinitions.Add(new ColumnDefinition());
         var t = Label(label, tip); t.VerticalAlignment = VerticalAlignment.Center; e.VerticalAlignment = VerticalAlignment.Center; Grid.SetColumn(e, 1); g.Children.Add(t); g.Children.Add(e); return g;
     }
     public static FrameworkElement Field(string label, FrameworkElement e, string tip = null) { AutomationProperties.SetName(e is DockPanel d ? d.Children[d.Children.Count - 1] : e, label); return Col(3, Label(label, tip), e); }
@@ -563,7 +577,7 @@ static class TagHelp
     static (int from, int end, string text) Word(TextBox t)
     {
         int end = t.CaretIndex, from = end; while (from > 0 && t.Text[from - 1] != ',' && t.Text[from - 1] != '\n') from--;
-        while (from < end && " \r({[".IndexOf(t.Text[from]) >= 0) from++;
+        while (from < end && (" \r({[".IndexOf(t.Text[from]) >= 0 || t.Text[from] == '-' && t.Name == "Minus")) from++;  // a minus in front of a tag stays, where it means "without"
         return (from, end, t.Text.Substring(from, end - from));
     }
     static string Short(long n) => n >= 1_000_000 ? (n / 1e6).ToString("0.0", CultureInfo.InvariantCulture) + "M" : n >= 1000 ? n / 1000 + "k" : n.ToString();
@@ -587,7 +601,7 @@ static class TagHelp
         Close(); mute = true;
         try { t.Select(w.from, stop - w.from); t.SelectedText = tag + (comma ? "" : ", "); t.Select(w.from + tag.Length + (comma ? 0 : 2), 0); } finally { mute = false; }
     }
-    public static void Attach(TextBox t)
+    public static void Attach(TextBox t, string from = "/api/tags")
     {
         t.TextChanged += async (s, e) =>
         {
@@ -595,7 +609,7 @@ static class TagHelp
             int mine = ++turn; await Task.Delay(130);
             if (mine != turn) return;
             var w = Word(t); if (w.text.Trim().Length < 2 || t.SelectionLength > 0) { Close(); return; }
-            List<TagRow> found; try { found = await Api.Get<List<TagRow>>("/api/tags?q=" + Api.Enc(w.text)); } catch (Problem) { return; }
+            List<TagRow> found; try { found = await Api.Get<List<TagRow>>(from + "?q=" + Api.Enc(w.text)); } catch (Problem) { return; }
             if (mine != turn || !t.IsKeyboardFocused) return;
             if (found.Count == 0 || found.Count == 1 && found[0].tag == w.text.Trim()) { Close(); return; }
             at = t; list = found; pick = 0; Draw(); pop.PlacementTarget = t; pop.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; pop.VerticalOffset = 3; pop.IsOpen = true;

@@ -1,0 +1,10 @@
+# Outfits, expressions and poses of feudal_japan for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Takeshi Morikawa | samurai, serious, standing, hand on sheathed katana, black and red samurai armor, black hakama
+Hayato Kurosawa | ninja, serious, crouching, holding kunai, black ninja outfit, grey scarf, arm guards, tabi
+Daichi Yamabuki | ronin, light smile, walking, straw hat, blue kimono, grey hakama, sandals
+Shinji Takemura | tea merchant, gentle smile, holding tea cup, green kimono, brown haori, white tabi
+Takeshi Morikawa | sword trainer, determined, holding wooden sword, topless male, sarashi, white headband, black hakama, sandals
+Shinji Takemura | festival drummer, grin, holding drumsticks, blue happi coat, white headband, white pants, white tabi

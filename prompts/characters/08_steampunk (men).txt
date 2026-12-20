@@ -1,0 +1,7 @@
+# The men of steampunk: who they are and how they look, without clothes or pose.
+# Name, job | look. The look of a man has adult man in it
+
+--- CHARACTERS ---
+Cedric Cogsworth, inventor | adult man, male focus, blonde hair, medium hair, hair slicked back, brown eyes, dark skin, goatee, athletic, glasses
+Edmund Brassfield, airship captain | adult man, male focus, black hair, short hair, undercut, blue eyes, tan, mustache, toned male, scar on cheek
+Tobias Gearheart, mechanic | adult man, male focus, black hair, short hair, undercut, purple eyes, tan, stubble, muscular male, broad shoulders

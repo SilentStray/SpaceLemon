@@ -1,0 +1,9 @@
+# Outfits, expressions and poses of circus for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Otto Ringwald | circus ringmaster, confident smile, spread arms, red tailcoat, black top hat, white trousers, black boots
+Anton Highwire | circus acrobat, light smile, standing on one leg, outstretched arms, blue and gold bodysuit, wristbands
+Felix Jesterling | circus juggler, laughing, juggling, striped shirt, yellow suspenders, green trousers, bowler hat
+Anton Highwire | circus strongman, confident smile, flexing, topless male, red and white striped pants, wide belt, gold wristbands, black boots
+Felix Jesterling | circus clown, happy, holding balloon, oversized yellow coat, red bow tie, green striped pants, small top hat, red shoes

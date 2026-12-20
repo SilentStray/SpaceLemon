@@ -37,6 +37,7 @@ jobs:
       - id: look
         run: |
           v=$(tr -d ' \r\n' < VERSION)
+          grep -qF "SpaceLemon-Studio-$v.zip" RELEASE_NOTES.md || { echo "RELEASE_NOTES.md is not about version $v"; exit 1; }
           [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "VERSION must look like 1.2.3"; exit 1; }
           e=$(python tools/get_engine.py --version)
           there() { gh release view "$1" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null | grep -q "$2" && echo no || echo yes; }
@@ -105,8 +106,7 @@ jobs:
       - name: Publish it
         shell: bash
         run: |
-          gh release create "v$VERSION" "SpaceLemon-Studio-$VERSION.zip" --target "$GITHUB_SHA" --latest --title "SpaceLemon Studio $VERSION" --generate-notes \
-            --notes "Download **SpaceLemon-Studio-$VERSION.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first."
+          gh release create "v$VERSION" "SpaceLemon-Studio-$VERSION.zip" --target "$GITHUB_SHA" --latest --title "SpaceLemon Studio $VERSION" --notes-file RELEASE_NOTES.md
 
   retire:
     name: Delete replaced versions

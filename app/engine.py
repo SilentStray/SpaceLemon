@@ -35,18 +35,43 @@ INPUT = os.path.join(store.DATA, "input")
 USER = os.path.join(store.DATA, "engine_user")
 GRAPH = store.read_json(os.path.join(os.path.dirname(os.path.abspath(__file__)), "graph.json"), {})
 SIZES = {"portrait tall": (896, 1344), "portrait": (960, 1280), "portrait roomy": (1152, 1280), "landscape": (1280, 960), "landscape roomy": (1280, 1152)}
+PAGE = {"portrait": (896, 1344), "landscape": (1344, 896)}  # the shapes that can be chosen; anything else follows the pose
 STAGE = {"3": "Loading the model", "212": "Face first", "13": "Drawing", "18": "Enlarging", "25": "Face", "27": "Eyes", "29": "Hands", "72": "Adding detail", "73": "Adding detail", "76": "Enlarging", "77": "Saving", "15": "Cutting out", "37": "Saving", "70": "Saving"}
 LIVE = ("waiting", "working")
+TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
+SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
+LITTLE = .2       # a figure that touches the edge over less than this part of the short side is only a little cut off: the missing strip is drawn
+MOST = 1_900_000  # pixels. On a larger page the model starts to draw people twice
+
+
+def larger(w, h, n):
+    """The page for try n: the same shape, a little more room."""
+    k = max(1, min(1 + n / 14, math.sqrt(MOST / (w * h))))
+    return round(w * k / 8) * 8, round(h * k / 8) * 8
+
+
+def other_shape(w, h, sides):
+    """The next shape with more room where the figure was cut off: a taller or a wider page."""
+    up, across = bool({"top", "bottom"} & set(sides)), bool({"left", "right"} & set(sides))
+    row = sorted(SIZES.values(), key=lambda s: s[0] / s[1])
+    more = [s for s in row if (s[0] / s[1] < w / h / 1.08 if up else s[0] / s[1] > w / h * 1.08)]
+    return (w, h) if up == across or not more else more[-1] if up else more[0]
 
 
 def cut_off(im):
     """The sides where a draft on a white page runs out of the picture."""
+    return list(cut_sides(im))
+
+
+def cut_sides(im):
+    """The same, with how much of each side is touched."""
     px = np.asarray(im.convert("RGB")).astype(int)
     rim = {"top": px[:3], "bottom": px[-3:], "left": px[:, :3].swapaxes(0, 1), "right": px[:, -3:].swapaxes(0, 1)}
     back = np.median(np.concatenate([v.reshape(-1, 3) for v in rim.values()]), axis=0)
     if back.min() < 200:
-        return []
-    return [k for k, v in rim.items() if (np.abs(v - back).max(-1) > 36).all(0).sum() >= max(8, v.shape[1] * .012)]
+        return {}
+    off = {k: (int((np.abs(v - back).max(-1) > 36).all(0).sum()), v.shape[1]) for k, v in rim.items()}
+    return {k: n / size for k, (n, size) in off.items() if n >= max(8, size * .012)}
 
 
 def look_over(path, draft=False):
@@ -91,8 +116,6 @@ class Engine:
         with open(paths, "w", encoding="utf8") as f:
             for i, d in enumerate(x for x in store.settings()["model_folders"] if os.path.isdir(x)):
                 f.write(f"more_{i}:\n    checkpoints: '{d}'\n")
-            for i, d in enumerate(loras.folders()[1:]):
-                f.write(f"lora_{i}:\n    loras: '{d}'\n")
         root = os.path.realpath(os.path.join(store.HOME, "engine"))
         cmd = [os.path.join(root, "python", "python.exe"), "-s", os.path.join(root, "ComfyUI", "main.py"), "--port", str(PORT),
                "--offline", "--disable-auto-launch", "--disable-metadata", "--disable-dynamic-vram", "--use-sage-attention",
@@ -162,6 +185,8 @@ class Engine:
                                     continue
                                 j["part"] = 0
                                 j["stage"] = step[0] if step else STAGE.get(str(d["node"]), j.get("stage") or "Preparing")
+                                if j["phase"] == "draft" and str(d["node"]) == "13" and (j.get("grow") or j.get("try")):
+                                    j["stage"] = "Cut off a little, adding the rest" if j.get("grow") else f"Cut off, drawing again ({j['try']} of {self.tries(j)})"
                                 j["step"] = step[1:] if step else None
                             elif j and e["type"] == "progress":
                                 if not (j["phase"] == "anim" and j.get("step") and not j["step"][0]):  # the first step is many small ones
@@ -199,13 +224,13 @@ class Engine:
         waiting = {x[1] for x in q["queue_running"] + q["queue_pending"]}
         for j in live:
             pid = j["prompt_id"]
-            if pid in waiting:
+            if pid in waiting or j.get("sending"):
                 continue
             if not pid:
                 await self.release(j)
                 continue
             h = (await self.get("/history/" + pid)).get(pid)
-            if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid:
+            if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid or j.get("sending"):
                 continue
             if not h:
                 self.fail(j, "The engine lost this character. Try again.")
@@ -219,13 +244,6 @@ class Engine:
                     continue
             if j["phase"] == "anim" and h["status"]["status_str"] == "success" and h["outputs"].get("37", {}).get("animation"):
                 p = os.path.join(DRAFTS, j["id"], h["outputs"]["37"]["animation"][0])
-                wrote = h["outputs"].get("43")
-                if wrote:  # the prompt that was written for this picture: the next try uses it too
-                    try:
-                        animate.seen(j["old"], wrote)
-                    except (OSError, store.Problem):  # the picture went away meanwhile
-                        pass
-                    j.update(prompt=wrote["prompt"][0], ask=None)
                 j.update(stage=animate.LAST[0], step=list(animate.LAST[1:]), part=0)
                 for n, size in enumerate(animate.COPIES, 1):  # so it plays at once
                     await asyncio.get_running_loop().run_in_executor(None, animate.strip, p, size)
@@ -243,8 +261,22 @@ class Engine:
                 if drawn:  # the face of a new character: the next steps and versions follow it
                     shutil.copyfile(os.path.join(DRAFTS, j["id"], drawn[0]["filename"]), face.file(j, INPUT))
                 name = files[0]["filename"]
+                if j["phase"] == "draft" and self.may_retry(j):
+                    more, name = await asyncio.get_running_loop().run_in_executor(None, self.settle, j, name)
+                    if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid:  # stopped meanwhile
+                        continue
+                    if more or j.get("onward"):
+                        if not more:
+                            j["draft"] = name
+                        began = j.get("began")
+                        try:
+                            await self.send(j, "draft" if more else "finish", again=True)
+                            j["began"] = began
+                        except (store.Problem, aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+                            self.fail(j, str(e) or "The engine did not answer. Try again.")
+                        continue
                 j["draft" if done == "review" else "file"] = name
-                warn = "" if j.get("kind") == "wall" else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
+                warn = "" if j.get("kind") == "wall" or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
                 self.frames.pop(j["id"], None)
                 j.update(status=done, warn=warn, error=None, took=round(time.time() - j["began"]) if j.get("began") else None)
                 self.keep_note(j)
@@ -252,6 +284,54 @@ class Engine:
                 e = next((m[1].get("exception_message") for m in h["status"]["messages"] if m[0] == "execution_error"), None)
                 stopped = any(m[0] == "execution_interrupted" for m in h["status"]["messages"])
                 self.fail(j, "Stopped." if stopped else re.sub(r"\bsticker", "character", e.strip()) if e else "No character was found in the picture. Try again with another seed.")
+
+    @staticmethod
+    def may_retry(j):
+        """Only new drawings whose figure can fit: not when running off the picture is allowed, or when the pose itself does."""
+        if j.get("kind") or j["mode"] == "redraw" or j.get("scene") or j.get("crop", store.settings()["crop"]):
+            return False
+        return not any(q and not (0 <= q[0] <= 1 and 0 <= q[1] <= 1) for q in (j.get("pose") or {}).get("points") or [])
+
+    @staticmethod
+    def free(j):
+        """May the app choose the shape of the page?"""
+        return not j.get("pose") and j.get("shape") not in PAGE
+
+    @staticmethod
+    def tries(j):
+        return TRIES + (SHAPES if Engine.free(j) else 0)
+
+    @staticmethod
+    def settle(j, name):
+        """After a drawing: (is there another step?, the best drawing so far). A figure that is cut off a little gets the missing strip;
+        otherwise, or when that did not help, it is drawn again. The drawing that is used gets the size it was asked for."""
+        folder, grown = os.path.join(DRAFTS, j["id"]), j.pop("grow", None)
+        with Image.open(os.path.join(folder, name)) as im:
+            im.load()
+        if grown:
+            im = edit.even(im, INPUT, j["id"])
+            im.save(os.path.join(folder, name))
+        sides = cut_sides(im)
+        cut = sum(sides.values())
+        j.setdefault("page", list(im.size))
+        best = j.get("best")
+        if not best or cut < best[0]:
+            best = j["best"] = [round(cut, 4), name, j["page"]]
+        touched = sum(v * (im.width if k in ("top", "bottom") else im.height) for k, v in sides.items()) / min(im.size)
+        if cut and not grown and touched < LITTLE:
+            j["grow"] = edit.extend(im, sides, INPUT, j["id"])
+            return True, name
+        if cut and j.get("try", 0) < Engine.tries(j):
+            j["try"] = j.get("try", 0) + 1
+            if Engine.free(j) and j["try"] <= SHAPES:
+                j["page"] = list(other_shape(*j["page"], sides))
+            return True, name
+        path = os.path.join(folder, best[1])
+        with Image.open(path) as im:
+            small = im.convert("RGB").resize(best[2], Image.LANCZOS) if list(im.size) != best[2] else None
+        if small:
+            small.save(path)
+        return False, best[1]
 
     async def release(self, j):
         """A picture that waits for the first one of the same character and theme, to wear the same clothes."""
@@ -288,7 +368,8 @@ class Engine:
     def build(self, j):
         """The work for one step of one picture, with the LoRAs. Finishing a draft uses the ones it was drawn with."""
         if j["phase"] == "anim":
-            return self.plan(j)
+            j["loras"] = loras.chosen("anim")
+            return loras.put_video(self.plan(j), j)
         if j["phase"] != "finish":
             j["loras"] = loras.chosen(j.get("kind"))
         plain = j["full"]
@@ -320,9 +401,11 @@ class Engine:
             g["18"]["inputs"]["image"] = ["71", 0]
             for n in ("10", "11", "12", "13", "203"):
                 g.pop(n, None)
-            return g
-        crop = store.settings()["crop"]
+            return self.behind(g, j)
+        crop = j.get("crop", store.settings()["crop"]) and not j.get("scene")
         g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = (j["full"], j["full_negative"]) if crop else store.whole(j["full"], j["full_negative"])
+        if j["phase"] == "draft" and j.get("grow"):
+            return edit.extended({k: g[k] for k in ("3", "4", "10", "11")}, j)
         g["13"]["inputs"]["seed"] = j["seed"]
         if crop:  # keep a character that runs off the picture instead of drawing it again
             g["13"]["inputs"]["extra_tries"] = 0
@@ -333,7 +416,16 @@ class Engine:
             del g["12"]
         else:
             g["12"]["inputs"]["prompt"] = j["full"]
+            if j.get("shape") in PAGE:
+                W, H = PAGE[j["shape"]]
+                g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
             pose.put(g, j, INPUT)
+            if j["phase"] == "draft":
+                g["13"]["inputs"]["extra_tries"] = 0  # settle() decides what happens to a figure that is cut off
+            if j["phase"] == "draft" and j.get("try"):
+                W, H = larger(*j["page"], max(0, j["try"] - (SHAPES if self.free(j) else 0)))
+                g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
+                g["13"]["inputs"].update(seed=(j["seed"] + j["try"] * 7919) % 2 ** 48)  # the same seed always gives the same tries
             if j["phase"] != "draft":
                 wear.put(g, j, INPUT)
         if j["phase"] == "draft":
@@ -341,6 +433,16 @@ class Engine:
             face.put(g, j, INPUT)
             wear.put(g, j, INPUT)
             g["70"] = {"class_type": "SaveImage", "inputs": {"images": ["13", 0], "filename_prefix": j["id"] + "/draft"}}
+        return self.behind(g, j)
+
+    @staticmethod
+    def behind(g, j):
+        """A picture with a background is not cut out: the whole page is saved."""
+        if j.get("scene"):
+            if "13" in g:
+                wall.calm(g, "13")
+            if "15" in g:
+                g["37"] = {"class_type": "SaveImage", "inputs": {"images": g.pop("15")["inputs"]["image"], "filename_prefix": f"{j['id']}/{j['stem']}"}}
         return g
 
     @staticmethod
@@ -348,6 +450,11 @@ class Engine:
         """The picked sticker on a white page, as the starting point for redrawing it."""
         with Image.open(store.sticker_path(j["old"])) as im:
             im = im.convert("RGBA")
+        if j.get("scene"):  # with a background it fills the page
+            k = math.sqrt(896 * 1344 / (im.width * im.height))
+            name = j["id"] + ".png"
+            im.convert("RGB").resize(tuple(max(512, round(v * k / 8) * 8) for v in im.size), Image.LANCZOS).save(os.path.join(INPUT, name))
+            return name
         w, h = min(SIZES.values(), key=lambda s: abs(math.log(s[0] / s[1] * im.height / im.width)))
         k = min(w / im.width, h / im.height) * .94
         im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
@@ -362,21 +469,27 @@ class Engine:
             raise store.Problem("The drawing engine is still starting. Try again in a moment.")
         parts.need()
 
-    async def send(self, j, phase):
+    async def send(self, j, phase, again=False):
         """Puts one step of one sticker in the engine's queue."""
         if j.get("sending"):
             raise store.Problem("This character is already on its way.")
         j["sending"] = True
         try:
-            await self.send_now(j, phase)
+            await self.send_now(j, phase, again)
         finally:
             j.pop("sending", None)
 
-    async def send_now(self, j, phase):
+    async def send_now(self, j, phase, again, front=False):
+        """again: the next step of the same request, such as another try for a figure that was cut off. It goes before the rest of the queue. front: so does this one, from the start."""
+        if not again and phase in ("draft", "full"):
+            for k in ("try", "best", "page", "onward", "grow"):
+                j.pop(k, None)
+            if phase == "full" and self.may_retry(j):  # the drawing is checked before it is finished
+                j["onward"], phase = True, "draft"
         j["phase"] = phase
         extra = {"preview_method": "taesd" if store.settings()["preview"] else "none"}
         graph = await asyncio.get_running_loop().run_in_executor(None, self.build, j)
-        code, a = await self.post("/prompt", {"prompt": graph, "client_id": self.client, "extra_data": extra})
+        code, a = await self.post("/prompt", {"prompt": graph, "client_id": self.client, "extra_data": extra, "front": again or front})
         if code != 200:
             why = [x["message"] + " " + x["details"] for n in (a or {}).get("node_errors", {}).values() for x in n["errors"]]
             raise store.Problem("The engine refused this character: " + ("; ".join(why) or str((a or {}).get("error"))))
@@ -414,8 +527,10 @@ class Engine:
             if len(want) > 100:
                 raise store.Problem(f"That is {len(want)} pictures at once. The most is 100, so choose fewer.")
             if fresh and not texts[0].strip():  # nobody described them: a random look for each, and an outfit, since the look has no clothes
-                texts[0], keep = store.LOOK, keep or "auto"
+                texts[0], keep = store.LOOK_MAN if r.get("man") else store.LOOK, keep or "auto"
             if fresh:
+                if r.get("man") and not store.man(texts[0]):
+                    texts[0] = "adult man, male focus, " + texts[0]
                 store.final_prompt(texts[0], "", "")  # every choice is checked, also the ones that are not picked
             # what is picked at random for a new character stays the same in all her pictures
             looks, todo, where = {x: store.choose(texts[0].replace("{name}", x)) for x in names} if fresh else {}, [], []
@@ -434,6 +549,8 @@ class Engine:
             if not theme or not name:
                 raise store.Problem("Give the character a name and a theme first.")
             texts[0] = texts[0].replace("{name}", parts[0])
+            if r.get("man") and not store.man(texts[0]) and texts[0].strip():  # the form is set to a man
+                texts[0] = "adult man, male focus, " + texts[0]
             todo = [("_".join(x for x in (name, store.slug(rating), theme, title) if x), *texts)]
         if rating not in (store.known() if old else store.ratings()):
             raise store.Problem("Choose a rating, so the character is saved in the right folder.")
@@ -457,6 +574,13 @@ class Engine:
                     got = await asyncio.get_running_loop().run_in_executor(None, self.guide, x.replace("_", " "), t)
                     suits[x, t] = got[0]["clothes"] if got else wear.colour(wear.parts(store.choose(todo[i][1]))[0], wear.key(x, t))
                 todo[i] = (todo[i][0], wear.dress(todo[i][1], suits[x, t]), *todo[i][2:])
+        redraw = r.get("mode") == "redraw" and bool(old)
+        # the background: '' none, 'auto' one that fits the theme, otherwise in words. A redrawn picture keeps what it has
+        want_scene, rows = " ".join(str(r.get("scene") or "").split()).strip(" ,"), None
+        if redraw:
+            want_scene = store.prompt_of(old).get("scene") or ""
+        if want_scene == "auto":
+            rows = wall.scenes()
         for (stem, p, c, n), at in zip(todo, where or [(theme, rating)] * len(todo)):
             name = stem.split(f"_{store.slug(at[1])}_")[0].replace("_", " ")
             profile = store.character_appearance(name)
@@ -467,22 +591,24 @@ class Engine:
                 store.final_prompt(whole, c, n)
                 for i in range(count):  # checks every prompt before anything starts
                     one, all_ = store.choose(whole), store.choose(c)
-                    ready.append((at, i, stem, one, all_, n, appearance, save_appearance, *store.final_prompt(one, all_, n, appearance)))
-        redraw = r.get("mode") == "redraw" and bool(old)
+                    scene = wall.scene_for(at[0], rows) if rows is not None else want_scene
+                    scene = store.choose(scene) if scene else ""
+                    ready.append((at, i, stem, one, all_, n, scene, appearance, save_appearance, *wall.behind(one, all_, n, scene, appearance)))
         stands = [None] if redraw else [pose.check(x) for x in r.get("poses") or [r.get("pose")]]  # a redrawn picture keeps the pose it has
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else None
         follow = face.level(r.get("face"))
         of = {}  # title -> the picture whose face is followed
         review, batch, made = r.get("review", store.settings()["review"]), uuid.uuid4().hex[:8], []
         stops = self.stops
-        for k, ((theme, rating), i, stem, p, c, n, appearance, save_appearance, full, neg) in enumerate(ready):
+        for k, ((theme, rating), i, stem, p, c, n, scene, appearance, save_appearance, full, neg) in enumerate(ready):
             if self.stops != stops:  # "Stop all" was pressed meanwhile
                 break
             if i == 0:
                 first = random.randrange(1, 2 ** 48) if seed is None else seed
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n,
-                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)],
+                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
+                 "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene,
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             j.update(appearance, save_appearance=save_appearance)
             if follow != face.OFF:
@@ -531,7 +657,10 @@ class Engine:
         if model not in store.models():
             raise store.Problem(f"The model {model} was not found. Choose another one in Advanced.")
         text = str(r.get("prompt") or "").strip() or str(r.get("fallback") or "").strip() or "clean details"
-        full, neg = store.final_prompt(text, edit.COMMON, edit.NEGATIVE)
+        if store.man(r.get("fallback")) and not store.man(text):
+            text = "adult man, " + text
+        plain = not await asyncio.get_running_loop().run_in_executor(None, lambda: wear.scenic(edit.picture(r.get("image"))))
+        full, neg = store.final_prompt(text, edit.COMMON if plain else wall.drop(edit.COMMON, wall.PLAIN), edit.NEGATIVE)
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else random.randrange(1, 2 ** 48)
         made, loop = [], asyncio.get_running_loop()
         im, marked = await loop.run_in_executor(None, lambda: (edit.picture(r.get("image")), edit.picture(r.get("mask"))))
@@ -544,36 +673,6 @@ class Engine:
             self.jobs[j["id"]] = j
             made.append(j["id"])
         return made
-
-    async def write(self, r):
-        """Florence looks at one picture and the prompt is written. Empty when the engine is busy: then it is written when the animation starts."""
-        f, off = r.get("f"), asyncio.get_running_loop().run_in_executor
-        if not animate.reader():
-            raise store.Problem("The Florence model is not in the engine's models folder, LLM.")
-        asked = await off(None, animate.ask, f, r)
-        if not await off(None, animate.seen, f):
-            if not self.ready or self.live():
-                return {"prompt": "", "saw": "", "end": ""}
-            name = uuid.uuid4().hex[:12] + "_look.png"
-            try:
-                await off(None, animate.white, f, name, INPUT)
-                g = animate.looking({"44": {"class_type": "LoadImage", "inputs": {"image": name}}}, f, ["44", 0], asked, "")
-                code, a = await self.post("/prompt", {"prompt": g, "client_id": self.client})
-                if code != 200:
-                    raise store.Problem("The engine could not look at the picture.")
-                for _ in range(400):
-                    h = (await self.get("/history/" + a["prompt_id"])).get(a["prompt_id"])
-                    if h:
-                        break
-                    await asyncio.sleep(.2)
-                got = h and h["outputs"].get("43")
-                if not got:
-                    raise store.Problem("Florence could not read this picture. The movement is used as it is.")
-                await off(None, animate.seen, f, got)
-            finally:
-                if os.path.isfile(os.path.join(INPUT, name)):
-                    os.remove(os.path.join(INPUT, name))
-        return await off(None, animate.written, f, r)
 
     async def animate(self, r):
         """r: files, text, seconds, rate, loop, large, seed. One animation for each picture."""
@@ -654,7 +753,7 @@ class Engine:
             return await self.send(j, "anim")
         if prompt is not None and prompt.strip() != j["prompt"].strip():
             appearance = {key: j.get(key, "") for key in store.APPEARANCE_OPTIONS}
-            full, neg = store.final_prompt(prompt, j["common"], j["negative"], appearance)
+            full, neg = wall.behind(prompt, j["common"], j["negative"], j.get("scene"), appearance)
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("face_new"):
                 draw = face.first(prompt, j["face_new"]["seed"], appearance)
@@ -662,7 +761,38 @@ class Engine:
                     j["face_new"] = draw
                     self.drop_face(j)
         j["seed"] = random.randrange(1, 2 ** 48)
-        await self.send(j, "full" if j["phase"] == "full" else "draft")
+        await self.send(j, "full" if j["phase"] == "full" or j.get("onward") else "draft")
+
+    @staticmethod
+    def may_restart(j):
+        """Only what is being drawn now. Finishing a draft that was checked is stopped instead: then the draft is back."""
+        return j["status"] == "working" and not j.get("sending") and j.get("kind") != "edit" and (j["phase"] != "finish" or bool(j.get("onward")))
+
+    async def restart(self, j):
+        """The preview does not look right: stop this drawing, and start it again at once with a new seed."""
+        self.need_ready()
+        if not self.may_restart(j):
+            raise store.Problem("This one is not being drawn any more.")
+        pid, j["sending"] = j["prompt_id"], True  # it stays alive meanwhile, so nobody takes its place
+        try:
+            q = await self.get("/queue")
+            if any(x[1] == pid for x in q["queue_running"]):
+                await self.post("/interrupt", {"prompt_id": pid})
+            else:
+                await self.post("/queue", {"delete": [pid]})
+            j["seed"] = random.randrange(1, 2 ** 48)
+            new = j.get("face_new")
+            if new and j.get("stage") == "Face first" and not any(x is not j and x["status"] in LIVE and x.get("face_new") == new for x in self.jobs.values()):
+                j["face_new"] = {**new, "seed": random.randrange(1, 2 ** 48)}  # it was the face that was being drawn
+            phase = "anim" if j.get("kind") == "anim" else "full" if j["phase"] == "full" or j.get("onward") else "draft"
+            j.update(status="waiting", part=0, step=None)
+            self.frames.pop(j["id"], None)
+            await self.send_now(j, phase, False, True)
+        except (store.Problem, aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
+            self.fail(j, str(e) or "The engine did not answer. Try again.")
+            raise store.Problem(j["error"]) from None
+        finally:
+            j.pop("sending", None)
 
     async def cancel(self, j):
         if j["status"] in LIVE:
@@ -702,7 +832,7 @@ class Engine:
         self.jobs.pop(j["id"], None)
         self.frames.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
-        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_look"):
+        for end in ("", "_face", "_clothes", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_look", "_wide", "_strip"):
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)

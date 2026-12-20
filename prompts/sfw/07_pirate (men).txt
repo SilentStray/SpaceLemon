@@ -1,0 +1,9 @@
+# Outfits, expressions and poses of pirate for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Percival Saltbeard | pirate captain, grin, hand on own hip, standing, red long coat, tricorne, white shirt, black trousers, brown boots
+Rafael Stormtide | pirate navigator, curious, holding map, blue vest, white shirt, red sash, brown trousers, bandana
+Rufus Cannonby | pirate gunner, laughing, crossed arms, striped shirt, leather vest, black trousers, wide belt
+Rufus Cannonby | pirate gunner, grin, hands on own hips, topless male, red bandana, brown sash, black trousers, brown boots
+Rafael Stormtide | pirate duelist, confident smile, fighting stance, holding cutlass, white shirt, black vest, red sash, black trousers, brown boots

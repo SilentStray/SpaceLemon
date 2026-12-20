@@ -21,6 +21,7 @@ import edit  # noqa: E402
 import engine as eng  # noqa: E402
 import export as export_  # noqa: E402
 import face  # noqa: E402
+import find  # noqa: E402
 import heads  # noqa: E402
 import loras  # noqa: E402
 import mix
@@ -132,11 +133,11 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "prompt", "common", "negative", "model", "face_of", "w", "h")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "model", "face_of", "w", "h")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"],
-                              "jobs": [{**{k: j.get(k) for k in show}, "held": bool(j.get("after")) and not j.get("prompt_id"), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
+                              "jobs": [{**{k: j.get(k) for k in show}, "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
 
 
 @routes.get("/api/models")
@@ -203,7 +204,7 @@ async def set_loras(request):
 
 @routes.get("/api/wallpapers")
 async def wallpapers(request):
-    return web.json_response({"saved": await work(wall.saved), "scenes": await work(wall.scenes), "shapes": [{"name": n, "sizes": [{"w": w, "h": h, "note": t} for w, h, t in s]} for n, s in wall.SIZES]})
+    return web.json_response({"saved": await work(wall.saved), "scenes": await work(wall.offered), "shapes": [{"name": n, "sizes": [{"w": w, "h": h, "note": t} for w, h, t in s]} for n, s in wall.SIZES]})
 
 
 @routes.post("/api/wallpapers")
@@ -255,7 +256,7 @@ async def option(request):
 async def setup(request):
     """What the screens need once at the start."""
     s = await work(store.settings)
-    return web.json_response({"ratings": await work(store.ratings), "template": s["template"], "standard": store.TEMPLATE, "theme_template": s["theme_template"], "theme_standard": store.THEME_TEMPLATE,
+    return web.json_response({"ratings": await work(store.ratings), "template": s["template"], "standard": store.TEMPLATE, "template_man": s["template_man"], "standard_man": store.TEMPLATE_MAN, "theme_template": s["theme_template"], "theme_standard": store.THEME_TEMPLATE, "scenes": await work(wall.offered),
                               "sizes": [{"name": k, "w": w, "h": h, "note": sheets.cricut_note({"name": k})} for k, (w, h) in sheets.SIZES.items()]})
 
 
@@ -272,7 +273,7 @@ async def template(request):
         raise store.Problem("The template is empty.")
     if store.YOUNG.search(store.booru(t)):
         raise store.Problem("The template has a word for a child or teenager. These characters are adults only, so take it out.")
-    await work(partial(store.save_settings, **{"theme_template" if theme else "template": t}))
+    await work(partial(store.save_settings, **{"theme_template" if theme else "template_man" if r.get("man") else "template": t}))
     return web.json_response({"template": t})
 
 
@@ -280,7 +281,7 @@ async def template(request):
 async def name(request):
     n, names = max(1, min(50, int(request.query.get("n") or 1))), []
     for _ in range(n):
-        names.append(await work(store.random_name, names))
+        names.append(await work(store.random_name, names, request.query.get("man") == "1"))
     return web.json_response({"name": names[0], "names": names})
 
 
@@ -359,6 +360,16 @@ async def library(request):
     return web.json_response(await work(store.library))
 
 
+@routes.get("/api/library/find")
+async def find_pictures(request):
+    return web.json_response(await work(find.pictures, request.query.get("tags", "")))
+
+
+@routes.get("/api/library/tags")
+async def library_tags(request):
+    return web.json_response(await work(find.tags, request.query.get("q", "")))
+
+
 @routes.get("/api/prompt")
 async def prompt(request):
     return web.json_response(await work(store.prompt_of, request.query["f"]))
@@ -377,7 +388,7 @@ async def save_theme(request):
 
 @routes.get("/api/people")
 async def people(request):
-    return web.json_response([{k: p[k] for k in ("name", "theme", "job")} for p in (await work(lambda: store.people_of(store.current()))).values()])
+    return web.json_response([{k: p[k] for k in ("name", "theme", "job", "man")} for p in (await work(lambda: store.people_of(store.current()))).values()])
 
 
 @routes.get("/api/mix")
@@ -474,17 +485,13 @@ async def generate(request):
 @routes.get("/api/animations")
 async def animations(request):
     """What can be chosen, and what each rating adds."""
-    return web.json_response({"items": await work(animate.presets), "adds": {r: await work(animate.adds, r) for r in await work(store.known)}, "reader": await work(animate.reader)})
-
-
-@routes.get("/api/animations/suggest")
-async def suggest_animation(request):
-    return web.json_response({"prompt": await work(animate.suggest, request.query["f"], bool(request.query.get("other")))})
+    return web.json_response({"items": await work(animate.presets), "adds": {r: await work(animate.adds, r) for r in await work(store.known)}})
 
 
 @routes.post("/api/animations/write")
 async def write_animation(request):
-    return web.json_response(await E.write(await request.json()))
+    r = await request.json()
+    return web.json_response({"prompt": await work(animate.suggest, r["f"], r)})
 
 
 @routes.post("/api/animations")
@@ -550,6 +557,12 @@ async def again(request):
     return web.json_response({})
 
 
+@routes.post("/api/jobs/{id}/restart")
+async def restart(request):
+    await E.restart(job(request))
+    return web.json_response({})
+
+
 @routes.post("/api/jobs/{id}/cancel")
 async def cancel(request):
     await E.cancel(job(request))
@@ -596,6 +609,10 @@ async def keep_job(j, r):
     meta = {k: j[k] for k in ("prompt", "common", "negative", "seed", "model", "mode", *store.APPEARANCE_OPTIONS) if k in j}
     if j.get("pose"):
         meta["pose"] = j["pose"]
+    if j.get("shape"):
+        meta["shape"] = j["shape"]
+    if j.get("scene"):
+        meta["scene"] = j["scene"]
     new = await work(store.add_to_library, E.draft(j), j["stem"], j["theme"], j["rating"], meta)
     if j.get("save_appearance") or j.get("save_skin"):
         await work(store.save_character_appearance, j["title"], {key: j[key] for key in store.APPEARANCE_OPTIONS if key in j})
@@ -667,7 +684,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", *store.APPEARANCE_OPTIONS) if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", "shape", "scene", *store.APPEARANCE_OPTIONS) if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

@@ -1,0 +1,7 @@
+# The men of beastkin: who they are and how they look, without clothes or pose.
+# Name, job | look. The look of a man has adult man in it
+
+--- CHARACTERS ---
+Rowan Foxglade, fox scout | adult man, male focus, blue hair, short hair, swept bangs, brown eyes, pale skin, beard, athletic, fox ears, fox tail
+Bram Wolfsbane, wolf warrior | adult man, male focus, silver hair, long hair, parted bangs, purple eyes, dark skin, beard, tall male, broad shoulders, glasses, wolf ears, wolf tail
+Lachlan Stagmere, deer druid | adult man, male focus, blue hair, medium hair, hair slicked back, brown eyes, dark skin, beard, toned male, freckles, deer ears, deer antlers

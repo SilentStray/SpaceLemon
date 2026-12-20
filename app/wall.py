@@ -12,6 +12,7 @@ from PIL import Image, ImageFilter
 
 import detail
 import face
+import mix
 import store
 
 # (shape, [(width, height, what for)])
@@ -34,10 +35,10 @@ LIGHTS = {"morning": "morning light, soft sunlight, light rays", "golden": "gold
 # tags of a cut-out character, which have no place in a picture with a background
 PLAIN = re.compile(r"^(?:(?:white|simple|grey|gray|plain|transparent|blank|green|two-tone|gradient) background|thick outlines?|white outline|outline|sticker|die-cut sticker|no background|isolated)$", re.I)
 SCENERY = re.compile(r"^(?:scenery|bed|pillow|couch|carpet|ground|shadow|vehicle|background|detailed background|indoors|outdoors|furniture|chair|table|floor|plant|tree)$", re.I)
-AVOID = "(simple background, white background, border, frame, split screen, multiple views, 2girls, multiple girls, outline:1.2)"
+AVOID = "(simple background, white background, border, frame, split screen, multiple views, 2girls, multiple girls, outline:1.2), (green theme, yellow theme, limited palette, high contrast, neon palette, oversaturated:1.2)"  # the second part: without it dark scenes turn green or yellow all over
 
-READY = """# The backgrounds in the Wallpaper screen, one per line:  Name [themes] | tags
-# "Fits the theme" takes one that has the theme of the character between the brackets. Without brackets it fits every theme.
+READY = """# The backgrounds in Create and Wallpaper, one per line:  Name [themes] | tags
+# Between the brackets stand the themes a background belongs to; only those are offered for a character. Without brackets it is for themes that have none of their own.
 Beach at sunset [beach] | beach, ocean, waves, sand, palm tree, sunset, orange sky, clouds
 Tropical bay [beach] | tropical beach, turquoise water, palm tree, blue sky, cumulonimbus cloud, summer
 Pool terrace [beach, party] | poolside, pool water, deck chair, parasol, blue sky, hotel, summer
@@ -46,8 +47,8 @@ Coffee shop [contemporary, work, culinary, mom_wife] | cafe, indoors, window, wo
 Rooftop at dusk [contemporary, party, milf, sexy] | rooftop, cityscape, skyline, dusk, city lights, string lights
 Cosy living room [mom_wife, milf, contemporary] | living room, indoors, bookshelf, potted plant, window, curtains, warm lighting
 Flower garden [mom_wife, gardeners, contemporary] | flower field, garden, flowers, petals, sunlight, trees, blue sky
-Cherry blossoms [cherry_blossom, beastkin] | cherry blossoms, petals, park, path, river, spring
-Snowy village [winter] | snow, snowing, village, houses, winter, warm window light, evening, mountains
+Cherry blossoms [feudal_japan, beastkin] | cherry blossoms, petals, park, path, river, spring
+Snowy village [winter_holiday] | snow, snowing, village, houses, winter, warm window light, evening, mountains
 Enchanted forest [fantasy, beastkin, mythic, adventure] | enchanted forest, glowing mushrooms, fireflies, giant trees, light rays, mist
 Castle in the mountains [fantasy, medieval] | castle, mountains, waterfall, floating islands, clouds, fantasy landscape
 Throne hall [medieval, fantasy, gothic] | throne room, stone pillars, banners, torches, red carpet, stained glass
@@ -83,6 +84,57 @@ City from above [superhero] | skyscraper rooftop, city lights, night, full moon,
 Office with a view [work, professions] | office, desk, large window, city view, bookshelf, sunlight
 Hospital hall [professions] | hospital, corridor, large windows, clean, sunlight, potted plant
 Television studio [tv] | television studio, stage, studio lights, cameras, screens
+Saloon [western] | saloon interior, wooden bar, swinging doors, oil lamps, wooden floor, dust, sunlight
+Field camp [military] | military camp, tents, crates, watchtower, flags, dusk, dust
+Harbour tavern [pirate] | tavern interior, wooden beams, barrels, lanterns, candles, window, ocean view
+Clock tower [steampunk] | clock tower interior, giant clock face, gears, brass, sunset light, city view
+Rooftop in the rain [cyberpunk] | rooftop, cyberpunk city, rain, neon signs, antennas, night, fog
+Palace on the river [ancient] | ancient egyptian palace, stone columns, palm trees, river, golden sunlight, blue sky
+Arena [ancient] | colosseum, arena, sand, stone arches, banners, blue sky, sunlight
+Market square [medieval] | medieval town, market stalls, timber-framed houses, cobblestone street, banners, morning
+Detective's office [noir] | 1940s office, desk, desk lamp, window blinds, filing cabinet, night, dim lighting
+Running track [sports] | running track, stadium seats, blue sky, sunlight, clouds
+Basketball court [sports] | basketball court, indoors, hoop, wooden floor, spotlights
+Recording studio [music] | recording studio, mixing console, microphones, acoustic panels, warm lighting
+Street festival [music, party] | outdoor festival, stage, string lights, food stalls, evening, confetti
+Fairground at night [circus] | fairground, ferris wheel, carousel, string lights, night, balloons
+Behind the curtain [circus] | backstage, red curtains, costumes, trunks, mirror, warm lighting
+Restaurant kitchen [culinary] | professional kitchen, stove, steam, hanging pans, shelves, bright lighting
+Farmers market [culinary] | market, vegetable stalls, fruit crates, awnings, sunlight, street
+Secret base [superhero] | high-tech headquarters, large screens, hologram, metal walls, blue lights
+Desert outpost [wasteland] | desert, scrap metal huts, water tank, rusted cars, dust storm, orange sky
+Waterfall in the jungle [beastkin, adventure] | waterfall, jungle, mossy rocks, river, light rays, ferns
+Dressing room [boudoir, strip_club] | dressing room, vanity mirror, light bulbs, velvet chair, flowers, folding screen
+Building site [work] | construction site, scaffolding, crane, concrete, blue sky, sunlight
+Garage [work] | car workshop, tools, workbench, garage, lamps, shelves
+Cabaret stage [strip_club] | cabaret stage, red curtains, spotlights, round tables, candles
+Wine terrace [milf, sexy] | terrace, vineyard, hills, sunset, wooden table, string lights
+Penthouse [sexy_activities, sexy] | penthouse, indoors, large window, city lights, night, sofa, fireplace
+Laboratory [professions] | laboratory, glassware, microscopes, shelves, large window, clean, bright lighting
+Japanese castle [feudal_japan] | japanese castle, stone wall, cherry blossoms, petals, blue sky, mountains
+Shrine path [feudal_japan] | shinto shrine, torii, stone stairs, paper lanterns, forest, light rays, mist
+Bamboo garden [feudal_japan] | bamboo forest, japanese garden, pond, stone lantern, wooden bridge, morning mist
+Old town by lantern light [feudal_japan] | edo period street, wooden houses, paper lanterns, night, full moon
+Snowy forest cabin [winter_holiday] | log cabin, snow, pine trees, snowing, warm window light, night, starry sky
+By the fireplace [winter_holiday] | living room, fireplace, christmas tree, gift boxes, garland, candles, warm lighting
+Christmas market [winter_holiday] | christmas market, wooden stalls, string lights, snow, evening, town square
+Ski slope [winter_holiday] | snowy mountains, ski slope, pine trees, blue sky, sunlight, snow
+Art deco ballroom [roaring_twenties] | art deco ballroom, chandelier, grand staircase, gold ornaments, marble floor
+Jazz club [roaring_twenties, noir] | 1920s jazz club, stage, piano, round tables, red curtains, dim lighting, smoke
+Boulevard with old cars [roaring_twenties] | 1920s city street, vintage cars, art deco buildings, street lamps, evening
+Villa garden party [roaring_twenties] | mansion, garden, fountain, string lights, champagne tower, night, fireworks
+Pumpkin field [halloween] | pumpkin field, jack-o'-lanterns, scarecrow, full moon, fog, night, orange glow
+Haunted house [halloween] | haunted mansion, bare trees, bats, full moon, fog, purple sky, iron gate
+Witch's kitchen [halloween] | witch hut interior, cauldron, potion bottles, candles, spell books, green glow
+Autumn street at night [halloween] | suburban street, jack-o'-lanterns, autumn leaves, street lamp, night, fog
+Race track [motorsport] | race track, grandstand, checkered flags, asphalt, blue sky, sunlight
+Pit lane [motorsport] | pit lane, race garage, race car, tires, tools, bright lights
+Night race [motorsport] | city race track, floodlights, night, skyline, light trails
+Mountain rally road [motorsport] | mountain road, hairpin turn, dust, pine trees, blue sky, clouds
+Desert under the stars [desert_nights] | desert, sand dunes, starry sky, crescent moon, night, campfire
+Oasis [desert_nights] | oasis, palm trees, pond, sand dunes, tents, sunset, orange sky
+Palace of the sultan [desert_nights] | arabian palace, arches, mosaic tiles, fountain, hanging lamps, moonlight
+Bazaar [desert_nights] | arabian bazaar, market stalls, colorful carpets, hanging lanterns, spices, warm lighting
 Mountain lake | lake, mountains, reflection, pine trees, morning mist, blue sky, clouds
 Sunflower field | sunflower field, blue sky, cumulonimbus cloud, sunlight, summer
 Starry hill | hill, grass, starry sky, milky way, shooting star, night
@@ -107,10 +159,27 @@ def scenes():
     return [{"name": k, **v} for k, v in out.items()]
 
 
+def fitting(theme, rows):
+    """The backgrounds that belong to a theme. A theme of the person that no line names gets those of a theme with the same word in it: pirate_queens those of pirate. Only then the ones for every theme."""
+    key = re.sub(r"^\d+_", "", theme.lower())
+    said = set(re.findall(r"[a-z0-9]+", f"{key} {mix.data().themes.get(theme, '')}".lower()))
+    return [x for x in rows if key in x["themes"]] or [x for x in rows if any(set(t.split("_")) <= said for t in x["themes"])] or [x for x in rows if not x["themes"]] or rows
+
+
+def offered():
+    """The backgrounds for the screens, each with all the themes it can be chosen for."""
+    rows, every = scenes(), store.themes()
+    for x in rows:
+        x["for"] = []
+    for t in every:
+        for x in fitting(t, rows):
+            x["for"].append(t)
+    return [{"name": x["name"], "prompt": x["prompt"], "themes": x["for"]} for x in rows]
+
+
 def scene_for(theme, rows=None):
     """A background that belongs to the theme, otherwise one that fits every theme."""
-    rows, key = rows or scenes(), re.sub(r"^\d+_", "", theme.lower())
-    fit = [x for x in rows if key in x["themes"]] or [x for x in rows if not x["themes"]] or rows
+    fit = fitting(theme, rows or scenes())
     if not fit:
         raise store.Problem("The list of backgrounds is empty. Write the background yourself, or add lines to backgrounds.txt in the prompts folder.")
     return random.choice(fit)["prompt"]
@@ -157,6 +226,14 @@ def words(p, scene, light, shot):
     a, mark, b = common.partition(store.MARK)
     common = ", ".join(x for x in (a.strip(" ,"), SHOTS[shot], store.MARK if mark else "", back, b.strip(" ,")) if x)
     return person, common, f"(no humans:1.3), {back}, masterpiece, best quality, amazing quality", ", ".join(x for x in (drop(p["negative"], SCENERY, store.FRAMING), AVOID) if x)
+
+
+def behind(prompt, common, negative, scene, appearance=None):
+    """(prompt, negative) for the engine, for a picture from Create that gets a background instead of a white page."""
+    if not scene:
+        return store.final_prompt(prompt, common, negative, appearance)
+    person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, "", "full")
+    return store.final_prompt(person, common, negative, appearance)
 
 
 def jobs(r):

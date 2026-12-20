@@ -1,0 +1,9 @@
+# Outfits, expressions and poses of cyberpunk for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Kenji Voltaire | cyberpunk hacker, smirk, hands in pockets, black hooded jacket, neon trim, cargo pants, high tops
+Dante Chromewell | street samurai, serious, holding katana, red long coat, black bodysuit, armored gloves, black boots
+Jasper Neonridge | cyberpunk courier, light smile, walking, yellow jacket, black pants, messenger bag, sneakers
+Dante Chromewell | cyberpunk bodyguard, serious, crossed arms, black suit, red necktie, black sunglasses, black gloves
+Jasper Neonridge | cyberpunk mechanic, grin, holding wrench, grey tank top, orange pants, tool belt, black gloves, black boots

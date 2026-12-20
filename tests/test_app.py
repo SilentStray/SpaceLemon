@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 import zipfile
 from unittest.mock import patch
 from urllib.parse import urlsplit
@@ -179,6 +180,38 @@ class Content(unittest.TestCase):
         for p in pics:
             self.assertEqual(p[2], "sfw")
             self.assertNotIn("sexy", p[0])
+
+    def test_release_notes_are_about_this_version(self):
+        read = lambda f: open(os.path.join(HOME, f), encoding="utf8")
+        with read("VERSION") as v, read("RELEASE_NOTES.md") as n:
+            self.assertIn(f"SpaceLemon-Studio-{v.read().strip()}.zip", n.read())
+
+    def test_a_man_gets_the_face_of_a_man(self):
+        with open(os.path.join(HOME, "app", "graph.json"), encoding="utf8") as f:
+            graph = json.load(f)
+        rows = detail.load(graph)
+        own = dict(rows[0], id="0123456789ab", name="Breasts", built_in=False, own=True, prompt="detailed breasts")
+
+        def work(prompt):
+            g = copy.deepcopy(graph)
+            for n in ("49", "50", "55"):
+                g[n]["inputs"]["prompt"] = prompt
+            with mock.patch.object(detail, "files", lambda: [r["model"] for r in rows]):
+                return g, detail.apply(g, {"prompt": prompt, "seed": 1}, rows + [own])
+        g, steps = work("adult man, male focus, grey hair, (blue eyes:1.2), stubble, thick_eyebrows, red jacket, holding cane")
+        face, avoid = (g[g["25"]["inputs"][k][0]]["inputs"]["text"] for k in ("positive", "negative"))
+        for word in ("1boy", "adult man", "masculine face", "grey hair", "blue eyes", "stubble", "thick eyebrows"):
+            self.assertIn(word, face)
+        for word in ("girl", "woman", "female", "beautiful", "jacket", "cane"):
+            self.assertNotIn(word, face)
+        self.assertIn("feminine face", avoid)
+        self.assertIn("childlike", avoid)
+        self.assertIn("holding cane", g["55"]["inputs"]["text"])
+        self.assertEqual([x[0] for x in steps.values()], ["Face", "Eyes", "Hands"])
+        self.assertEqual(work("adult man, from behind")[0]["25"]["inputs"]["bbox_threshold"], 1.0)
+        g, steps = work("adult woman, red hair")
+        self.assertEqual(g["49"]["class_type"], graph["49"]["class_type"])
+        self.assertIn("Breasts", [x[0] for x in steps.values()])
 
     def test_prompts_cover_every_rating(self):
         for r in ("sfw", "nsfw"):
@@ -495,6 +528,300 @@ class Background(unittest.TestCase):
         self.assertTrue((page[..., 3] == 255).all())
         with self.assertRaises(store.Problem):
             edit.unback(Image.fromarray(px, "RGBA"), Image.fromarray(mark * 0, "RGBA"))
+
+
+class Shapes(unittest.TestCase):
+    def test_larger_page(self):
+        """Another try gets more room in the same shape, and never too much."""
+        import engine
+        for w, h in [*engine.PAGE.values(), *engine.SIZES.values()]:
+            last = w * h
+            for n in range(1, engine.TRIES + 1):
+                W, H = engine.larger(w, h, n)
+                self.assertTrue(last <= W * H <= engine.MOST * 1.01, (w, h, n, W, H))
+                self.assertLess(abs(W / H / (w / h) - 1), .01)
+                self.assertEqual((W % 8, H % 8), (0, 0))
+                last = W * H
+
+    def test_best_try_in_the_right_size(self):
+        import engine
+        from PIL import Image, ImageDraw
+        with tempfile.TemporaryDirectory() as d:
+            old, engine.DRAFTS = engine.DRAFTS, d
+            try:
+                os.makedirs(os.path.join(d, "a"))
+                j = {"id": "a", "shape": "landscape"}
+                for n, foot in enumerate((600, 300, 700, 400)):  # how wide the figure is where it leaves the page
+                    w, h = engine.larger(1344, 896, n)
+                    im = Image.new("RGB", (w, h), "white")
+                    ImageDraw.Draw(im).rectangle((500, 200, 500 + foot, h), fill="navy")
+                    im.save(os.path.join(d, "a", f"{n}.png"))
+                    more, name = engine.Engine.settle(j, f"{n}.png")
+                    self.assertEqual(more, n < 3)
+                self.assertEqual(name, "1.png")
+                with Image.open(os.path.join(d, "a", name)) as im:
+                    self.assertEqual(im.size, (1344, 896))
+            finally:
+                engine.DRAFTS = old
+
+    def test_a_little_cut_off(self):
+        """Only the missing strip is drawn, once; the rest of the picture is not touched."""
+        import edit
+        import engine
+        import numpy as np
+        from PIL import Image, ImageDraw
+        for side, box in {"bottom": (300, 400, 380, 1344), "top": (300, 0, 380, 900), "left": (0, 600, 500, 660), "right": (400, 600, 896, 660)}.items():
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(engine, "DRAFTS", d), mock.patch.object(engine, "INPUT", d):
+                os.makedirs(os.path.join(d, "a"))
+                im = Image.new("RGB", (896, 1344), "white")
+                ImageDraw.Draw(im).rectangle(box, fill="navy")
+                im.save(os.path.join(d, "a", "0.png"))
+                j = {"id": "a"}
+                more, _ = engine.Engine.settle(j, "0.png")
+                self.assertTrue(more and j["grow"] and not j.get("try"), side)
+                with Image.open(os.path.join(d, "a_wide.png")) as wide, Image.open(os.path.join(d, "a_strip.png")) as strip:
+                    page, mark = np.asarray(wide).astype(int), np.asarray(strip)
+                self.assertLess(abs(page.shape[1] / page.shape[0] - 896 / 1344), .01)
+                self.assertLess((mark > 0).mean(), .15)
+                done = page.copy()
+                done[mark > 0] = 250  # drawn: background that is not quite white
+                Image.fromarray(done.astype(np.uint8)).save(os.path.join(d, "a", "1.png"))
+                more, name = engine.Engine.settle(j, "1.png")
+                self.assertEqual((more, name), (False, "1.png"), side)
+                self.assertFalse(os.path.isfile(os.path.join(d, "a_wide.png")))
+                with Image.open(os.path.join(d, "a", name)) as out:
+                    self.assertEqual(out.size, (896, 1344))
+                    self.assertFalse(engine.cut_sides(out))
+
+    def test_another_shape_gives_room(self):
+        import engine
+        self.assertGreater(1 / 1.4, engine.other_shape(960, 1280, {"bottom": .5})[0] / engine.other_shape(960, 1280, {"bottom": .5})[1])
+        W, H = engine.other_shape(896, 1344, {"left": .5})
+        self.assertGreater(W / H, 896 / 1344)
+        self.assertEqual(engine.other_shape(960, 1280, {"left": .5, "top": .5}), (960, 1280))
+
+    def test_pose_on_another_shape(self):
+        import pose
+        p = {"w": 896, "h": 1344, "strength": .8, "points": [[.5, .1], [.5, .9]] + [None] * 16}
+        q = pose.onto(p, 1344, 896)
+        self.assertAlmostEqual(q["points"][0][0], .5)
+        self.assertAlmostEqual(q["points"][1][1], .9)
+
+
+class Men(unittest.TestCase):
+    def test_who_is_a_man(self):
+        for text, want in {"adult man, red hair": True, "Male_Focus, beard": True, "1boy, solo, hat": True, "1boy, red hair": False, "red hair, smile": False, "": False}.items():
+            self.assertEqual(store.man(text), want, text)
+
+    def test_shared_prompt_of_a_man(self):
+        c, n = mix.shared("noir", "sfw")
+        full, neg = store.final_prompt("adult man, beard, black suit", c, n)
+        for x in ("1boy", "solo", "adult man", "(mature male:1.2)", "beard"):
+            self.assertIn(x, full.split(", "))
+        self.assertNotRegex(full, r"1girl|woman|female|long gloves|victory rolls|revealing")
+        self.assertNotIn("1boy", neg.split(", "))
+        self.assertIn("childlike", neg)
+        woman = store.final_prompt("red hair", c, n)
+        self.assertIn("1girl, solo, adult woman", woman[0])
+        self.assertIn("1boy", woman[1])
+        with self.assertRaises(store.Problem):
+            store.final_prompt("adult man, young boy", c, n)
+
+    def test_men_and_women_keep_their_own_outfits(self):
+        d = mix.data()
+        men = {n for n, p in d.people.items() if p["man"]}
+        self.assertGreater(len(men), 100)
+        for t in store.themes():
+            for man in (True, False):
+                self.assertTrue(all((mix.base(n) in men) == man for n in mix.outfits(t, "sfw", man)), t)
+        m = mix.mix("", "pirate", "nsfw", text="adult man, red hair")
+        self.assertTrue(m["man"] and m["lent"] and m["scene"])
+
+    def test_no_shirt_stays_with_the_outfit(self):
+        import animate
+        import wear
+        text = "adult man, smile, topless male, red shorts"
+        self.assertEqual(wear.parts(text)[0], ["topless male", "red shorts"])
+        self.assertEqual(animate._worn({"prompt": text}), ["red shorts"])
+        self.assertNotIn("topless male", wear.dress(text, ["white shirt", "blue jeans"]))
+        for (t, r), rows in mix.data().scenes.items():
+            for n, x in rows.items():
+                if "topless male" in mix.tags(x):
+                    self.assertTrue(mix.data().people[mix.base(n)]["man"], n)
+
+    def test_names_and_movements(self):
+        import animate
+        self.assertIn(store.random_name(man=True).split()[0].lower(), store.MEN)
+        self.assertEqual(animate._his("An adult woman. She turns her head and winks with her eyes; it suits her."), "An adult man. He turns his head and winks with his eyes; it suits him.")
+
+
+class Backgrounds(unittest.TestCase):
+    def test_every_theme_has_its_own(self):
+        rows = wall.scenes()
+        for t in store.themes():
+            self.assertGreaterEqual(sum(t in x["themes"] for x in rows), 3, t)
+        self.assertTrue(all("pirate" in x["themes"] for x in wall.fitting("pirate_queens", rows)))
+        self.assertTrue(all(not x["themes"] for x in wall.fitting("zebra", rows)))
+        self.assertTrue(all(x["themes"] for x in wall.offered() if x["name"] in ("Saloon", "Oasis", "Bakery kitchen")))
+
+    def test_the_list_that_comes_back_is_the_same(self):
+        with open(os.path.join(HOME, "prompts", "backgrounds.txt"), encoding="utf8") as f:
+            self.assertEqual(f.read(), wall.READY)
+
+
+class FindByTags(unittest.TestCase):
+    HAVE = {"a": {"long red hair", "glasses", "witch hat"}, "b": {"red hair", "holding bow (weapon)"}, "c": {"blue hair", "glasses", "chat"}}
+
+    def test_find(self):
+        import find
+        with mock.patch.object(find, "index", lambda: self.HAVE):
+            for text, want in {"red hair": "ab", "red_hair, glasses": "a", "red hair, -glasses": "b", "(glasses:1.2)": "ac", "hat": "a", "-hat": "bc", "blu": "c", "blu, glasses": "",
+                               "bow (weapon)": "b", "-gla": "abc", "": "abc", ",": "abc", "nothing": ""}.items():
+                self.assertEqual("".join(find.pictures(text)), want, text)
+            self.assertEqual(find.tags("-gla"), [{"tag": "glasses", "n": 2}])
+            self.assertEqual(find.tags("r"), [])
+
+    def test_plain(self):
+        import find
+        self.assertEqual([find.plain(x) for x in ("(Long_Hair:1.2)", "bow \\(weapon\\)", "((smile))", "1girl")], ["long hair", "bow (weapon)", "smile", "1girl"])
+
+
+class Retry(unittest.TestCase):
+    def test_restart(self):
+        """The same picture starts again at the front of the queue, and nobody sees it as stopped meanwhile."""
+        import asyncio
+        import engine
+        E, calls = engine.Engine(), []
+        E.ready = True
+        j = {"id": "a", "status": "working", "phase": "draft", "onward": True, "try": 2, "prompt_id": "p1", "seed": 5, "kind": None}
+        E.jobs, E.frames = {"a": j}, {"a": (7, "", b"")}
+
+        async def get(path):
+            return {"queue_running": [[0, "p1"]], "queue_pending": []}
+
+        async def post(path, data):
+            calls.append((path, data))
+            self.assertIn(j["status"], engine.LIVE)
+            return 200, {"prompt_id": "p2"}
+        E.get, E.post = get, post
+        E.client = "c"
+        with mock.patch.object(E, "build", lambda j: {}), mock.patch.object(E, "may_retry", lambda j: False), mock.patch.object(engine.parts, "need", lambda: None):
+            asyncio.run(E.restart(j))
+        self.assertEqual([c[0] for c in calls], ["/interrupt", "/prompt"])
+        self.assertTrue(calls[1][1]["front"])
+        self.assertEqual((j["prompt_id"], j["status"], j["phase"]), ("p2", "waiting", "full"))
+        self.assertNotEqual(j["seed"], 5)
+        self.assertNotIn("try", j)
+        self.assertNotIn("sending", j)
+        self.assertFalse(E.frames)
+
+    def test_only_what_is_being_drawn(self):
+        import engine
+        may = engine.Engine.may_restart
+        self.assertTrue(may({"status": "working", "phase": "draft"}))
+        self.assertTrue(may({"status": "working", "phase": "finish", "onward": True}))
+        self.assertFalse(may({"status": "working", "phase": "finish"}))
+        self.assertFalse(may({"status": "waiting", "phase": "draft"}))
+        self.assertFalse(may({"status": "working", "phase": "edit", "kind": "edit"}))
+
+
+class Backgrounds(unittest.TestCase):
+    P, C, N = "red hair, coat, boots", "1girl, solo, adult woman, (white background, simple background:1.2), {prompt}, masterpiece", "scenery, blurry"
+
+    def test_prompt(self):
+        """The background takes the place of the white page; without one nothing changes."""
+        import store
+        import wall
+        full, neg = wall.behind(self.P, self.C, self.N, "beach, palm tree")
+        self.assertIn("beach, palm tree", full)
+        self.assertIn("red hair", full)
+        self.assertNotIn("white background", full)
+        self.assertNotIn("scenery,", neg)
+        self.assertEqual(wall.behind(self.P, self.C, self.N, ""), store.final_prompt(self.P, self.C, self.N))
+        with self.assertRaises(store.Problem):
+            wall.behind(self.P, self.C, self.N, "teenager in a park")
+
+    def test_saved_whole_and_never_cropped(self):
+        import engine
+        j = {"id": "a", "stem": "x", "mode": "new", "scene": "beach", "crop": True, "page": [896, 1344]}
+        self.assertFalse(engine.Engine.may_retry(j))
+        g = engine.Engine.behind({"13": {"inputs": {"model": ["3", 0], "cfg": 5.5}}, "15": {"inputs": {"image": ["29", 0]}}, "37": {}}, j)
+        self.assertNotIn("15", g)
+        self.assertEqual((g["37"]["class_type"], g["37"]["inputs"]["images"]), ("SaveImage", ["29", 0]))
+        self.assertTrue(engine.Engine.may_retry({"mode": "new", "scene": "", "crop": False}))
+        self.assertFalse(engine.Engine.may_retry({"mode": "new", "scene": "", "crop": True}))
+
+    def test_scenic(self):
+        import wear
+        from PIL import Image
+        self.assertTrue(wear.scenic(Image.new("RGB", (300, 400), (40, 90, 160))))
+        self.assertFalse(wear.scenic(Image.new("RGB", (300, 400), "white")))
+        self.assertFalse(wear.scenic(Image.new("RGBA", (300, 400), (40, 90, 160, 0))))
+
+
+class AnimationPrompts(unittest.TestCase):
+    LOOK = "orange hair, ponytail, holding a lantern, standing, red coat, white shirt, boots"
+
+    def test_from_the_picture(self):
+        """Looks, what she holds, steps in order and a change of the face, also when the prompt does not say what happens."""
+        import wan
+        text = wan.write(known=self.LOOK, clothes=["red coat", "white shirt", "boots"], loop=False)
+        for part in ("An adult woman with an orange ponytail", "wearing a red coat, a white shirt and boots", "is standing", "holding a lantern", "First, she", "Then she", "Finally, "):
+            self.assertIn(part, text)
+        self.assertEqual(text, wan.write(known=self.LOOK, clothes=["red coat", "white shirt", "boots"], loop=False))
+        self.assertGreater(len({wan.write(known=self.LOOK, pick=n) for n in range(12)}), 3)
+
+    def test_length_and_own_words(self):
+        import wan
+        short, long = (wan.write(known=self.LOOK, seconds=n) for n in (2, 5))
+        self.assertLess(len(short.split()), len(long.split()))
+        self.assertLessEqual(len(wan.write(known=self.LOOK, clothes=["red coat", "white shirt", "boots"], seconds=5, room=70).split()), 70)
+        own = wan.write(idea="She waves at the viewer.", known=self.LOOK)
+        self.assertIn("She waves at the viewer.", own)
+        self.assertEqual(wan.write(idea=own, known=self.LOOK), own)
+
+    def test_reads_well(self):
+        import wan
+        for known in ("red hair, hair bun, sitting, holding up a beaker", "black hair, determined", "", "blue hair, looking back, white jacket"):
+            text = wan.write(known=known)
+            for bad in (",,", "  ", " ,", "{", "of strands"):
+                self.assertNotIn(bad, text)
+        self.assertIn("holding a beaker", wan.write(known="red hair, hair bun, sitting, holding up a beaker"))
+
+    def test_scores(self):
+        import wan
+        self.assertIn("motion score: 4.0", wan.scores("She dances on the spot."))
+        self.assertIn("motion score: 3.0", wan.scores("She waves."))
+
+
+class AnimationLoras(unittest.TestCase):
+    def test_names(self):
+        import loras
+        for name, want in {"Spin_high_noise.safetensors": "high", "12Low noise-Wind.safetensors": "low", "WindHighWan2_2.safetensors": "high", "Walk-22-L-e8.safetensors": "low", "Turn_HN_75.safetensors": "high",
+                           "slow_motion.safetensors": "", "highlight.safetensors": "", "Flower glow.safetensors": ""}.items():
+            self.assertEqual(loras.half(name)[0], want, name)
+
+    def test_each_half_gets_its_own_file(self):
+        import loras
+        old = loras.files
+        loras.files = lambda kind="sdxl": dict.fromkeys(["12High noise-Wind.safetensors", "40Low noise-Wind.safetensors", "Spin.safetensors", "Jump_low_noise.safetensors"] if kind == "wan" else [], "")
+        try:
+            got = loras.pairs()
+            self.assertEqual(sorted(got), ["12High noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"])
+            g = {n: {"class_type": "UNETLoader", "inputs": {}} for n in "12"}
+            g.update({"5": {"class_type": "M", "inputs": {"model": ["1", 0]}}, "6": {"class_type": "M", "inputs": {"model": ["2", 0]}}})
+            loras.put_video(g, {"loras": [{"file": f, "strength": .8, "words": ""} for f in sorted(got)]})
+
+            def chain(node):
+                out, n = [], g[node]["inputs"]["model"][0]
+                while g[n]["class_type"] != "UNETLoader":
+                    out.append(g[n]["inputs"]["lora_name"])
+                    n = g[n]["inputs"]["model"][0]
+                return n, out[::-1]
+            self.assertEqual(chain("5"), ("1", ["12High noise-Wind.safetensors", "Spin.safetensors"]))
+            self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
+        finally:
+            loras.files = old
 
 
 if __name__ == "__main__":

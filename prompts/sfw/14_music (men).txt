@@ -1,0 +1,9 @@
+# Outfits, expressions and poses of music for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Bastian Riffmore | rock guitarist, grin, playing guitar, black leather jacket, grey t-shirt, ripped jeans, black boots
+Emil Cadenza | violinist, closed eyes, playing violin, black tailcoat, white waistcoat, white bow tie
+Quentin Beatley | dj, happy, hand on headphones, purple hoodie, headphones around neck, white pants, high tops
+Bastian Riffmore | rock drummer, laughing, holding drumsticks, black tank top, red bandana, black jeans, black sneakers
+Quentin Beatley | singer, open mouth, holding microphone, white jacket, gold necklace, black shirt, white pants, white sneakers

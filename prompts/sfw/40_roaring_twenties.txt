@@ -1,0 +1,14 @@
+# Outfits, expressions and poses of roaring_twenties, for sfw. Anybody can wear them.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Vivienne Goldleaf | flapper, smile, dancing, black fringe dress, pearl necklace, feather headband, black gloves, high heels
+Josephine Larkspur | jazz singer, open mouth, holding microphone, standing, gold sequin dress, white feather boa, long gloves
+Dorothea Quill | newspaper reporter, curious, holding notebook, brown cloche hat, beige coat, brown skirt, loafers
+Mabel Fairbanks | aviator, grin, hands on own hips, standing, brown leather jacket, white scarf, aviator cap, beige trousers, brown boots
+Lucille Ravenscourt | casino owner, smirk, holding playing card, emerald green dress, fur stole, gold bracelet
+Harriet Bloomsbury | bartender, one eye closed, holding cocktail glass, white shirt, black vest, black bow tie, black trousers
+Estelle Marchetti | silent film star, looking to the side, hand on own cheek, silver evening gown, white fur shawl, diamond tiara
+Winifred Sharpe | private investigator, serious, adjusting hat, grey trench coat, grey fedora, black gloves
+Opal Rutherford | golfer, happy, holding golf club, argyle sweater, white pleated skirt, flat cap, two-tone shoes
+Cordelia Vance | art deco dancer, closed eyes, arms up, twisted torso, gold and black dress, gold headpiece, gold armlets

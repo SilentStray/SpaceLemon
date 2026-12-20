@@ -44,8 +44,14 @@ partial class Studio
             var theme = Pick(new[] { ("", "All themes") }.Concat(Same(Lib.Select(x => x.theme).Distinct().OrderBy(x => x))), wTheme, v => { wTheme = v; fill(); }, "Theme"); var rating = Pick(new[] { ("", "All ratings") }.Concat(Same(Ratings)), wRating, v => { wRating = v; fill(); }, "Rating");
             var find = Box(wFind, v => { wFind = v; fill(); }, "Search names");
             // where
-            var text = Area(wText, 3, v => wText = v, "For example: city, night, neon lights, rain"); FrameworkElement own = Field("Background in words", text, "Short words separated by commas. {rain|snow} picks one at random"); own.Visibility = wScene == "" ? Visibility.Collapsed : Visibility.Visible;
-            var scene = Pick(new[] { ("", "Fits the theme of the character") }.Concat(walls.scenes.Select(x => (x.name, x.name))).Concat(new[] { (Own, "Write my own") }), walls.scenes.Any(x => x.name == wScene) || wScene == Own ? wScene : "", v => { wScene = v; own.Visibility = v == "" ? Visibility.Collapsed : Visibility.Visible; var s = walls.scenes.FirstOrDefault(x => x.name == v); if (s != null) text.Text = s.prompt; });
+            var text = Area(wText, 3, v => wText = v, "For example: city, night, neon lights, rain"); ContentControl scene = new ContentControl { Focusable = false }; string sceneFor = null; FrameworkElement own = Field("Background in words", text, "Short words separated by commas. {rain|snow} picks one at random"); own.Visibility = wScene == "" ? Visibility.Collapsed : Visibility.Visible;
+            void scenes() // only the backgrounds that belong to the theme of the chosen characters
+            {
+                var of = Lib.Where(x => wOn.Contains(x.f)).Select(x => x.theme).Distinct().OrderBy(x => x).ToList(); var key = string.Join("|", of); if (key == sceneFor) return; sceneFor = key;
+                var fit = of.Count == 0 ? new List<Scene>() : ScenesOf(walls.scenes, of); if (wScene != "" && wScene != Own && !fit.Any(x => x.name == wScene)) wScene = "";
+                void shown() => own.Visibility = wScene == "" ? Visibility.Collapsed : Visibility.Visible;
+                scene.Content = Pick(new[] { ("", "Fits the theme of the character") }.Concat(fit.Select(x => (x.name, x.name))).Concat(new[] { (Own, "Write my own") }), wScene, v => { wScene = v; shown(); var s = walls.scenes.FirstOrDefault(x => x.name == v); if (s != null) text.Text = s.prompt; }, "Background"); shown();
+            }
             var light = Pick(new[] { ("", "As in the background"), ("morning", "Morning"), ("golden", "Golden hour"), ("overcast", "Cloudy"), ("rain", "Rain"), ("night", "Night"), ("neon", "Neon lights") }, wLight, v => wLight = v);
             var shot = Pick(new[] { ("auto", "Choose for me"), ("far", "Small, with a lot of background"), ("full", "Whole body"), ("thigh", "From the knees up"), ("upper", "Upper body"), ("face", "Close-up") }, wShot, v => wShot = v);
             // how large
@@ -63,10 +69,10 @@ partial class Studio
                 int n = (int)Read(wCount, "Wallpapers of each", 1, 10);
                 await Api.Post<NewJobs>("/api/wallpapers", new { files = wOn, width = wWide.Trim(), height = wHigh.Trim(), scene = wScene == "" ? "" : wText, light = wLight, shot = wShot, place = wPlace, count = n, seed = wSeed }); await Poll(); DrawWalls();
             }, "main", "Draws the wallpapers: the character and the background together");
-            total = () => { int.TryParse(wCount, out int n); count.Text = wOn.Count == 0 ? "Choose a character first." : $"{Many(wOn.Count * Math.Max(1, n), "wallpaper")}, one character in each."; go.IsEnabled = Ready && wOn.Count > 0; };
+            total = () => { scenes(); int.TryParse(wCount, out int n); count.Text = wOn.Count == 0 ? "Choose a character first." : $"{Many(wOn.Count * Math.Max(1, n), "wallpaper")}, one character in each."; go.IsEnabled = Ready && wOn.Count > 0; };
             fill(); total();
             Put(Keep(Col(12, H2("Make a wallpaper"), H3("1. Choose characters"), Row(theme, rating), find, Framed(who, 230), Bar(B("None", () => { wOn.Clear(); fill(); total(); })),
-                H3("2. Choose a background"), Field("Background", scene, "The list is the file backgrounds.txt in the prompts folder. You can add your own lines"), own, Row(Field("Light and weather", light), Field("Character", shot, "How much of the picture the character takes")), Field("Place of the character", Pick(new[] { ("left", "Left"), ("centre", "Centre"), ("right", "Right") }, wPlace, v => wPlace = v), "Left or right leaves room for the icons on your desktop. Only for wide pictures"),
+                H3("2. Choose a background"), Field("Background", scene, "Only the backgrounds that belong to the theme of the characters you chose. The list is the file backgrounds.txt in the prompts folder. You can add your own lines"), own, Row(Field("Light and weather", light), Field("Character", shot, "How much of the picture the character takes")), Field("Place of the character", Pick(new[] { ("left", "Left"), ("centre", "Centre"), ("right", "Right") }, wPlace, v => wPlace = v), "Left or right leaves room for the icons on your desktop. Only for wide pictures"),
                 H3("3. Choose a size"), Field("Shape", shape), size, Row(Field("Wallpapers of each", Box(wCount, v => { wCount = v; total(); })), Field("Seed", Box(wSeed, v => wSeed = v, "Random"), "The same seed and words give the same picture")), count, Bar(go, HelpButton("wall"))), "wall"), 400, wallBox, null, 0, true);
             DrawWalls();
         };

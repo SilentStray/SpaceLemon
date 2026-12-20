@@ -1,0 +1,9 @@
+# Outfits, expressions and poses of mythic for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Aurelio Sunspear | sun god, confident smile, holding spear, white and gold robe, gold laurel crown, gold armlets, sandals
+Caspian Wavecrest | sea god, serious, holding trident, blue robe, white sash, silver crown, flowing cape
+Thaddeus Stormcrown | thunder god, determined, holding hammer, silver breastplate, fur cape, blue tunic, boots
+Thaddeus Stormcrown | thunder god, serious, holding spear, topless male, blue waist cape, gold belt, gold armlets, gold laurel crown, sandals
+Aurelio Sunspear | god of the harvest, gentle smile, holding wheat, green and gold robe, leaf crown, gold belt, sandals

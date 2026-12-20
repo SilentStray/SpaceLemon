@@ -1,0 +1,9 @@
+# Outfits, expressions and poses of ancient for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Hector Marathides | ancient greek warrior, determined, holding spear, bronze breastplate, red cape, white tunic, sandals
+Cassian Aurelius | ancient roman senator, light smile, hand on own chest, white toga, purple sash, laurel wreath, sandals
+Khalid Nefersen | ancient egyptian architect, light smile, holding scroll, white robe, wide gold collar, gold armlets
+Hector Marathides | ancient olympic athlete, determined, holding discus, topless male, white loincloth, laurel wreath, sandals
+Cassian Aurelius | roman general, serious, standing, holding helmet under arm, gold breastplate, red cape, red tunic, brown sandals

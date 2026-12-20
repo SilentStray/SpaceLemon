@@ -1,0 +1,14 @@
+# Outfits, expressions and poses of feudal_japan, for sfw. Anybody can wear them.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Akane Morisato | samurai, serious, standing, hand on sheathed katana, red hakama, white kimono, black shoulder armor, sandals
+Shizuka Hanamori | tea master, gentle smile, seiza, holding tea cup, green kimono, gold obi, floral hair ornament
+Kaede Tsukihara | kunoichi, determined, crouching, holding kunai, black ninja outfit, red scarf, arm guards, tabi
+Yukiko Arashi | japanese archer, serious, standing, holding bow, white kimono, blue hakama, leather chest guard
+Chiyo Fujimura | traditional dancer, light smile, holding folding fan, twisted torso, purple kimono, long sleeves, gold hair stick
+Hotaru Izumi | lantern maker, happy, standing, holding paper lantern, orange yukata, white obi, geta
+Midori Kazehaya | ronin, smirk, walking, straw hat, grey haori, black hakama, sheathed sword
+Sayuri Tachibana | court lady, closed mouth, standing, hands together, layered red kimono, gold crown, long train
+Natsumi Kurogane | blacksmith, grin, hand on own hip, holding hammer, blue jinbei, leather apron, headband
+Reika Shirogane | shrine keeper, light smile, standing, holding broom, white kimono, red hakama, white tabi, red hair ribbon

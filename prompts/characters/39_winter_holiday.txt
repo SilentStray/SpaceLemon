@@ -1,0 +1,14 @@
+# The characters of winter_holiday: who they are and how they look, without clothes or pose.
+# Name, job | look
+
+--- CHARACTERS ---
+Noelle Frostwick, gift maker | brown hair, long hair, wavy hair, swept bangs, green eyes, dark skin, tall female, long eyelashes
+Ingrid Snowdahl, skier | brown hair, medium hair, side braid, blunt bangs, purple eyes, fair skin, tall female, freckles
+Holly Evergrove, baker | red hair, long hair, wavy hair, parted bangs, amber eyes, fair skin, curvy, thick thighs, freckles
+Petra Winterhall, ice skater | black hair, long hair, twin braids, parted bangs, green eyes, fair skin, tall female
+Clara Bellweather, carol singer | brown hair, long hair, high ponytail, parted bangs, amber eyes, dark skin, tall female, long eyelashes
+Astrid Pinefall, reindeer keeper | blue hair, long hair, twin braids, blunt bangs, brown eyes, dark skin, curvy, thick thighs, freckles
+Marnie Coalhearth, cabin host | red hair, long hair, twin braids, blunt bangs, red eyes, pale skin, tall female, mole under eye
+Lumi Aurorasdottir, snow queen | pink hair, long hair, hime cut, parted bangs, blue eyes, tan, tall female
+Tilly Garland, decorator | black hair, short hair, bob cut, hair between eyes, amber eyes, dark skin, curvy, thick thighs
+Greta Sleighwood, sled driver | red hair, long hair, high ponytail, hair between eyes, brown eyes, dark skin, tall female, freckles

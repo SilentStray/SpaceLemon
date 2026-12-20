@@ -1,0 +1,9 @@
+# Outfits, expressions and poses of videogame for men, for sfw.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Kai Pixelwright | game hero, determined, holding sword, blue tunic, red scarf, brown belt, armored gloves, boots
+Jonas Levelsworth | game healer, gentle smile, holding staff, white and green robe, gold trim, pouch
+Zane Critwell | game rogue, smirk, holding dagger, black hooded cloak, purple vest, leather belt, boots
+Kai Pixelwright | game brawler, determined, fighting stance, topless male, red headband, hand wraps, blue martial arts pants, black shoes
+Zane Critwell | game archer, confident smile, holding bow, green hood, brown vest, white shirt, quiver, brown trousers, boots

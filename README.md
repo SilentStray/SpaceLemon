@@ -14,8 +14,9 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 
 ## What you can do
 
-- **Create characters.** Choose a theme and a character, or invent a new one. The app writes the outfit and pose for you, and you can change every word.
+- **Create characters.** Choose a character, or invent a new one, a woman or a man. Put them in any of 40 themes, from fantasy to feudal Japan, Halloween and motorsport. The app writes the outfit and pose for you, and you can change every word.
 - **Keep them the same person.** New pictures follow the face and clothes of the character.
+- **Add a background.** Keep the character cut out, or have them drawn in a complete scene. Every theme has its own backgrounds.
 - **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels.
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
 - **Repair and edit.** Redraw a hand, change a pose, remove leftover background, crop or paint.
@@ -115,8 +116,9 @@ In the **Detailers** tab you can:
 4. **Write in tags.** Short words with commas work best: `red hair, green eyes, blue coat, smile, sitting`. Suggestions appear while you type.
 5. **Make one thing stronger.** Write `(blue coat:1.2)` if the app overlooks something. Small steps are enough.
 6. **Let it surprise you.** `{red|blue|green} dress` picks one at random each time.
-7. **Show the pose.** If words don't give you the pose you want, use **Set a pose**. Copy one from a picture, or bend the stick figure.
-8. **Repair instead of starting again.** One bad hand? Open the picture in **Edit**, brush over the hand and redraw only that part.
+7. **Pick the shape.** Choose **Landscape** for lying, sitting and wide poses. Standing characters look best in **Portrait**.
+8. **Show the pose.** If words don't give you the pose you want, use **Set a pose**. Copy one from a picture, or bend the stick figure.
+9. **Repair instead of starting again.** One bad hand? Open the picture in **Edit**, brush over the hand and redraw only that part.
 
 ### Dos and don'ts
 
@@ -159,4 +161,4 @@ The **?** button in the app explains every screen. Point at an icon to see what 
 
 Found a problem, or have an idea? [Open an issue](https://github.com/edgeofsanity76/SpaceLemon/issues), or add **dustersevensix** on Discord.
 
-The app is built on [ComfyUI](https://github.com/Comfy-Org/ComfyUI), [ComfyUI IPAdapter plus](https://github.com/cubiq/ComfyUI_IPAdapter_plus), the [Impact Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and [Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack), and [ComfyUI Florence2](https://github.com/kijai/ComfyUI-Florence2). Press the **i** at the top right of the app for the full list, with the makers of the models and their licences.
+The app is built on [ComfyUI](https://github.com/Comfy-Org/ComfyUI), [ComfyUI IPAdapter plus](https://github.com/cubiq/ComfyUI_IPAdapter_plus), the [Impact Pack](https://github.com/ltdrdata/ComfyUI-Impact-Pack) and [Subpack](https://github.com/ltdrdata/ComfyUI-Impact-Subpack). Press the **i** at the top right of the app for the full list, with the makers of the models and their licences.

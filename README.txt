@@ -41,6 +41,8 @@ Create   Make new characters, one or several at once. They go into the library w
            Existing   click the card to see all characters with their faces. Search by name, theme, or only those with a picture
            New        invent a character
            Several    many pictures in one go
+         Men: New, then Man. They have looks, outfits and poses of their own, and their own files: "02_fantasy (men).txt". What
+         makes somebody a man are the words adult man in the look. Their outfits are for sfw; other ratings use the same ones.
          Then choose the theme, rating and outfit. Any of them go together. When you choose a character, their own theme is chosen
          too. If you had chosen another theme, that one stays. New characters
          that you keep join the lists, so you can mix them too.
@@ -79,8 +81,22 @@ Create   Make new characters, one or several at once. They go into the library w
          guides its own rating and more explicit ones, never a milder one. For other clothes, change them in the prompt, choose
          "Different clothes each time", or press "Use these clothes" on a character on a sheet. If you discard the first draft, the
          next one becomes the guide.
+         "Retry", on the tile of a picture that is being drawn, stops it and starts it again at once with a new seed. Use it when
+         the live preview does not look right. After Finish, "Stop" brings the draft back.
          "Stop all" stops everything that is being made or waiting. "Discard all" throws away the drafts and finished pictures
          you did not save. The library is not touched by either.
+         Background: "None" cuts the character out, for sheets and stickers. "Fits the theme", one from the list, or your own
+         words draws the character in a complete scene, and the picture is saved whole. The list is backgrounds.txt in the
+         prompts folder. For exact screen sizes, use Wallpaper.
+         Allow cropping: keeps a character that runs off the picture, with a straight edge on that side. The draft says so.
+         Switched off, the app adds "full body, wide shot, very wide shot" to every prompt, leaves out words that ask for less
+         (upper body, close-up, portrait), and completes or redraws a character that is still cut off. With a background it
+         is always off, and the app cannot check whether something is cut off, so look at the draft.
+         Shape: Automatic follows the pose. Portrait and Landscape make every new picture upright or wide. Landscape suits lying,
+         sitting and wide poses. "Several" has it under More options.
+         A character that is cut off a little gets the missing part added, and the rest of the picture stays as it is. If more
+         is missing, it is drawn again by itself, up to 5 times, on another shape or a slightly larger page (up to 3 times
+         when you chose the shape or a pose). The best one is used, in the normal size. Not while cropping is allowed, and not for "This picture, with changes".
          Pose: "Set a pose" makes new drafts follow a stick figure. Start from a ready-made pose, a picture or one of your
          characters (only the pose is taken from it), then drag the points. Save a pose to use it again. Regenerate keeps the
          pose. A pose counts for new pictures, not for "This picture, with changes".
@@ -96,6 +112,8 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          "Create new version" opens the Create tab with the character, theme, rating and prompt of the picture filled in. Change
          what you like and press Generate. The picture itself stays.
          "Show file" opens the folder in Windows with the picture selected.
+         Find by tags: type booru tags in the tag box, with commas between them. You see the pictures whose prompt has all of
+         them. A minus leaves pictures out: red hair, -glasses.
          Favourites and recent: the star on a character or picture makes it a favourite. The first list above the pictures
          shows only favourites, or what was made or animated lately, newest first.
          Libraries: "New library" makes one with its own pictures, sheets and characters. It starts with no characters,
@@ -108,14 +126,15 @@ Library  All your characters by name, each with a headshot. Click one to see it,
          one zip file. Choose which ratings go along, and whether the prompts do. For a few pictures: tick them, then Export.
          Exports go to "Exported characters" and never replace an older one.
 Animate  (in the Library, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, in 12 drawings a
-         second, as in anime, or 8. "Suggested for" makes a movement from the prompts of the
-         rating: the expression and pose of the picture. The button beside it takes those of somebody else in the list of that theme and
-         rating. Or choose a ready-made movement, or write your own. Florence, a
-         model that describes pictures, looks at the picture first, and the prompt is written by the advice of the makers of the video
-         model: movement first, short, fixed camera. Switch off "Write the prompt with Florence" to use your text as it is. The prompt is the movement, what the
+         second, as in anime, or 8. "Suggested for" writes the prompt from the picture
+         itself: the looks and clothes, what the character holds and how they stand, their expression and what their prompt says they do.
+         "Another" gives another movement; for ratings other than sfw it takes the expression and pose of somebody else in the list
+         of that theme and rating. Or choose a ready-made movement, or write your own. The
+         prompt is written the way AniSora learned them: who is in
+         the picture, then the movement step by step, then the hair and clothes, with a fixed camera. Longer animations get more steps. Switch off "Complete my text" to use your text as it is. The prompt is the movement, what the
          rating adds and the clothes of the picture. The result waits in Create. "Save animation" puts it beside the picture as a
-         .webp file with the same name; it moves, exports and goes away with the picture. "Play animations" in the Library
-         switches them on or off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
+         .webp file with the same name; it moves, exports and goes away with the picture. In the Library
+         a small play sign marks them, and they play while the mouse is over the thumbnail. "Play animations" switches that off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
          Bilibili) in engine\ComfyUI\models.
          prompts\animations.txt has the list. Name | what happens. Name [sfw, nsfw] | ... is only offered for those ratings.
          "Save as preset" in the Animate window adds a line for you, with the ratings you tick.
@@ -125,14 +144,20 @@ Sheets   Make a character sheet from a theme, then print or export it. Click a c
          Sticker sheet: tick this option for a border around every character. You choose its width and colour, and the export
          gives the size to set in Cricut Design Space. Without it you get the characters as they are. A new sheet starts
          with the choice of your last one.
+The bar at the bottom of the window shows how busy the processor (CPU), memory (RAM), graphics card (GPU) and its memory (VRAM)
+         are, for all programs together.
+
 Wallpaper  Draws a character from the library with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
          the looks and clothes of the library picture and gets a new pose. Check the draft, press Finish, then save it.
-         prompts\backgrounds.txt has the list. Name [themes] | tags. "Fits the theme" uses the themes between the brackets.
+         prompts\backgrounds.txt has the list. Name [themes] | tags. The themes between the brackets
+         decide for which characters it is offered, here and in Create.
 Detailers  The close-up repairs done when a character is finished. Switch them on or off, change their order and strength,
          or add your own with a YOLO detection model (.pt). Only add files from a source you trust.
 Advanced  Another model instead of WAI Illustrious v16.0, which the app is designed for, Set up models, and LoRAs: switch them on, set the strength, the
          trigger words, and whether they are used for characters, wallpapers or both.
+         LoRAs for animations have their own list. They must be made for Wan 2.2 I2V 14B (Wan 2.1 14B often works too). Two files
+         with high and low in their names are used as one. They count for new animations, at most 3 at a time.
 
 Prompts take booru tags (long_hair, blue_eyes) and suggest them while you type. New characters start from your template.
 Mouse wheel: zooms in the Edit screen and in the whole picture. Drag to move.
@@ -140,10 +165,6 @@ Folders (top): opens the folders for models, LoRAs and detector files. Press the
 
 Review drafts (top): stops after the first drawing. Press Finish to enlarge, detail and cut it out, or Regenerate to draw
          it again. In a batch, tick the drafts to draw again. Switch it off to go straight to the finished character.
-Allow cropping (top): keeps a character that runs off the picture instead of drawing it again. The character then gets a
-         straight edge on that side. The draft says so.
-         Switched off: the app adds "full body, wide shot, very wide shot" to every prompt, leaves out words that ask for less
-         (upper body, close-up, portrait), and draws again, up to 4 times, when the character is still cut off.
 Live preview (top): shows the picture while it is being made.
 
 Where things are

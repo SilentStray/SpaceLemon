@@ -22,7 +22,7 @@ subprocess.run([os.path.join(HOME, "engine", "python", "python.exe"), "-c", OWN_
 data = tempfile.mkdtemp()
 env = {**os.environ, "STUDIO_CPU": "1", "STUDIO_PORT": "8190", "STUDIO_DATA": data}
 p = subprocess.Popen([os.path.join(HOME, "engine", "python", "python.exe"), os.path.join(HOME, "app", "main.py"), "--no-window"], env=env)
-want = {"IPAdapterAdvanced", "FaceDetailer", "UltralyticsDetectorProvider", "Florence2Run", "ControlNetLoader"}
+want = {"IPAdapterAdvanced", "FaceDetailer", "UltralyticsDetectorProvider", "ControlNetLoader"}
 ok, end = False, time.time() + 900
 try:
     while time.time() < end and p.poll() is None and not ok:

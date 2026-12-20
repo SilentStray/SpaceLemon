@@ -120,8 +120,8 @@ def _place(rating, name):
     if name.lower() == "rating.txt":
         f = next((x for x in have if x.lower() == "rating.txt"), None)
     else:
-        theme = mix.theme_of(name, rating).lower()
-        f = next((x for x in have if x.lower() != "rating.txt" and mix.theme_of(x, rating).lower() == theme), None)
+        theme = mix.theme_of(name, rating).lower(), mix.for_men(name)
+        f = next((x for x in have if x.lower() != "rating.txt" and (mix.theme_of(x, rating).lower(), mix.for_men(x)) == theme), None)
     return os.path.join(d, f or name), f is not None
 
 

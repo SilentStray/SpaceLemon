@@ -1,0 +1,14 @@
+# The characters of desert_nights: who they are and how they look, without clothes or pose.
+# Name, job | look
+
+--- CHARACTERS ---
+Samira Dunewell, caravan leader | purple hair, short hair, bob cut, parted bangs, blue eyes, tan, curvy
+Yasmin Zahrani, storyteller | pink hair, long hair, wavy hair, blunt bangs, amber eyes, pale skin, curvy
+Leila Starcrest, stargazer | silver hair, short hair, bob cut, hair between eyes, blue eyes, pale skin, tall female, mole under eye
+Nadira Sandoval, treasure hunter | purple hair, medium hair, side braid, hair between eyes, green eyes, pale skin, tall female, long eyelashes
+Amara Oasis, water bearer | orange hair, long hair, hime cut, parted bangs, grey eyes, fair skin, athletic, mole under eye
+Farah Emberveil, sword dancer | green hair, long hair, wavy hair, blunt bangs, brown eyes, pale skin, tall female, long eyelashes
+Zaynab Goldspice, spice merchant | blue hair, short hair, bob cut, parted bangs, red eyes, pale skin, slim, long eyelashes
+Soraya Nightwind, royal guard | silver hair, long hair, twin braids, parted bangs, amber eyes, tan, slim
+Dalia Mirage, sorceress | red hair, long hair, hime cut, blunt bangs, green eyes, pale skin, athletic
+Inaya Moonwell, princess | orange hair, long hair, twin braids, swept bangs, amber eyes, pale skin, curvy, freckles

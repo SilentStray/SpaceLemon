@@ -1,0 +1,14 @@
+# Outfits, expressions and poses of desert_nights, for sfw. Anybody can wear them.
+# Whose it is | outfit, expression, pose
+
+--- OUTFITS ---
+Samira Dunewell | caravan leader, confident smile, standing, holding staff, blue robe, white headscarf, brown leather belt, sandals
+Yasmin Zahrani | storyteller, gentle smile, sitting, crossed legs, holding scroll, purple robe, gold sash, gold earrings
+Leila Starcrest | stargazer, looking up, holding telescope, dark blue cloak, white tunic, moon pendant
+Nadira Sandoval | treasure hunter, smirk, holding torch, beige tunic, red sash, baggy trousers, leather boots
+Amara Oasis | water bearer, light smile, holding clay jar, turquoise dress, gold belt, gold bangles, sandals
+Farah Emberveil | sword dancer, serious, dancing, holding scimitar, red and gold dress, long sleeves, gold headband
+Zaynab Goldspice | spice merchant, happy, holding basket, orange robe, green headscarf, coin necklace
+Soraya Nightwind | royal guard, serious, standing, holding spear, gold breastplate, white trousers, blue cape, turban
+Dalia Mirage | desert sorceress, light smile, spread arms, black and gold robe, black veil, ruby circlet
+Inaya Moonwell | princess, closed eyes, hand on own chest, white and gold gown, sapphire necklace, gold tiara, long cape

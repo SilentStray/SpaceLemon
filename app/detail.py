@@ -105,9 +105,37 @@ def _style_negative(full_negative):
     return ", ".join(dict.fromkeys(kept))
 
 
+# ---- men: the prompts that come with the engine's detailers are written for women
+SKIN = r"\b(?:skin|tan|scales|freckles|robot joints)$"
+EYES = r"\beyes$|^heterochromia$|^one eye closed$"
+HIS_PART = {
+    "face": EYES + "|" + SKIN + r"|\b(?:hair|bangs|sidelocks|ponytail|bun|braids?|undercut|sidecut|dreadlocks|cornrows|mohawk|afro|pompadour|bald|buzz cut|crew cut|hair slicked back)$|beard|stubble|goatee|mustache|sideburns|eyebrows?$|"
+            r"\bjaw|wrinkle|smile|grin|smirk|blush|mouth|\blips?\b|teeth|fangs|tusks|^(?:happy|sad|angry|determined|serious|laughing|surprised|confident|expressionless|smug|curious|evil|nervous|singing|looking back)$|"
+            r"scars? (?:on|across) (?:cheek|nose|face|eye)|^facial mark|^nose piercing$|glasses$|eyewear$|monocle|eyepatch|"
+            r"\b(?:hat|cap|crown|helmet|hood|headband|mask|headphones|bandana|headscarf|beret|turban|circlet|headdress|ears|horns|antlers|halo)$|\bon head$",
+    "eyes": EYES + "|" + SKIN + r"|smile|grin|eyebrows?$|^(?:happy|determined|serious|angry)$|glasses$|eyewear$|eyepatch|scars? across eye|^hair over one eye$",
+    "hands": SKIN + r"|^(?:holding|adjusting|playing|pointing|waving|throwing|writing|carrying|reaching)\b|\bhands?\b|gloves$|gauntlets$|hand wraps|^(?:crossed arms|salute|thumbs up|v|claws|arms up)$"}
+HIS_WORDS = {"face": "male focus, (masculine face:1.2), handsome, defined jawline", "eyes": "male focus, masculine eyes", "hands": "male focus, male hands"}
+HIS_AVOID = {"face": "(1girl, female, feminine face, androgynous:1.2), long eyelashes, makeup, lipstick, eyeshadow", "eyes": "(1girl, female, feminine, androgynous:1.2), long eyelashes, makeup, eyeshadow, eyeliner", "hands": "1girl, female, nail polish, long fingernails"}
+HERS = re.compile(r"\b(?:breasts?|boobs?|areolae?|pussy|vagina|vulva|labia|clitor\w*)\b", re.I)
+
+
+def for_him(part, prompt, add, avoid):
+    """(prompt, negative) for a man's face, eyes or hands, or None when they can't be seen in this pose."""
+    tags = [t for t in (re.sub(r":[\d.]+$", "", x.strip().strip("()")) for x in store.booru(prompt).split(",")) if t]
+    if part != "hands" and "from behind" in tags and "looking back" not in tags or part == "eyes" and "closed eyes" in tags:
+        return None
+    mine = [t for t in dict.fromkeys(tags) if re.search(HIS_PART[part], t, re.I)]
+    add = re.sub(r"\bbeautiful (?=face|eyes)", "handsome " if part == "face" else "sharp ", add)
+    text = ", ".join(x for x in ("adult man", HIS_WORDS[part], ", ".join(mine), add) if x)
+    return store.final_prompt(text, "1girl, solo, adult woman, (mature female:1.1), {sticker}, masterpiece, best quality, amazing quality",
+                              ", ".join(x for x in (HIS_AVOID[part], avoid, "text, watermark, blurry, worst quality, low quality, lowres") if x))
+
+
 def apply(g, j, rows):
     """Puts the detailers of this sticker into the engine's work, in order. Returns {node: [name, number, of how many]}."""
-    rows = [r for r in rows if r["on"]]
+    his = store.man(j["prompt"])
+    rows = [r for r in rows if r["on"] and not (his and not r["built_in"] and HERS.search(r["name"] + ", " + r["prompt"]))]
     have, image, steps, template = files(), g["25"]["inputs"]["image"], {}, copy.deepcopy(g["29"])
     complexion = {k: j.get(k) for k in ("skin_tone", "undertone")}
     skin_tags = store.appearance_prompt("", "", "", complexion)[0]
@@ -120,9 +148,14 @@ def apply(g, j, rows):
             add = ", ".join(x for x in (r["prompt"], skin_tags) if x)
             avoid = ", ".join(x for x in (r["avoid"], style_neg) if x)
             g[p]["inputs"].update(always_add=add, negative=avoid, confidence=r["confidence"])
+            if his:
+                full, neg = for_him(r["id"], g[p]["inputs"]["prompt"], add, avoid) or ("", "")
+                g[p] = {"class_type": "CLIPTextEncode", "inputs": {"text": full, "clip": ["4", 0]}}
+                g[p + "1"] = {"class_type": "CLIPTextEncode", "inputs": {"text": neg, "clip": ["4", 0]}}
+                g[n]["inputs"].update(positive=[p, 0], negative=[p + "1", 0], bbox_threshold=r["confidence"] if full else 1.0)  # 1.0: nothing is found, the picture stays as it is
         else:
             n, q = f"9{i:02}0", f"9{i:02}"
-            text = ", ".join(x for x in (r["prompt"], j["prompt"] if r["own"] else "") if x)
+            text = ", ".join(x for x in ("adult man" if store.man(j["prompt"]) else "", r["prompt"], j["prompt"] if r["own"] else "") if x)
             avoid = ", ".join(x for x in (r["avoid"], style_neg) if x)
             full, neg = store.final_prompt(text, edit.COMMON, avoid, complexion if r["own"] else None)
             g[q + "1"] = {"class_type": "UltralyticsDetectorProvider", "inputs": {"model_name": r["model"]}}
@@ -135,7 +168,7 @@ def apply(g, j, rows):
         image, steps[n] = [n, 0], [r["name"], i, len(rows)]
     for k, nodes in NODES.items():
         if not any(r["id"] == k for r in rows):
-            for n in nodes:
+            for n in (*nodes, nodes[1] + "1"):
                 g.pop(n, None)
     g["15"]["inputs"]["image"] = image
     return steps

@@ -36,6 +36,20 @@ EVERYDAY = [mix.tags(x) for x in (
     "laughing, jumping, outstretched arms, pink sweater, white skirt, white sneakers",
     "parted lips, sitting, hugging own legs, striped shirt, blue shorts, socks, sneakers")]
 
+EVERYDAY_MEN = [mix.tags(x) for x in (
+    "smile, hands in pockets, standing, white shirt, blue jeans, brown belt, sneakers",
+    "light smile, walking, looking to the side, grey sweater, black pants, brown boots, red scarf",
+    "grin, crossed arms, standing, black leather jacket, white t-shirt, blue jeans, black boots",
+    "confident smile, adjusting sleeves, standing, navy suit, white shirt, red necktie, black shoes",
+    "happy, waving, standing, green hoodie, grey shorts, white sneakers",
+    "serious, hand on own chin, standing, brown coat, black turtleneck, grey trousers, brown shoes",
+    "laughing, hand on own head, sitting, crossed legs, plaid shirt, rolled up sleeves, khaki pants, brown boots",
+    "smirk, leaning to the side, hand on own hip, black shirt, black vest, black trousers, silver necklace",
+    "determined, fighting stance, clenched hand, red track jacket, black pants, white sneakers",
+    "one eye closed, thumbs up, standing, orange t-shirt, denim overalls, work boots",
+    "light smile, on one knee, arms on own knee, blue denim jacket, white t-shirt, black pants, sneakers",
+    "curious, looking back, from side, beige trench coat, blue sweater, black trousers, brown shoes")]
+
 
 def _slot(x):
     return next((k for k, r in SLOTS.items() if r.search(re.sub(r"[()]|:[\d.]+", "", x))), "")
@@ -51,13 +65,13 @@ class Row:
         self.covers = frozenset(_slot(x) for x in self.worn) & {"full", "top", "bottom", "under"}
 
 
-def make(theme, rating, seed):
+def make(theme, rating, seed, man=False):
     """(whose role it is, the outfit). The same seed gives the same outfit, as long as the lists stay the same."""
-    r, d = random.Random(f"{theme}|{rating}|{seed}"), mix.data()
-    plain = rating == "sfw" or (theme, rating) not in d.scenes
-    pool = [Row(n, mix.tags(x)) for n, x in mix.outfits(theme, rating).items()]
-    more = [Row("", x) for x in EVERYDAY] if plain and len(pool) < 10 else []
-    pool = pool or more or [Row("", x) for x in EVERYDAY]
+    r, everyday = random.Random(f"{theme}|{rating}|{seed}"), EVERYDAY_MEN if man else EVERYDAY
+    plain = rating == "sfw" or not mix.own_outfits(theme, rating, man)
+    pool = [Row(n, mix.tags(x)) for n, x in mix.outfits(theme, rating, man).items()]
+    more = [Row("", x) for x in everyday] if plain and len(pool) < 10 else []
+    pool = pool or more or [Row("", x) for x in everyday]
     some = lambda rows, want: r.choice([x for x in rows if want(x)] or rows)
     if plain:  # clothes from one, pose from another; what the hands do fits the clothes
         a = some(pool, lambda x: x.covers)

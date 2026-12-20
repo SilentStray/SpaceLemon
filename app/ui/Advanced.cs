@@ -1,7 +1,7 @@
 // The Advanced screen: another model, and LoRAs.
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using System.Threading.Tasks; using System.Windows; using System.Windows.Automation; using System.Windows.Controls; using static U;
 
-public class Lora { public string file, name, use, words; public bool on, missing; public double strength; }
+public class Lora { public string file, name, use, words, note; public bool on, missing; public double strength; }
 public class AdvInfo { public string standard, own, use; public bool found; public List<string> models; public List<Lora> loras; }
 
 partial class Studio
@@ -20,7 +20,7 @@ partial class Studio
             var other = Tick("Use another model", aOther, on => { aOther = on; choose.Visibility = on ? Visibility.Visible : Visibility.Collapsed; if (!on && adv.own != "") Run(() => model("")); }, "Off: the app draws with the WAI model it is designed for");
             Border box(params object[] inside) => new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 14, 16, 14), Child = Col(10, inside) };
 
-            var rows = new StackPanel(); var count = Soft("");
+            var rows = new StackPanel(); var count = Soft(""); var films = new StackPanel(); var filmCount = Soft("");
             async Task save(Lora x, Action change)
             {
                 var before = new { x.file, x.on, x.strength, x.use, x.words }; change();
@@ -30,7 +30,8 @@ partial class Studio
             }
             void fill()
             {
-                rows.Children.Clear(); int used = adv.loras.Count(x => x.on); count.Text = adv.loras.Count == 0 ? "No LoRAs found yet." : $"{used} of {adv.loras.Count} in use";
+                rows.Children.Clear(); films.Children.Clear(); string told(List<Lora> all, string none) => all.Count == 0 ? none : $"{all.Count(x => x.on)} of {all.Count} in use"; bool film(Lora x) => x.use == "animations";
+                count.Text = told(adv.loras.Where(x => !film(x)).ToList(), "No LoRAs found yet."); filmCount.Text = told(adv.loras.Where(film).ToList(), "No LoRAs for animations found yet. Put them in the LoRAs folder, and press the refresh button at the top.");
                 foreach (var y in adv.loras.Where(x => x.on || x.name.IndexOf(aFind.Trim(), StringComparison.OrdinalIgnoreCase) >= 0))
                 {
                     var x = y; var tick = Tick(T(x.name, x.on ? "text" : "soft", 14, x.on), x.on, v => Run(() => save(x, () => x.on = v)), x.file); AutomationProperties.SetName(tick, "Use " + x.name);
@@ -40,10 +41,11 @@ partial class Studio
                         var strong = Late(N(x.strength), v => Run(async () => { double k; try { k = Read(v, "Strength", -2, 2); } catch (Problem) { fill(); throw; } await save(x, () => x.strength = k); }));
                         var use = Pick(new[] { ("all", "Everything"), ("characters", "Characters"), ("wallpapers", "Wallpapers") }, x.use, v => { if (v != x.use) Run(() => save(x, () => x.use = v)); });
                         var words = Late(x.words, v => Run(() => save(x, () => x.words = v)));
-                        more = Col(8, x.missing ? T("The file is missing. Put it back, or switch this off.", "bad", 13) : null, Row(Field("Strength", strong, "0.6 to 1 is normal. A lower number has less effect, and below 0 does the opposite. Press Enter to save"), Field("Use it for", use)), Field("Trigger words", words, "Words that this LoRA needs. They are put in front of every prompt. Look on the page where you downloaded it. Press Enter to save"));
+                        var power = Field("Strength", strong, "0.6 to 1 is normal. A lower number has less effect, and below 0 does the opposite. Press Enter to save");
+                        more = Col(8, x.missing ? T("The file is missing. Put it back, or switch this off.", "bad", 13) : null, string.IsNullOrEmpty(x.note) ? null : Soft(x.note), film(x) ? power : Row(power, Field("Use it for", use)), Field("Trigger words", words, "Words that this LoRA needs. They are put in front of every prompt. Look on the page where you downloaded it. Press Enter to save"));
                         ((FrameworkElement)more).Margin = new Thickness(28, 0, 0, 6);
                     }
-                    rows.Children.Add(new Border { BorderBrush = Brush("line"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 7, 0, 7), Child = Col(8, tick, more) });
+                    (film(x) ? films : rows).Children.Add(new Border { BorderBrush = Brush("line"), BorderThickness = new Thickness(0, 0, 0, 1), Padding = new Thickness(0, 7, 0, 7), Child = Col(8, tick, more) });
                 }
             }
             fill();
@@ -52,9 +54,10 @@ partial class Studio
             var page = Col(14, Join(H2("Advanced"), B("Folders", ModelFolders, "", "Open the folders for models and LoRAs, to add your own"), setup, again),
                 box(H3("Model"), T(adv.use == adv.standard ? $"{Plainly(adv.standard)}, the model this app is designed for" : $"{Plainly(adv.use)}, instead of {Plainly(adv.standard)}"), adv.found ? null : T("The file of this model is missing. Press Set up models to get it, or choose another one.", "bad"), other, choose,
                     Soft("This app is designed for the WAI model: the prompts and settings are tuned for it. Other Illustrious models also work, but pictures can look different. Drafts you already have keep the model they were drawn with.")),
-                box(Join(H3("LoRAs"), find), Soft("Small add-ons that teach the model a style, a background or an object. Switch one on, and it is used for everything you make from then on. Start with one at 0.8: several at once can spoil the picture."), count, rows));
+                box(Join(H3("LoRAs"), find), Soft("Small add-ons that teach the model a style, a background or an object. Switch one on, and it is used for everything you make from then on. Start with one at 0.8: several at once can spoil the picture."), count, rows),
+                box(H3("LoRAs for animations"), Soft("These teach AniSora a movement or an effect. They must be made for Wan 2.2 I2V 14B. Such a LoRA is often two files, one for high and one for low noise: put both in the LoRAs folder, and the app uses them together. Start with one at 0.8."), filmCount, films));
             page.MaxWidth = 780; page.HorizontalAlignment = HorizontalAlignment.Left;
-            Put(null, 0, Keep(page, "advanced"), Scroll(Col(H2("About these settings"), T("You do not need anything here to make characters or wallpapers."), T("If new pictures look wrong after a change, switch your LoRAs off one by one, or go back to the WAI model."), Soft("Only LoRAs for SDXL and Illustrious are listed. Others do not work with this model."), Bar(HelpButton("advanced")))), 390);
+            Put(null, 0, Keep(page, "advanced"), Scroll(Col(H2("About these settings"), T("You do not need anything here to make characters or wallpapers."), T("If new pictures look wrong after a change, switch your LoRAs off one by one, or go back to the WAI model."), Soft("Only LoRAs that fit are listed: for SDXL and Illustrious, and for animations those for Wan 14B. LoRAs that only make drawing faster are left out; AniSora is fast already."), Bar(HelpButton("advanced")))), 390);
         };
     }
 }
