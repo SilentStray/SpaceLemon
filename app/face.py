@@ -14,7 +14,7 @@ import store
 
 MODEL, READER = "noobIPAMARK1_mark1.safetensors", "clip-vision_vit-g.safetensors"
 # how strongly: whole drawing, close-up of the face, and how much the close-up may change at least
-LEVELS = {"light": (.35, .35, .4), "normal": (.6, .45, .42), "strong": (.75, .6, .45)}
+LEVELS = {"light": (.35, .3, .38), "normal": (.6, .4, .38), "strong": (.75, .5, .42)}
 OFF = "off"
 MADE = os.path.join(store.DATA, "faces")  # the faces that were drawn first, for characters made from scratch
 # a portrait has no use for these: they go into the whole picture only
@@ -22,7 +22,8 @@ NOT_FACE = re.compile(r"breast|chest|\bbust|curv|thigh|\bhips?\b|plump|muscul|to
                       r"\btails?$|wings$|\b(?:arm|leg|shoulder|body|navel|stretch)\b|\barms?$|body|build", re.I)
 PORTRAIT = ("1girl, solo, adult woman, (mature female:1.2), (portrait, head and shoulders:1.2), looking at viewer, light smile, {prompt}, plain white shirt, "
             "(white background, simple background:1.2), masterpiece, best quality, amazing quality")
-AVOID = "nsfw, nude, bare shoulders, (close-up, cropped head, realistic, 3d:1.2), full body, hat, hands, multiple views, text, watermark, bad quality, worst quality, worst aesthetic, lowres, deformed face, asymmetrical eyes"
+AVOID = ("nsfw, nude, bare shoulders, (close-up, cropped head, realistic, 3d:1.2), full body, hat, hands, multiple views, text, watermark, "
+         "bad quality, worst quality, worst detail, sketch, worst aesthetic, normal quality, average quality, oldest, old, early, very displeasing, displeasing, lowres, deformed face, asymmetrical eyes")
 
 
 def first(prompt, seed, appearance=None):
@@ -161,7 +162,7 @@ def put(g, j, folder):
             for u in users:
                 g[u]["inputs"]["model"] = [n, 0]
     follow("203", drawing, ["13"])
-    follow("204", close, ["25", "27"], weight_type="ease out", end_at=0.6)
+    follow("204", close, ["25", "27"], weight_type="composition", end_at=0.55)
     if "25" in g:
         g["25"]["inputs"]["denoise"] = max(g["25"]["inputs"]["denoise"], change)
     if not any(n in g for n in ("203", "204")):

@@ -91,14 +91,26 @@ class CharacterAppearance(unittest.TestCase):
     def test_finish_detailers_keep_skin_tone_and_undertone(self):
         graph = store.read_json(os.path.join(HOME, "app", "graph.json"), {})
         rows = detail.built_in(graph)
-        job = {"prompt": "black hair, smile", "seed": 42, "skin_tone": "deep brown", "undertone": "warm golden", "bust_size": "small breasts"}
+        job = {
+            "prompt": "black hair, smile",
+            "seed": 42,
+            "skin_tone": "deep brown",
+            "undertone": "warm golden",
+            "bust_size": "small breasts",
+            "full_negative": "bad quality, worst aesthetic, normal quality, oldest, very displeasing, (close-up, upper body:1.2), cropped legs",
+        }
         with unittest.mock.patch.object(detail, "files", return_value=[r["model"] for r in rows]):
             detail.apply(graph, job, rows)
         for node_id in ("49", "50", "55"):
             added = graph[node_id]["inputs"]["always_add"]
+            neg = graph[node_id]["inputs"]["negative"]
             self.assertIn("(deep brown skin:1.25)", added)
             self.assertIn("(warm golden undertones:1.15)", added)
             self.assertNotIn("breasts", added)
+            self.assertIn("worst aesthetic", neg)
+            self.assertIn("very displeasing", neg)
+            self.assertNotIn("close-up", neg)
+            self.assertNotIn("cropped legs", neg)
 
     def test_batch_uses_each_saved_bust_size_in_multiple_themes_and_seeds(self):
         async def check(folder):
