@@ -194,6 +194,14 @@ Outfits  Make outfits by themselves: describe one, or let a theme invent it. Sav
 Scene    Draws your characters in a place. Choose somebody as in Create, then a background: "Fits the theme", one from the
          list, or your own words. Light and weather, and how close we are, can be changed too. The picture is saved whole, in
          Characters. The list is backgrounds.txt in the prompts folder. For exact screen sizes, use Wallpaper.
+         Add a second character: two of your characters in one picture, with something they do together.
+
+Style    In Create and Scene: the whole look with one click, such as 90s anime, watercolour or chibi (chibi is for PG only).
+
+On a picture in Characters
+         Change outfit: other clothes on the same picture. The face, the hair and the pose stay.
+         Character card: one page with front, side and back, four expressions, colours and a profile. Always PG. Saved in
+         the folder Character cards.
 
 Wallpaper  Draws a saved character with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps

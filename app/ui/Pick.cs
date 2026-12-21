@@ -183,7 +183,7 @@ partial class Studio
         foreach (var x in now) { mMine[x.Key] = x.Value; lastDraw[x.Key] = string.Join(", ", x.Value); }
     }
     /// Pose, actions and special attributes. from: the number of the first heading
-    FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0)
+    FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0, bool two = false)
     {
         FrameworkElement one(int i, string part, string name, string tip, string empty, string random, string about)
         {
@@ -200,8 +200,8 @@ partial class Studio
                 n.Width = 92; n.ToolTip = "How many tags the random button gives"; return n;
             }
             FrameworkElement field() => TagField(part, name, have, () => { own = true; changed(part); }, of, empty, false, new object[] { B(random, roll, "", about + " that fit the theme and rating. Press it again for others"), much() });
-            f.Content = field(); return from == 0 ? Field(name, f, tip) : Col(6, H3($"{from + i}. {name}"), Soft(tip), f);
+            f.Content = field(); return from == 0 ? Field(name, f, tip) : Col(6, H3($"{from + i - (two ? 2 : 0)}. {name}"), Soft(tip), f);
         }
-        return Col(10, one(0, "pose", "Pose", "How the body and arms are placed, where we look from, and the expression.", "The app decides", "Random pose", "Picks tags for the pose"), one(1, "actions", "Actions", "What the character is doing. One or two work best.", "Nothing in particular", "Random action", "Picks actions"), one(2, "special", "Special attributes", "Everything else, such as effects, an animal beside them or a drawing style.", "None", "Random special attributes", "Picks tags"));
+        return Col(10, two ? null : one(0, "pose", "Pose", "How the body and arms are placed, where we look from, and the expression.", "The app decides", "Random pose", "Picks tags for the pose"), two ? null : one(1, "actions", "Actions", "What the character is doing. One or two work best.", "Nothing in particular", "Random action", "Picks actions"), one(2, "special", "Special attributes", "Everything else, such as effects, an animal beside them or a drawing style.", "None", "Random special attributes", "Picks tags"));
     }
 }

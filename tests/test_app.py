@@ -30,7 +30,9 @@ import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 import animate  # noqa: E402
 import care  # noqa: E402
+import card  # noqa: E402
 import clips  # noqa: E402
+import duo  # noqa: E402
 import rename  # noqa: E402
 import renew  # noqa: E402
 import around  # noqa: E402
@@ -44,6 +46,7 @@ import pick  # noqa: E402
 import parts  # noqa: E402
 import rules  # noqa: E402
 import store  # noqa: E402
+import style  # noqa: E402
 import timing  # noqa: E402
 import upgrade  # noqa: E402
 import wall  # noqa: E402
@@ -1342,6 +1345,58 @@ class Looks(unittest.TestCase):
 
     def test_look_of_a_whole_prompt(self):
         self.assertEqual(mix.look_of("{name}, black hair, green eyes, smile, red jacket, boots, standing"), "black hair, green eyes")
+
+
+class Creating(unittest.TestCase):
+    """Styles, two characters in a scene, and the character card."""
+
+    ONE = "adult woman, long hair, red hair, orange eyes, blue jacket, brown pants, boots, standing, smile"
+    MAN = "adult man, male focus, short hair, black hair, beard, white shirt, green vest, black pants"
+
+    def test_styles(self):
+        for k in style.STYLES:
+            full, avoid = style.put(k, self.ONE, "blurry")
+            self.assertNotEqual(full, self.ONE)
+            self.assertIn("red hair", full)
+            self.assertIn("blurry", avoid)
+            self.assertTrue(os.path.isfile(os.path.join(style.PICTURES, k + ".jpg")), k)
+        self.assertEqual(style.put("", self.ONE, "blurry"), (self.ONE, "blurry"))
+
+    def test_chibi_is_pg_only(self):
+        style.check("chibi", "sfw", self.ONE)
+        for rating in ("nsfw", "nsfw+", "nsfw++"):
+            with self.assertRaises(store.Problem):
+                style.check("chibi", rating, self.ONE)
+            with self.assertRaises(store.Problem):
+                style.check("", rating, self.ONE + ", chibi")
+
+    def other(self, man):
+        return {"act": "holding hands", **duo.person(self.MAN if man else self.ONE.replace("red", "green"), "western", "sfw", False, "")}
+
+    def test_two_keep_their_own_words(self):
+        a, b, avoid = duo.words(self.ONE, "western", "sfw", self.other(False), "beach", "", "full", "blurry, 2girls")
+        self.assertTrue("red hair" in a and "red hair" not in b and "green hair" in b and "green hair" not in a)
+        for x in (a, b):
+            self.assertIn("2girls", x)
+            self.assertIn("beach", x)
+            self.assertIn("holding hands", x)
+        self.assertNotIn("2girls", avoid)
+        self.assertIn("childlike", avoid)
+
+    def test_two_counts(self):
+        a, b, avoid = duo.words(self.ONE, "western", "sfw", self.other(True), "beach", "", "full", "blurry")
+        self.assertTrue("1girl, 1boy" in a and "1girl, 1boy" in b and "2boys" in avoid)
+        self.assertTrue("beard" in b and "beard" not in a)
+        self.assertIn("2boys", duo.words(self.MAN, "western", "sfw", self.other(True), "beach", "", "full", "blurry")[0])
+
+    def test_two_adults_only(self):
+        with self.assertRaises(store.Problem):
+            duo.words(self.ONE, "western", "sfw", {**self.other(False), "act": "playing with a child"}, "beach", "", "full", "")
+
+    def test_card_words(self):
+        self.assertEqual(card.words({"name": "Ada", "line": "Engineer", "profile": "Age: 27"})["name"], "Ada")
+        with self.assertRaises(store.Problem):
+            card.words({"name": "Ada", "line": "", "profile": "Age: 16"})
 
 
 class Wardrobe(unittest.TestCase):

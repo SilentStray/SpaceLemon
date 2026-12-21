@@ -16,6 +16,7 @@ import detail
 import face
 import mix
 import store
+import style
 
 # (shape, [(width, height, what for)])
 SIZES = [("Widescreen 16:9", [(1920, 1080, "Full HD"), (2560, 1440, "QHD"), (3840, 2160, "4K")]),
@@ -293,7 +294,7 @@ def jobs(r):
             full, neg = store.final_prompt(person, common, negative)
             out.append({"kind": "wall", "library": home, "old": "", "src": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"],
                         "stem": f"{store.slug(x['name'])}_{store.slug(x['rating'])}_{x['theme']}",
-                        "prompt": person, "common": common, "negative": negative, "full": full, "full_negative": neg, "empty": empty, "place": place, "mode": "wall", "w": w, "h": h})
+                        "prompt": person, "common": common, "negative": negative, "full": full, "full_negative": neg, "empty": empty, "place": place, "mode": "wall", "style": style.known(p.get("style")), "w": w, "h": h})
     return out
 
 
@@ -416,7 +417,7 @@ def graph(g, j, folder, clothes):
     out["25"]["inputs"]["image"] = ["74", 0]
     for n in ("49", "50", "55"):
         out[n]["inputs"].update(prompt=drop(j["full"], PLAIN), name=j["stem"], prompt_folder=store.settings()["prompts"])
-    steps = detail.apply(out, j, detail.load(g))
+    steps = detail.apply(out, j, style.details(j.get("style"), detail.load(g)))
     last = out.pop("15")["inputs"]["image"]
     face.put(out, j, folder)
     if j["phase"] == "full":

@@ -10,6 +10,7 @@ import face
 import heads
 import mix
 import store
+import style
 
 G=(r"dress|gown|sundress|minidress|leotard|bodysuit|jumpsuit|catsuit|shirt|t-shirt|blouse|top|crop top|tank top|tube top|halterneck|sweater|hoodie|cardigan|turtleneck|jacket|coat|raincoat|overcoat|trench coat|blazer|vest|waistcoat|tailcoat|corset|bustier|bodice|"
    r"robe|robes|kimono|yukata|toga|chiton|tunic|poncho|cape|cloak|capelet|shawl|stole|sarong|apron|overalls|skirt|miniskirt|pants|trousers|jeans|shorts|leggings|yoga pants|hakama|loincloth|pelvic curtain|swimsuit|bikini|one-piece|wetsuit|uniform|costume|suit|armor|breastplate|chainmail|pauldrons?|gauntlets|greaves|"
@@ -169,5 +170,5 @@ def put(g, j, folder):
     g.setdefault("202", {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": face.READER}})
     g["220"] = {"class_type": "LoadImage", "inputs": {"image": j["id"] + "_clothes.png"}}
     g["221"] = {"class_type": "IPAdapterAdvanced", "inputs": {"model": g["13"]["inputs"]["model"], "ipadapter": ["201", 0], "image": ["220", 0], "clip_vision": ["202", 0],
-                "weight": WEIGHT, "weight_type": "linear", "combine_embeds": "concat", "start_at": 0.0, "end_at": 1.0, "embeds_scaling": "V only"}}
+                "weight": WEIGHT * style.ease(j.get("style")), "weight_type": "linear", "combine_embeds": "concat", "start_at": 0.0, "end_at": 1.0, "embeds_scaling": "V only"}}
     g["13"]["inputs"]["model"] = ["221", 0]
