@@ -197,26 +197,136 @@ class StudioFilm:
         return {"ui": {"film": [name]}, "result": (begin,)}
 
 
-class StudioShot:
-    """The drawings of one shot of a story, enlarged, with their background."""
+def way(found, n, w, h, room=1.45):
+    """The way of a head through a shot: a square for every drawing, 0..1 of the page, or None. found: {number of the drawing: (x, y, side) in pixels}"""
+    if not found:
+        return None
+    at = np.array(sorted(found), float)
+    f = np.array([found[int(i)] for i in at], float)
+    mid = np.median(f[:, 2])
+    good = np.abs(f[:, 2] / mid - 1) < .5
+    for _ in range(2):  # a wrong find far beside the way does not count
+        if good.sum() > 3:
+            for k in range(2):
+                line = np.polyval(np.polyfit(at[good], f[good, k], 2 if good.sum() > 5 else 1), at)
+                good &= np.abs(f[:, k] - line) < f[:, 2] * .6
+    if good.sum() < max(2, len(at) * .35):
+        return None
+    at, f = at[good], f[good]
+    all_ = np.stack([np.interp(np.arange(n), at, f[:, k]) for k in range(3)], 1).astype(np.float32)
+    wide = max(1, min(9, n // 2) | 1)
+    all_ = np.stack([np.convolve(np.pad(all_[:, k], wide // 2, mode="edge"), np.ones(wide) / wide, "valid") for k in range(3)], 1)  # the close-up glides along and never trembles
+    side = np.minimum(all_[:, 2] * room, min(w, h))
+    x, y = np.clip(all_[:, 0] - side / 2, 0, w - side), np.clip(all_[:, 1] - side / 2, 0, h - side)
+    return np.stack([x / w, y / h, side / w, side / h], 1)
+
+
+def blend(page, face, box):
+    """Puts the close-up of a head back into a scene, with a soft edge and the light the scene has there."""
+    h, w = page.shape[:2]
+    x0, y0 = max(0, round(box[0] * w)), max(0, round(box[1] * h))
+    x1, y1 = min(w, round((box[0] + box[2]) * w)), min(h, round((box[1] + box[3]) * h))
+    a, b = x1 - x0, y1 - y0
+    new = np.clip(cv2.resize(face, (a, b), interpolation=cv2.INTER_AREA if face.shape[1] > a else cv2.INTER_CUBIC), 0, 1).astype(np.float32)
+    old = page[y0:y1, x0:x1].astype(np.float32)
+    new = np.clip(new + np.clip(cv2.GaussianBlur(old - new, (0, 0), max(2, a * .16)), -.08, .08), 0, 1)
+    yy, xx = np.mgrid[0:b, 0:a].astype(np.float32)
+    far = np.hypot((xx + .5) / a * 2 - 1, (yy + .5) / b * 2 - 1)
+    m = np.clip((.98 - far) / .3, 0, 1)[..., None]
+    m = m * m * (3 - 2 * m)
+    out = page.copy()
+    out[y0:y1, x0:x1] = old * (1 - m) + new * m
+    return out
+
+
+class StudioHeads:
+    """Follows a head through a shot of a story, and cuts a close-up of it out of every drawing and out of the sharp picture the shot began with.
+    of: how many characters there are; who: the first is the one on the left. A head that is large already needs no close-up."""
     @classmethod
     def INPUT_TYPES(cls):
-        return {"required": {"images": ("IMAGE",), "upscale_model": ("UPSCALE_MODEL",), "folder": ("STRING", {"default": ""}), "pace": ("STRING", {"default": ""})}}
+        return {"required": {"images": ("IMAGE",), "picture": ("IMAGE",), "side": ("INT", {"default": 512, "min": 64, "max": 4096}), "who": ("INT", {"default": 1, "min": 1, "max": 2}),
+                             "of": ("INT", {"default": 1, "min": 1, "max": 2}), "large": ("FLOAT", {"default": .62, "min": 0.0, "max": 2.0, "step": .01})}}
+
+    RETURN_TYPES, RETURN_NAMES, FUNCTION, CATEGORY = ("IMAGE", "IMAGE", "STUDIO_WAY"), ("close", "first", "way"), "find", "studio"
+
+    @staticmethod
+    def look(px, x0, y0, x1, y1):
+        """The head in a part of a picture: (x, y, side) in pixels of the picture, or None."""
+        h, w = px.shape[:2]
+        x0, y0, x1, y1 = max(0, int(x0)), max(0, int(y0)), min(w, int(x1)), min(h, int(y1))
+        if x1 - x0 < 24 or y1 - y0 < 24:
+            return None
+        part = px[y0:y1, x0:x1]
+        k = max(1.0, 768 / max(part.shape[:2]))
+        got, sure = own("heads").find(cv2.resize(part, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC) if k > 1 else part)
+        return (got[0] / k + x0, got[1] / k + y0, got[2] / k) if got and sure > .25 else None
+
+    def start(self, px, who, of):
+        """Where the head is in the sharp first picture. Of two, each is looked for on their own side first."""
+        h, w = px.shape[:2]
+        if of == 1:
+            return self.look(px, 0, 0, w, h) or next((x for x in (self.look(px, w * a, 0, w * (a + .5), h * .75) for a in (.25, 0, .5)) if x), None)
+        sides = [(0, .5), (0, .6)] if who == 1 else [(.5, 1), (.4, 1)]
+        return next((x for x in (self.look(px, w * a, 0, w * b, h * q) for q in (1, .7) for a, b in sides) if x), None)
+
+    def find(self, images, picture, side, who, of, large):
+        n, h, w = images.shape[:3]
+        none = images[:1], picture[:1], None
+        sharp = picture[0].cpu().numpy()
+        first = self.start((sharp * 255).round().clip(0, 255).astype(np.uint8), who, of)
+        if not first:
+            return none
+        k = w / sharp.shape[1]
+        now = tuple(v * k for v in first)
+        if now[2] > h * large:
+            return none
+        found = {0: now}
+        for i in sorted({*range(3, n, 3), n - 1}):
+            px = (images[i].cpu().numpy() * 255).round().clip(0, 255).astype(np.uint8)
+            x, y, s = now
+            got = self.look(px, x - s * 1.7, y - s * 1.5, x + s * 1.7, y + s * 1.7)
+            if got and .5 < got[2] / s < 1.8:
+                now = got
+                found[i] = got
+        track = way(found, n, w, h)
+        if track is None:
+            return none
+        close = np.stack([crop(x.cpu().numpy(), b, side) for x, b in zip(images, track)])
+        return torch.from_numpy(close.astype(np.float32)), torch.from_numpy(crop(sharp, track[0], side)[None].astype(np.float32)), track
+
+
+class StudioShot:
+    """The drawings of one shot of a story, with their background: the faces go back in, and everything is enlarged. Without a model for enlarging they are kept as they are, for a quick look."""
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"images": ("IMAGE",), "folder": ("STRING", {"default": ""}), "pace": ("STRING", {"default": ""})},
+                "optional": {"upscale_model": ("UPSCALE_MODEL",), "way1": ("STUDIO_WAY",), "faces1": ("IMAGE", {"lazy": True}), "way2": ("STUDIO_WAY",), "faces2": ("IMAGE", {"lazy": True})}}
 
     RETURN_TYPES, FUNCTION, OUTPUT_NODE, CATEGORY = (), "save", True, "studio"
 
-    def save(self, images, upscale_model, folder, pace):
+    def check_lazy_status(self, way1=None, faces1=None, way2=None, faces2=None, **_):
+        return [k for k, w, f in (("faces1", way1, faces1), ("faces2", way2, faces2)) if w is not None and f is None]
+
+    def save(self, images, folder, pace, upscale_model=None, way1=None, faces1=None, way2=None, faces2=None):
         to = os.path.join(folder_paths.get_output_directory(), folder, "shot")
         shutil.rmtree(to, ignore_errors=True)
         os.makedirs(to)
         keep = own("timing").pick([(x.cpu().numpy() * 255).round().clip(0, 255).astype(np.uint8) for x in images], pace)
         bar = comfy.utils.ProgressBar(len(keep))
+        if upscale_model is None:
+            for done, i in enumerate(keep, 1):
+                Image.fromarray((images[i].cpu().numpy() * 255).round().clip(0, 255).astype(np.uint8)).save(os.path.join(to, f"{i:04}.jpg"), quality=90)
+                bar.update_absolute(done)
+            return {"ui": {"shot": [folder]}}
         mm.free_memory(7 * 1024 ** 3, mm.get_torch_device())
         mm.soft_empty_cache()
         mm.load_models_gpu([upscale_model.patcher], memory_required=512 * 512 * 3 * 4 * upscale_model.scale * 384, force_full_load=True)
         h, w = images.shape[1] * 2, images.shape[2] * 2
         for done, i in enumerate(keep, 1):
             big = cv2.resize(enlarge(upscale_model, images[i]), (w, h), interpolation=cv2.INTER_AREA)
+            for w_, faces in ((way1, faces1), (way2, faces2)):
+                if w_ is not None and faces is not None and i < len(faces):
+                    big = blend(big, faces[i].cpu().numpy(), w_[i])
             Image.fromarray((big * 255).round().clip(0, 255).astype(np.uint8)).save(os.path.join(to, f"{i:04}.jpg"), quality=95, subsampling=0)
             bar.update_absolute(done)
         return {"ui": {"shot": [folder]}}
@@ -244,4 +354,4 @@ class StudioFollow:
         return (torch.from_numpy(np.stack(out)),)
 
 
-NODE_CLASS_MAPPINGS = {"StudioShot": StudioShot, "StudioFollow": StudioFollow, "StudioFaces": StudioFaces, "StudioFilm": StudioFilm}
+NODE_CLASS_MAPPINGS = {"StudioShot": StudioShot, "StudioHeads": StudioHeads, "StudioFollow": StudioFollow, "StudioFaces": StudioFaces, "StudioFilm": StudioFilm}

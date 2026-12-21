@@ -107,7 +107,7 @@ static class Glyph
         Tell("Discard", "Throws this one away. Your characters stay as they are");
         Tell("Remove background", "Takes away the background in the marked part. Undo brings it back");
         Tell("Redraw", "Redraws only the marked part");
-        Add("E8B2", "Story"); Add("E72C", "Draw this picture again"); Add("E805", "Move this shot again"); Add("E74D", "Remove shot", "Remove story"); Add("E768", "Play the film"); Add("E711", "Take out of the story");
+        Add("E8B2", "Story"); Add("E72C", "Draw this picture again"); Add("E805", "Move this shot again"); Add("E74D", "Remove shot", "Remove story"); Add("E768", "Play the film"); Add("E714", "Play the preview"); Add("E711", "Take out of the story");
         Tell("Remove story", "Deletes the story and its pictures. Films you made stay in the folder Stories"); Tell("Take out of the story", "The story goes on with one character");
         Add("E8D4", "Character card"); Add("E8F4", "Change outfit"); Add("E8FA", "Add a second character"); Add("E8AB", "Choose somebody else"); Add("E711", "No second character"); Add("E70F", "Change the words"); Add("E74E", "Save card");
         Tell("Undo removal", "Brings back what Remove background or Clean the hair took away");

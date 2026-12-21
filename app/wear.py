@@ -126,6 +126,60 @@ def guides(name, theme, jobs, draft):
     return out
 
 
+SHOE = re.compile(r"\b(?:boots|shoes|sneakers|sandals|heels|loafers|footwear|high tops)$", re.I)
+FROCK = re.compile(r"\b(?:dress|gown|sundress|minidress|robe|robes|kimono|yukata)$", re.I)
+LEGS, HATS = re.compile(r"\b(?:skirt|miniskirt|pants|trousers|jeans|shorts|leggings|hakama)$", re.I), re.compile(r"\b(?:hat|cap|beret|helmet|tricorne|fedora|beanie|hood)$", re.I)
+VAGUE = re.compile(r"^(?:long|short|detached)? ?sleeves$|sleeves rolled up|rolled up sleeves|\b(?:uniform|costume|suit|jewelry|frills|collar|ribbon)$|cutout|cleavage|see-through|highleg|unworn|^open |^denim$", re.I)
+
+
+def noun(x):
+    """What kind of thing it is: brown boots and black footwear are the same."""
+    x = mix.bare(x).lower()
+    return "footwear" if SHOE.search(x) else "bottom" if LEGS.search(x) else "hat" if HATS.search(x) else "dress" if FROCK.search(x) else re.sub(r"(?<=[^s])s$", "", x.split()[-1]) if x else ""
+
+
+def complete(words, seen, more=6):
+    """The whole outfit, always in the same words, so that every picture of a story shows the same one.
+    words: the clothes in the prompt. seen: what the reader finds in the picture, {tag: how sure}. It gives a colour to pieces without one, and adds what the prompt does not mention."""
+    found = [x for x in sorted(seen, key=lambda x: -seen[x]) if is_wear(x) and not VAGUE.search(x)]
+    hue = {}
+    for x in found:
+        c = TONE.match(x)
+        if c:
+            hue.setdefault(noun(x), (c[0], seen[x], x.split()[-1]))
+
+    def hued(x):
+        c, sure, of = hue.get(noun(x), ("", 0, ""))
+        if not c or c.lower() in x.lower():
+            return x
+        if not TONE.search(x):
+            return f"{c} {x}"
+        return TONE.sub(c, x, 1) if sure >= .5 and TONE.match(x) and (noun(x) == "footwear" or x.split()[-1].lower() == of) else x  # the picture is what everybody sees, so its colour counts
+    out = [hued(mix.bare(x)) for x in words]
+    have, extra, said = {noun(x) for x in out}, {}, {w.rstrip("s") for x in out for w in x.lower().split()}
+    if have & {"dress", "jumpsuit", "leotard"}:
+        have.add("bottom")
+    for x in found:
+        n = noun(x)
+        if n not in have and n not in said and seen[x] >= .6 and (n not in extra or len(extra[n].split()) < len(x.split())):
+            extra[n] = x
+    return out + [hued(x) for x in list(extra.values())[:more]]
+
+
+def without(words, rating):
+    """What somebody in this outfit does not wear, for the negative prompt: a skirt never becomes jeans in the next picture."""
+    have, text, out = {noun(x) for x in words}, ", ".join(words).lower(), []
+    if re.search(r"skirt|\bdress\b|gown", text) and not re.search(r"pants|jeans|shorts|trousers|leggings", text):
+        out += ["pants", "jeans", "shorts"]
+    elif re.search(r"pants|jeans|shorts|trousers|leggings", text) and "skirt" not in text and "dress" not in have:
+        out += ["skirt", "dress"]
+    if words and "hat" not in have and not re.search(r"crown|tiara|veil|headdress|helm|headband|goggles", text):
+        out.append("hat")
+    if rating == "sfw" and not re.search(r"cleavage|cutout|bikini|swimsuit|strapless|corset|low neck", text):
+        out += ["(cleavage:1.15)", "unbuttoned", "open shirt"]
+    return out
+
+
 def scenic(im):
     """Does this picture have a background of its own? Not one that is cut out, or that stands on white."""
     im = im.convert("RGBA")
@@ -135,8 +189,8 @@ def scenic(im):
     return bool((rim[:, 3] > 250).mean() > .98 and (rim[:, :3].min(-1) < 235).mean() > .5)
 
 
-def picture(path, to):
-    """The figure without the head, on white: only the clothes should be copied, not the face."""
+def picture(path, to, near=False):
+    """The figure without the head, on white: only the clothes should be copied, not the face. near: only the upper half, for a picture that shows no more than that"""
     with Image.open(path) as im:
         im = im.convert("RGBA")
     if scenic(im):  # the background would be copied too; the words for the clothes still count
@@ -152,14 +206,16 @@ def picture(path, to):
     box = page.convert("L").point(lambda v: 255 if v < 238 else 0).getbbox()
     if box:
         page = page.crop(box)
+    if near:
+        page = page.crop((0, 0, page.width, max(1, round(page.height * .52))))
     k = max(page.size)
     out = Image.new("RGB", (k, k), "white")
     out.paste(page, ((k - page.width) // 2, (k - page.height) // 2))
     out.resize((672, 672), Image.LANCZOS).save(to)
 
 
-def file(j, folder):
-    return os.path.join(folder, j["id"] + "_clothes.png")
+def file(j, folder, second=False):
+    return os.path.join(folder, j["id"] + ("_clothes2.png" if second else "_clothes.png"))
 
 
 def put(g, j, folder):

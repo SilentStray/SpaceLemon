@@ -211,7 +211,7 @@ Wallpaper  Draws a saved character with a complete background, in the size of a 
          prompts\backgrounds.txt has the list. Name [themes] | tags. The themes between the brackets
          decide for which characters it is offered, here and in Create.
 Story      A short anime film of up to 30 seconds with one or two of your characters, without sound. Choose who is in it and
-         a ready-made story, change the shots, press Draw the pictures, then Make the film. It is saved as an MP4 in the
+         a ready-made story, change the shots, press Draw the pictures or Quick preview, then Make the film. It is saved as an MP4 in the
          folder Stories. For characters that move you need an NVIDIA card with 12 GB or more, 32 GB of normal memory, and
          the animation files (Advanced, Set up models). Otherwise the camera glides over the drawn pictures.
          Redo one picture or one movement at any time; what did not change is used again.

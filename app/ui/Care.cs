@@ -75,7 +75,9 @@ partial class Studio
         {
             StoryInfo t; try { t = await Api.Get<StoryInfo>("/api/stories/" + x.id); } catch (Problem) { continue; }
             if (!string.IsNullOrEmpty(t.error)) { Ring($"{t.title}: {t.error}"); if (View != "story") Toast($"{t.title}: {t.error}", "Show", () => ShowTale(t)); }
-            else if (t.film != "" && t.left <= 0) { Ring($"The film {t.title} is ready."); Toast($"The film {t.title} is ready.", "Play", () => Api.Do($"/api/stories/{t.id}/open", new { play = true })); }
+            else if (t.stopped) { }
+            else if (t.newest == "preview" && t.preview != "") { Ring($"The quick preview of {t.title} is ready."); Toast($"The quick preview of {t.title} is ready.", "Play", () => Api.Do($"/api/stories/{t.id}/open", new { play = true, preview = true })); }
+            else if (t.film != "") { Ring($"The film {t.title} is ready."); Toast($"The film {t.title} is ready.", "Play", () => Api.Do($"/api/stories/{t.id}/open", new { play = true })); }
         }
         if (s.stories != null) storiesWere = s.stories;
         // pictures that were drawn again from the library are there by themselves

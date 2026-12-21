@@ -1,6 +1,7 @@
 """Short anime stories: what is in them, the pictures and the movement of every shot, and the work step by step. film.py puts the shots together.
 Each shot begins with a drawn picture. It either moves (the video model draws it on), or it is filmed: the camera glides over the picture.
 Filming needs no more than drawing a character does, so a story can be made on every computer the app runs on."""
+import asyncio
 import ctypes
 import hashlib
 import json
@@ -17,6 +18,8 @@ import duo
 import film
 import parts
 import pick
+import plots
+import read
 import store
 import style
 import wall
@@ -30,6 +33,9 @@ LIVE = ("waiting", "working")
 CAMERAS = {"in": "Moves closer", "out": "Moves back", "left": "Glides to the left", "right": "Glides to the right", "up": "Glides up", "down": "Glides down", "still": "Stays still"}
 # the size the video model draws in, and the graphics memory (GB) it is offered from. The name is what the window says
 SIZES = {"small": (704, 400, 11, "Small: quickest"), "medium": (832, 480, 11, "Medium"), "large": (1040, 592, 15, "Large: clearer faces, slower"), "full": (1280, 720, 23, "Very large: slowest")}
+QUICK = (480, 272)  # a preview: small, with fewer steps, and nothing is enlarged
+FACES = {"small": 480, "medium": 560, "large": 640, "full": 720}  # the side of a close-up of a face, which is drawn once more and put back
+CLOSE = .5  # how much of a face is drawn anew
 RAM = 30  # GB; Windows counts a little less than what is in the computer
 # what somebody does -> (tags for the picture, what the video model is told, how close it looks best). {a} is who, {h} her or his, {s} she or he
 ONE = {
@@ -64,29 +70,13 @@ TWO.update({"Talk to each other": ("facing another, talking, open mouth, smile, 
             "Argue": ("facing another, arguing, angry, open mouth, pointing", "{a} and {b} argue, their mouths moving, and lean towards each other.", "thigh"),
             "Shake hands": ("handshake, facing another, light smile, looking at another", "{a} and {b} shake hands and nod to each other.", "thigh")})
 DISTANCES = {"far": "Small, with a lot around", "full": "Whole body", "thigh": "Down to the thighs", "upper": "Upper body", "face": "Close-up of the face"}
-# name, how many characters, what it is about, the shots: (what happens, who: 0, 1 or 2 for both, seconds, camera, caption)
-READY = (
-    ("An unexpected meeting", 2, "Two people run into each other and go on together.", (
-        ("Walks along", 0, 4, "right", "Just another ordinary day..."), ("Looks at the view", 1, 4, "in", "...or so it seemed."), ("Is surprised", 0, 3, "in", "Wait. Is that...?"), ("Turns around", 1, 4, "still", "{a}!"),
-        ("Talk to each other", 2, 4, "in", "It has been so long."), ("High five", 2, 4, "out", "Just like old times."), ("Walking together", 2, 5, "left", "Some days turn out better than planned."))),
-    ("Rivals", 2, "Neither of them gives in. Until they do.", (
-        ("Is determined", 0, 4, "in", "Today it gets decided."), ("Is angry", 1, 3, "in", "You again."), ("Rivals", 2, 4, "still", ""), ("Argue", 2, 4, "in", "It was never my fault!"), ("Is surprised", 0, 3, "in", "...what did you just say?"),
-        ("Laughs", 1, 4, "out", "Pfft..."), ("Shake hands", 2, 4, "out", "Same time tomorrow?"))),
-    ("A first date", 2, "A little nervous, and then not at all.", (
-        ("Looks around", 0, 4, "right", "Five minutes early. Or late?"), ("Waves", 1, 4, "still", "Over here!"), ("Is shy", 0, 3, "in", "Say something clever..."), ("Having a drink", 2, 5, "in", ""), ("Laughs", 1, 3, "in", "That was terrible."),
-        ("Holding hands", 2, 4, "left", ""), ("Couple", 2, 5, "out", "So... again next week?"))),
-    ("Saying goodbye", 2, "One stays, one goes.", (
-        ("Looks at the view", 0, 4, "in", "The road is long."), ("Is sad", 1, 3, "in", "Do you really have to go?"), ("Talk to each other", 2, 4, "in", "I will write to you."), ("Hug", 2, 4, "in", ""), ("Walks along", 0, 4, "out", ""),
-        ("Reads a letter", 1, 4, "in", "\"Dear {b}...\""), ("Smiles", 1, 4, "in", "...see you in spring."))),
-    ("A day in town", 1, "A stranger discovers a new place.", (
-        ("Looks at the view", 0, 4, "in", "So this is the place."), ("Walks along", 0, 4, "right", ""), ("Looks around", 0, 4, "left", "It's bigger than I thought."), ("Is surprised", 0, 3, "in", "Oh! What's that?"),
-        ("Drinks something", 0, 4, "in", ""), ("Laughs", 0, 3, "in", ""), ("Waves", 0, 5, "out", "I think I'll stay a while."))),
-    ("A brave start", 1, "Doubt first, then courage.", (
-        ("Is sad", 0, 4, "in", "I can't do this."), ("Thinks", 0, 4, "in", "Or can I?"), ("Is determined", 0, 4, "in", "One step. Just one."), ("Runs", 0, 4, "right", ""), ("Looks at the view", 0, 5, "out", ""), ("Smiles", 0, 4, "in", "I did it."))),
-)
+ONE.update(plots.ONE)
+TWO.update(plots.TWO)
+READY = plots.READY
 # words that would draw the lower half of somebody, which turns a close-up into a whole figure
 LOW = re.compile(r"\b(pants|trousers|jeans|shorts|skirt|miniskirt|boots?|shoes?|sneakers|sandals|heels|loafers|slippers|socks?|kneehighs|thighhighs|pantyhose|stockings|leggings|barefoot|greaves|pelvic|thighs?|legs?|knees?|garters?|hips?|standing|full body)\b", re.I)
 HAIR = re.compile(r"^(.+?) hair$", re.I)
+FEEL = re.compile(r"smile|laugh|happy|angry|sad|surprised|blush|shy|serious|determined|closed eye|eye closed|open mouth|glar|frown|grin|tears|clenched teeth|wide-eyed|confident|sleep|yawn", re.I)
 COLOURS = {"black", "brown", "blonde", "red", "orange", "pink", "purple", "blue", "green", "white", "grey", "gray", "silver", "aqua", "light", "dark", "platinum"}
 ALL, LOADED = {}, []
 
@@ -227,13 +217,15 @@ def change(r, s=None):
 def begin(r):
     """A new story. r: template ('' for one empty shot), cast, rating, style, title, place"""
     cast = _cast(r.get("cast"))
-    t = next((x for x in READY if x[0] == r.get("template")), None)
-    if t and t[1] > len(cast):
+    t = next((x for x in READY if x[1] == r.get("template")), None)
+    if t and t[2] > len(cast):
         raise store.Problem("This story needs two characters.")
     names = {"{a}": cast[0]["name"].split()[0], "{b}": cast[-1]["name"].split()[0]}
     say = lambda x: re.sub(r"\{[ab]\}", lambda m: names[m[0]], x)
-    shots = [{"act": a, "who": [0, 1] if w == 2 else [w], "seconds": n, "camera": c, "caption": say(text)} for a, w, n, c, text in t[3]] if t else [{"act": "Walks along"}]
-    return change({**r, "cast": cast, "title": r.get("title") or (t[0] if t else ""), "shots": shots})
+    shots = [{"act": a, "who": [0, 1] if w == 2 else [w], "seconds": n, "camera": c, "caption": say(text)} for a, w, n, c, text in t[5]] if t else [{"act": "Walks along"}]
+    place_ = str(r.get("place") or "")  # '' the one of the story, 'theme' one that fits the character
+    place_ = t[4] if t and not place_ else "" if place_ == "theme" else place_
+    return change({**r, "cast": cast, "title": r.get("title") or (t[1] if t else ""), "place": place_, "shots": shots})
 
 
 async def remove(E, s):
@@ -246,6 +238,38 @@ async def remove(E, s):
         shutil.rmtree(place(s), ignore_errors=True)
 
 
+# ---------------------------------------------------------------- what everybody wears: the same in every shot
+def _suit(c, rating):
+    """The outfit of a character, once for the whole story: {words, picture}. The picture guides the drawing; without one the words have to do."""
+    lib = store.library()
+    x = next((i for i in lib if i["f"] == c["f"]), None)
+    if not x:
+        raise store.Problem(f"The picture of {c['name']} is not in Characters any more. Choose another one.")
+    if not wear.may(x["rating"], rating):  # too bare for this story: another picture of the same character, or a new outfit
+        near = [i for i in lib if i["theme"] == x["theme"] and i["name"].lower() == x["name"].lower() and wear.may(i["rating"], rating)]
+        x = next((i for i in near if wear.parts(store.prompt_of(i["f"]).get("prompt") or "")[0]), None)
+    if not x:
+        theme = c["f"].split("/")[0]
+        return {"words": wardrobe.tags(wardrobe.invent(theme, store.man(store.prompt_of(c["f"])["prompt"]), c["name"])), "f": ""}
+    words, seen = wear.parts(store.prompt_of(x["f"])["prompt"])[0], {}
+    try:
+        p = store.sticker_path(x["f"])
+    except store.Problem:
+        p = ""
+    if p and read.here():
+        with Image.open(p) as im:
+            seen = read.scores(im, .06)  # also what it is not sure of: a faint colour is better than another one in every shot
+    return {"words": [t for t in wear.complete(words, seen) if not store.YOUNG.search(t)], "f": x["f"] if p else ""}
+
+
+def suit(s, i):
+    c = s["cast"][i]
+    all_, k = s.setdefault("suits", {}), f"{c['f']}|{s['rating']}"
+    if k not in all_:
+        all_[k] = _suit(c, s["rating"])
+    return all_[k]
+
+
 # ---------------------------------------------------------------- the picture of a shot
 def _sum(*x):
     return hashlib.sha1(json.dumps(x, sort_keys=True).encode()).hexdigest()[:12]
@@ -253,12 +277,17 @@ def _sum(*x):
 
 def still_of(s, x):
     """Changes when the picture of a shot would become another one."""
-    return _sum(s["rating"], s["style"], s["place"], s["light"], [s["cast"][i]["f"] for i in who_of(x["who"], len(s["cast"]))], x["act"], x["tags"] if x["act"] == "own" else "", x["distance"])
+    return _sum(2, s["rating"], s["style"], s["place"], s["light"], [s["cast"][i]["f"] for i in who_of(x["who"], len(s["cast"]))], x["act"], x["tags"] if x["act"] == "own" else "", x["distance"])
 
 
 def clip_of(s, x):
     """The same for its movement."""
-    return _sum(x.get("still"), x["act"], x["motion"], x["seconds"], s["size"])
+    return _sum(2, x.get("still"), x["act"], x["motion"], x["seconds"], s["size"])
+
+
+def try_of(x, pic):
+    """And for its quick preview, which needs no more than a draft. pic: which picture it begins with"""
+    return _sum(pic, x["act"], x["motion"], x["seconds"])
 
 
 def order(s, x):
@@ -270,13 +299,19 @@ def order(s, x):
     p, theme = store.prompt_of(first["f"]), first["f"].split("/")[0]
     him, tags = store.man(p["prompt"]), (", ".join(pick.words(x["tags"])) if x["act"] == "own" else (TWO if both else ONE)[x["act"]][0]) or "standing"
     c = pick.cut(p["prompt"], theme, it["rating"], "", it["name"])
-    worn = c["clothes"] if wear.may(it["rating"], s["rating"]) else wardrobe.tags(wardrobe.invent(theme, him, it["name"]))
+    suits = [suit(s, i) for i in x["who"]]
+    worn = suits[0]["words"]
     look, near = c["look"], x["distance"] in ("face", "upper")
     if near:
         worn, look = ([t for t in rows if not LOW.search(t)] for rows in (worn, look))
+    if s["rating"] == "sfw" and any(t.lower().endswith("shirt") for t in worn) and not any("button" in t or "open" in t for t in worn):
+        worn = [*worn, "buttoned shirt"]  # a close-up opens it otherwise
     text = ", ".join(["adult man, male focus" if him else "adult woman", *look, *worn, *([] if both else [tags])])
+    how, no = str(p.get("negative_how") or ""), "" if both else ", ".join(wear.without(suits[0]["words"], s["rating"]))
+    guide = lambda u: store.sticker_path(u["f"]) if u["f"] else ""
     return {"old": first["f"], "sheet": "", "rating": s["rating"], "prompt": text, "common": p["common"], "scene": s["place"], "light": s["light"], "shot": x["distance"], "shape": "film", "style": s["style"],
-            "review": True, "crop": True, "face": "normal", "clothes": not near, "count": 1, "seed": "", "duo": {"f": s["cast"][1]["f"], "act": tags} if both else {}, "tale": [s["id"], x["id"]]}
+            "review": True, "crop": True, "face": "normal", "clothes": False, "negative_how": how or ("add" if no else ""), "negative_own": ", ".join(t for t in (p.get("negative_own") if how else "", no) if t), "suits": [guide(u) for u in suits], "stress": ", ".join(worn), "count": 1, "seed": "",
+            "duo": {"f": s["cast"][1]["f"], "act": tags, "worn": [t for t in suits[1]["words"] if not near or not LOW.search(t)]} if both else {}, "tale": [s["id"], x["id"]]}
 
 
 # ---------------------------------------------------------------- the movement of a shot
@@ -309,10 +344,21 @@ def told(s, x):
     return f"{line} This is a 2D anime scene with clean line art and smooth, lively animation. The background stays in place. {wan.scores(line)}"
 
 
-def clip_job(s, x):
+def close(s, x):
+    """The words for the close-up of each face."""
+    rows = [called(s["cast"][i]["f"])[0] for i in x["who"]]
+    feel = "" if x["act"] == "own" else (TWO if len(rows) > 1 else ONE)[x["act"]][0]
+    feel = ", ".join(t for t in feel.split(", ") if FEEL.search(t))
+    return [f"A close-up of the face of {n}{', ' + feel if feel else ''}. This is a 2D anime scene with clean line art. The face is sharply drawn, with clear, detailed eyes and an even skin colour. The background stays in place." for n in rows]
+
+
+def clip_job(s, x, quick=None):
+    """quick: (the picture to begin with, its mark) for a preview"""
+    if quick:
+        return {**clip_job(s, x), "quick": True, "size": "quick", "w": QUICK[0], "h": QUICK[1], "picture": quick[0], "clip_of": quick[1], "close": []}
     w, h = SIZES[s["size"]][:2]
     return {"kind": "film", "tale": [s["id"], x["id"]], "library": s["library"], "old": "", "sheet": "", "theme": "", "rating": s["rating"], "title": s["title"], "stem": "clip", "mode": "film", "prompt": told(s, x), "common": "", "negative": "",
-            "model": animate.VIDEO["high"], "seconds": x["seconds"], "size": s["size"], "w": w, "h": h, "picture": place(s, x["id"] + ".jpg"), "clip_of": clip_of(s, x)}
+            "model": animate.VIDEO["high"], "seconds": x["seconds"], "size": s["size"], "w": w, "h": h, "picture": place(s, x["id"] + ".jpg"), "clip_of": clip_of(s, x), "close": close(s, x)}
 
 
 def fitted(im, w, h):
@@ -324,23 +370,50 @@ def fitted(im, w, h):
 
 def graph(j, folder, upscaler):
     N = lambda c, **i: {"class_type": c, "inputs": i}
-    w, h, name = j["w"], j["h"], j["id"] + "_anim.png"
+    w, h, name, quick = j["w"], j["h"], j["id"] + "_anim.png", bool(j.get("quick"))
+    faces, side = [] if quick else j.get("close") or [], FACES.get(j["size"], 480)
     with Image.open(j["picture"]) as im:
-        fitted(im.convert("RGB"), w, h).save(os.path.join(folder, name))
+        im = im.convert("RGB")
+        fitted(im, w, h).save(os.path.join(folder, name))
+        if faces:
+            fitted(im, w * 2, h * 2).save(os.path.join(folder, j["id"] + "_sharp.png"), compress_level=1)
     n, V = int(-(-j["seconds"] * 16 // 4)) * 4 + 1, animate.VIDEO
     words = " ".join(x["words"].rstrip(".") + "." for x in j.get("loras") or [] if x["words"])
-    do = dict(steps=animate.STEPS, cfg=1.0, sampler_name="euler", scheduler="simple", positive=["12", 0], negative=["12", 1], noise_seed=j["seed"])
+    all_, first = (4, 2) if quick else (animate.STEPS, animate.FIRST)
+    do = dict(steps=all_, cfg=1.0, sampler_name="euler", scheduler="simple", positive=["12", 0], negative=["12", 1], noise_seed=j["seed"])
     g = {"1": N("UNETLoader", unet_name=V["high"], weight_dtype="default"), "2": N("UNETLoader", unet_name=V["low"], weight_dtype="default"),
          "5": N("ModelSamplingSD3", model=["1", 0], shift=5.0), "6": N("ModelSamplingSD3", model=["2", 0], shift=5.0),
          "7": N("CLIPLoader", clip_name=V["text"], type="wan"), "8": N("VAELoader", vae_name=V["vae"]),
          "9": N("CLIPTextEncode", clip=["7", 0], text=" ".join(x for x in (words, j["prompt"]) if x)), "10": N("CLIPTextEncode", clip=["7", 0], text=""),
          "11": N("LoadImage", image=name), "16": N("UpscaleModelLoader", model_name=upscaler),
          "12": N("WanFirstLastFrameToVideo", positive=["9", 0], negative=["10", 0], vae=["8", 0], width=w, height=h, length=n, batch_size=1, start_image=["11", 0]),
-         "13": N("KSamplerAdvanced", model=["5", 0], add_noise="enable", latent_image=["12", 2], start_at_step=0, end_at_step=animate.FIRST, return_with_leftover_noise="enable", **do),
-         "14": N("KSamplerAdvanced", model=["6", 0], add_noise="disable", latent_image=["13", 0], start_at_step=animate.FIRST, end_at_step=animate.STEPS, return_with_leftover_noise="disable", **do),
+         "13": N("KSamplerAdvanced", model=["5", 0], add_noise="enable", latent_image=["12", 2], start_at_step=0, end_at_step=first, return_with_leftover_noise="enable", **do),
+         "14": N("KSamplerAdvanced", model=["6", 0], add_noise="disable", latent_image=["13", 0], start_at_step=first, end_at_step=all_, return_with_leftover_noise="disable", **do),
          "15": N("VAEDecode", samples=["14", 0], vae=["8", 0]), "37": N("StudioShot", images=["15", 0], upscale_model=["16", 0], folder=j["id"], pace="drawn")}
+    if quick:
+        del g["16"], g["37"]["inputs"]["upscale_model"]
     steps = {x: ["Loading the video model", 0, .05] for x in ("1", "2", "5", "6", "7", "8", "9", "10", "11", "16")}
-    steps.update({"12": ["Preparing the movement", .05, .05], "13": ["Drawing the movement", .1, .3], "14": ["Drawing the details", .4, .4], "15": ["Making the pictures", .8, .05], "37": ["Enlarging", .85, .15]})
+    if quick:
+        steps.pop("16")
+    if faces:
+        g["17"] = N("LoadImage", image=j["id"] + "_sharp.png")
+        steps["17"] = steps["11"]
+    for k, line in enumerate(faces, 1):  # a face that is small in the picture gets lost in the movement: it is drawn once more from close by
+        a = lambda x: f"{k}{x}0"
+        g[a(1)] = N("StudioHeads", images=["15", 0], picture=["17", 0], side=side, who=k, of=len(faces), large=.62)
+        g[a(2)] = N("CLIPTextEncode", clip=["7", 0], text=line)
+        g[a(3)] = N("WanFirstLastFrameToVideo", positive=[a(2), 0], negative=["10", 0], vae=["8", 0], width=side, height=side, length=n, batch_size=1, start_image=[a(1), 1])
+        g[a(4)] = N("VAEEncode", pixels=[a(1), 0], vae=["8", 0])
+        g[a(5)] = N("KSampler", model=["6", 0], seed=j["seed"] + 50 * k, steps=4, cfg=1.0, sampler_name="euler", scheduler="simple", positive=[a(3), 0], negative=[a(3), 1], latent_image=[a(4), 0], denoise=CLOSE)
+        g[a(6)] = N("VAEDecode", samples=[a(5), 0], vae=["8", 0])
+        g["37"]["inputs"].update({f"way{k}": [a(1), 2], f"faces{k}": [a(6), 0]})
+        steps[a(2)] = steps["9"]
+        steps[a(1)] = ["Looking for the faces", .61, .02]  # both are looked for before the first one is drawn
+        share = .23 / len(faces)
+        steps.update({a(x): ["Drawing the face up close" if len(faces) == 1 else f"Drawing the faces up close, {k} of 2", round(.63 + share * (k - 1) + share * p, 3), round(share * q, 3)] for x, p, q in ((3, 0, .1), (4, .1, .1), (5, .2, .7), (6, .9, .1))})
+    rows = (("12", "Preparing the movement", .05, .05), ("13", "Drawing the movement", .1, .3), ("14", "Drawing the details", .4, .4), ("15", "Making the pictures", .8, .05))
+    steps.update({x: [name_, round(.05 + (p - .05) * (.52 / .8 if faces else 1), 3), round(q * (.52 / .8 if faces else 1), 3)] for x, name_, p, q in rows})
+    steps["37"] = ["Saving", .85, .15] if quick else ["Enlarging", .86, .14]
     return g, steps
 
 
@@ -362,8 +435,8 @@ def _take(s, x, src):
         im.convert("RGB").save(place(s, x["id"] + ".jpg"), quality=95, subsampling=0)
 
 
-def _take_clip(s, x, src):
-    to = place(s, x["id"])
+def _take_clip(s, x, src, quick=False):
+    to = place(s, x["id"] + ("_quick" if quick else ""))
     shutil.rmtree(to, ignore_errors=True)
     shutil.copytree(src, to)
 
@@ -403,7 +476,7 @@ async def draw(E, s, ids=None):
     for x in list(s["shots"]):
         if x["id"] not in ids if ids is not None else (x.get("ready") or x.get("job")) and not stale(s, x):
             continue
-        want, mark = order(s, x), still_of(s, x)
+        want, mark = await asyncio.get_running_loop().run_in_executor(None, order, s, x), still_of(s, x)
         await drop(E, x)
         made = await E.generate(want)
         if x not in s["shots"] or s["id"] not in ALL or not made:  # taken out meanwhile, or everything was stopped
@@ -414,13 +487,14 @@ async def draw(E, s, ids=None):
         keep(s)
 
 
-async def make(E, s):
-    """The whole film: what is missing is drawn, then it moves, then it is put together."""
+async def make(E, s, quick=False):
+    """The whole film: what is missing is drawn, then it moves, then it is put together. quick: a small preview of it, from drafts"""
     E.need_ready()
     if s["making"]:
         raise store.Problem("This story is being made already.")
-    s.update(making=True, error="", stage="Starting", part=0)
+    s.update(making=True, quick=quick, stopped=False, error="", stage="Starting", part=0, whole=0, joined=0)
     try:
+        s["whole"] = work(s, E)
         await draw(E, s)
     except BaseException:
         s.update(making=False, stage="")
@@ -435,12 +509,14 @@ async def move(E, s, x):
     if not can()["move"]:
         raise store.Problem(can()["why"])
     await drop(E, x, ("clip_job",))
-    x.update(clip="", clip_job=(await E.shoot(s, x))["id"], error="")
+    x.pop("seed", None)
+    x.update({"clip": "", "try": ""}, error="")
+    x["clip_job"] = (await E.shoot(s, x))["id"]
     keep(s)
 
 
 async def stop(E, s):
-    s.update(making=False, stage="", part=0)
+    s.update(making=False, stage="", part=0, stopped=True)
     for x in s["shots"]:
         for k in ("job", "clip_job"):
             j = E.jobs.get(x.get(k) or "")
@@ -467,9 +543,12 @@ async def advance(E, off):
                     if k == "job":
                         await off(None, _take, s, x, E.draft(j))
                         x.update(still=uuid.uuid4().hex[:6], ready=True, clip="", error="")
+                        if x.get("try_of") == try_of(x, j["id"]):  # its preview was made from the draft of this very picture
+                            x["try_of"] = try_of(x, x["still"])
                     else:
-                        await off(None, _take_clip, s, x, os.path.dirname(E.draft(j)))
-                        x.update(clip=uuid.uuid4().hex[:6], clip_of=j["clip_of"], error="")
+                        await off(None, _take_clip, s, x, os.path.dirname(E.draft(j)), bool(j.get("quick")))
+                        k_ = "try" if j.get("quick") else "clip"
+                        x.update({k_: uuid.uuid4().hex[:6], k_ + "_of": j["clip_of"], "error": ""})
                 elif j or not x.get(k):
                     continue
                 if j:
@@ -481,58 +560,101 @@ async def advance(E, off):
             keep(s)
         if s["making"]:
             try:
+                s["part"] = far(s, E)
                 await _next(E, s, off)
             except store.Problem as e:
                 s.update(making=False, stage="", error=str(e))
                 keep(s)
 
 
+def shown(E, x):
+    """Which picture a shot has now: the mark of its draft or of the finished one, or ''."""
+    d = drawn(E, x)
+    return d["id"] if d and d["status"] == "review" else x.get("still") if x.get("ready") else ""
+
+
+def moving(s, x, E, quick):
+    """Is the movement of this shot here and up to date?"""
+    return bool(x.get("clip") and x.get("clip_of") == clip_of(s, x) and x.get("ready") or quick and x.get("try") and x.get("try_of") == try_of(x, shown(E, x)))
+
+
+def work(s, E):
+    """About how many seconds of work the film (or its preview) still needs on this computer, by what is ready and not by the clock."""
+    quick, able_, t = s.get("quick"), can()["move"], 0
+    for x in s["shots"]:
+        old, j, m = stale(s, x), E.jobs.get(x.get("job") or ""), E.jobs.get(x.get("clip_job") or "")
+        live = lambda j, k: 1 - E.whole(j) if j and j["status"] == "working" and j["phase"] == k else 1
+        if old or not x.get("ready"):
+            draft = j if j and not old else None
+            if not draft or draft["phase"] == "draft" and draft["status"] in LIVE:
+                t += E.usual("draft") * live(draft, "draft")
+            if not quick:
+                t += E.usual("finish") * live(draft, "finish")
+        if moves(x, able_) and (old or not moving(s, x, E, quick)):
+            t += E.usual("film quick" if quick else "film " + s["size"]) * x["seconds"] * live(m, "film")
+    return t + sum(x["seconds"] for x in s["shots"]) * (.4 if quick else 1.4) * (1 - s.get("joined", 0))
+
+
+def far(s, E):
+    """How much of the film is made, 0..1. It never goes back, also when something takes longer or is drawn again."""
+    s["whole"] = max(s.get("whole") or 0, work(s, E), .1)
+    return round(min(.99, max(s.get("part") or 0, 1 - work(s, E) / s["whole"])), 3)
+
+
 async def _next(E, s, off):
-    shots, able_ = s["shots"], can()["move"]
-    ready = sum(bool(x.get("ready")) for x in shots)
+    shots, able_, quick = s["shots"], can()["move"], bool(s.get("quick"))
+    ready = sum(bool(shown(E, x) if quick else x.get("ready")) and not stale(s, x) for x in shots)
     if ready < len(shots):
-        s.update(stage=f"Drawing the pictures: {ready} of {len(shots)} ready", part=ready / len(shots))
+        s.update(stage=f"Drawing the pictures: {ready} of {len(shots)} ready")
         going = False
         for x in shots:
             j = E.jobs.get(x.get("job") or "")
-            if j and j["status"] == "review" and not j.get("sending"):
+            if not quick and j and j["status"] == "review" and not j.get("sending"):
                 await E.finish(j)
-            going = going or bool(j)
+            going = going or bool(j) and (j["status"] != "review" or not quick)
         if not going:
             await draw(E, s)
         return
     going = [x for x in shots if moves(x, able_)]
-    todo = [x for x in going if not x.get("clip") or x.get("clip_of") != clip_of(s, x)]
+    todo = [x for x in going if not moving(s, x, E, quick)]
     if todo:
-        s.update(stage=f"Making them move: {len(going) - len(todo)} of {len(going)} ready", part=(len(going) - len(todo)) / len(going))
+        s.update(stage=f"Making them move: {len(going) - len(todo)} of {len(going)} ready")
         for x in todo:
             if s["making"] and not x.get("clip_job"):
-                x["clip_job"] = (await E.shoot(s, x))["id"]
+                x["clip_job"] = (await E.shoot(s, x, (picture(s, x["id"], E), try_of(x, shown(E, x))) if quick else None))["id"]
                 keep(s)
         return
-    s.update(busy=True, stage="Putting the film together", part=0)
+    s.update(busy=True, stage="Putting the preview together" if quick else "Putting the film together")
     part = place(s, "film.part")
+    os.makedirs(place(s), exist_ok=True)
+
+    def say(p):
+        s["joined"] = p
+        s["part"] = far(s, E)
     try:
-        await off(None, lambda: film.make(plan(s, able_), part, lambda p: s.update(part=round(p, 2)), lambda: not s["making"]))
-        to = free_name(s["title"])
-        await off(None, shutil.move, part, to)
-        s.update(film=to, error="")
+        await off(None, lambda: film.make(plan(s, able_, E, quick), part, say, lambda: not s["making"], film.SMALL if quick else film.OUT))
+        to = place(s, "preview.mp4") if quick else free_name(s["title"])
+        await off(None, os.replace if quick else shutil.move, part, to)
+        s.update({"preview" if quick else "film": to, "error": "", "newest": "preview" if quick else "film"})
     except InterruptedError:
         pass
     except (OSError, ValueError, IndexError) as e:
-        s["error"] = f"The film could not be put together: {e}"
+        s["error"] = "The preview is still open in your video player. Close it there, then try again." if quick and isinstance(e, PermissionError) else f"The film could not be put together: {e}"
     finally:
         s.pop("busy", None)
-        s.update(making=False, stage="", part=0)
+        s.update(making=False, stage="", part=0, joined=0)
         if os.path.exists(part):
             os.remove(part)
         keep(s)
 
 
-def plan(s, able_):
+def plan(s, able_, E=None, quick=False):
     """What film.make() needs."""
+    def drawings(x):
+        best = x.get("clip") and x.get("clip_of") == clip_of(s, x)
+        return "" if not moves(x, able_) else place(s, x["id"]) if best else place(s, x["id"] + "_quick") if quick and x.get("try") else ""
     return {"title": s["title"] if s["heading"] else "", "shots": [{"seconds": x["seconds"], "camera": x["camera"], "caption": x["caption"] if s["captions"] else "", "fade": x["fade"],
-                                                                 "folder": place(s, x["id"]) if moves(x, able_) and x.get("clip") else "", "picture": place(s, x["id"] + ".jpg")} for x in s["shots"]]}
+                                                                 "folder": drawings(x), "picture": quick and picture(s, x["id"], E) or place(s, x["id"] + ".jpg")} for x in s["shots"]]}
 
 
 def free_name(title):
@@ -560,8 +682,12 @@ def show(s, E):
                      "pic": d["id"] + str(d.get("rev") or "") if d else x.get("still") or "", "state": busy["status"] if busy else "draft" if d else "ready" if x.get("ready") else "",
                      "job": busy["id"] if busy else "", "frame": E.frames.get(busy["id"], (0,))[0] if busy else 0, "stage": (busy.get("stage") or "") if busy else "", "part": E.whole(busy) if busy else 0, "moved": bool(now),
                      "stale": bool(d or x.get("still")) and stale(s, x)})
-    path = s.get("film") or ""
-    return {**{k: s.get(k) for k in ("id", "title", "rating", "style", "place", "light", "cast", "heading", "captions", "size", "making", "stage", "part", "error", "made")},
+    path, small, busy_ = s.get("film") or "", s.get("preview") or "", s["making"]
+    if busy_ and s.get("quick"):
+        left = work(s, E)
+    elif left:
+        left += sum(x["seconds"] for x in s["shots"]) * 1.4
+    return {"quick": bool(busy_ and s.get("quick")), "preview": small if small and os.path.isfile(small) else "", "newest": s.get("newest") or "film", "stopped": bool(s.get("stopped")), **{k: s.get(k) for k in ("id", "title", "rating", "style", "place", "light", "cast", "heading", "captions", "size", "making", "stage", "part", "error", "made")},
             "shots": rows, "left": round(left), "film": path if path and os.path.isfile(path) else "", "seconds": sum(x["seconds"] for x in s["shots"])}
 
 
@@ -580,7 +706,7 @@ def here():
 def lists():
     row = lambda d: [{"id": k, "name": v} for k, v in d.items()]
     acts = lambda d: [{"name": k, "distance": v[2], "tags": v[0]} for k, v in d.items()]
-    return {"can": can(), "one": acts(ONE), "two": acts(TWO), "distances": row(DISTANCES), "cameras": row(CAMERAS), "ready": [{"name": n, "people": p, "about": a, "shots": len(x), "seconds": sum(y[2] for y in x)} for n, p, a, x in READY],
+    return {"can": can(), "one": acts(ONE), "two": acts(TWO), "distances": row(DISTANCES), "cameras": row(CAMERAS), "kinds": list(plots.KINDS), "ready": [{"kind": k, "name": n, "people": p, "about": a, "place": w, "shots": len(x), "seconds": sum(y[2] for y in x)} for k, n, p, a, w, x in READY],
             "most": MOST, "longest": LONGEST}
 
 

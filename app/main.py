@@ -887,21 +887,21 @@ async def change_story(request):
     return web.json_response(await work(story.show, s, E))
 
 
-@routes.post("/api/stories/{id}/{what:draw|make|stop|move|remove}")
+@routes.post("/api/stories/{id}/{what:draw|preview|make|stop|move|remove}")
 async def do_story(request):
     """draw: pictures (shots: which ones, otherwise all that are missing), move: the movement of one shot again"""
     s, r, what = tale(request), await request.json(), request.match_info["what"]
     if what in ("draw", "move") and s["making"]:
         raise store.Problem("This story is being made. Stop it first, then change it.")
-    if what in ("draw", "make", "move"):
+    if what in ("draw", "preview", "make", "move"):
         if s["library"] != store.current()["id"]:
             raise store.Problem("This story belongs to another library. Open that library first.")
         E.preparing += 1
         try:
             if what == "draw":
                 await story.draw(E, s, r.get("shots"))
-            elif what == "make":
-                await story.make(E, s)
+            elif what in ("make", "preview"):
+                await story.make(E, s, what == "preview")
             else:
                 await story.move(E, s, next(x for x in s["shots"] if x["id"] in r["shots"]))
         finally:
@@ -913,11 +913,12 @@ async def do_story(request):
 
 @routes.post("/api/stories/{id}/open")
 async def open_story(request):
-    """Plays the film, or shows it in its folder."""
-    p = tale(request).get("film") or ""
+    """Plays the film or its quick preview, or shows the film in its folder."""
+    r = await request.json()
+    p = tale(request).get("preview" if r.get("preview") else "film") or ""
     if not os.path.isfile(p):
-        raise store.Problem("The film is not in the Stories folder any more. Make it again.")
-    if (await request.json()).get("play"):
+        raise store.Problem("The preview is not there any more. Make it again." if r.get("preview") else "The film is not in the Stories folder any more. Make it again.")
+    if r.get("play"):
         os.startfile(p)
     else:
         subprocess.Popen(["explorer", "/select,", p])

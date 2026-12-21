@@ -50,7 +50,7 @@ PAGE = {"portrait": (896, 1344), "landscape": (1344, 896), "film": (1344, 768)} 
 STAGE = {"3": "Loading the model", "212": "Face first", "13": "Drawing", "18": "Enlarging", "25": "Face", "27": "Eyes", "29": "Hands", "72": "Adding detail", "73": "Adding detail", "76": "Enlarging", "77": "Saving", "15": "Cutting out", "37": "Saving", "70": "Saving"}
 LIVE = ("waiting", "working")
 TIMES = os.path.join(store.DATA, "times.json")  # how long things took on this computer
-USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wear draft": 8, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90, "film small": 22, "film medium": 32, "film large": 55, "film full": 110}  # seconds on an RTX 5070 Ti; for a second of animation
+USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wear draft": 8, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90, "film quick": 7, "film small": 28, "film medium": 40, "film large": 70, "film full": 135}  # seconds on an RTX 5070 Ti; for a second of animation
 TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
 SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
 ALONE = 3         # how often a drawing with more than one person is made again
@@ -257,8 +257,16 @@ class Engine:
     @staticmethod
     def whole(j):
         """How far it is with everything, 0..1."""
-        part = float(j.get("part") or 0)
-        return round(j["step"][0] + part * j["step"][1], 3) if j.get("step") else part
+        part, step = min(1.0, max(0.0, float(j.get("part") or 0))), j.get("step")
+        if j.get("kind") in ("anim", "film"):  # a step is (where it begins, its share)
+            at = step[0] + part * step[1] if step else 0
+        elif step:  # a detailer is (its number, how many there are)
+            at = .15 + .8 * (step[0] + part) / max(1, step[1])
+        elif j["phase"] == "finish":
+            at = {"Enlarging": .06 + .09 * part, "Cutting out": .95, "Saving": .98}.get(j.get("stage"), .03)
+        else:
+            at = {"Face first": .05 + .1 * part, "Drawing": .15 + .8 * part, "Saving": .98}.get(j.get("stage"), .03)
+        return round(min(1.0, max(0.0, at)), 3)
 
     def left(self, j):
         """About how many seconds are left for this one."""
@@ -924,6 +932,11 @@ class Engine:
             if ref:
                 j["ref"] = ref
                 await off(None, wardrobe.show, ref, wardrobe.file(j, INPUT))
+            for k_, x in enumerate(r.get("suits") or []):  # a story: everybody wears the same in every shot
+                if k_ == 0:
+                    j["wear"] = wear.parts(p)[0]
+                if x:
+                    await off(None, wear.picture, x, wear.file(j, INPUT, k_ > 0), shot in ("upper", "face"))
             if same and not suit and wear.parts(p)[0]:
                 who = j["title"], theme
                 if who not in leads:
@@ -1034,12 +1047,12 @@ class Engine:
             made.append(j["id"])
         return made
 
-    async def shoot(self, s, x):
-        """The movement of one shot of a story."""
+    async def shoot(self, s, x, quick=None):
+        """The movement of one shot of a story. quick: for a preview, see story.clip_job"""
         self.need_ready()
         if animate.missing():
             raise store.Problem("Moving drawings need the animation files. Get them in Advanced, under Set up models: tick Animations.")
-        j = {"id": uuid.uuid4().hex[:12], "batch": s["id"], **story.clip_job(s, x), "seed": random.randrange(1, 2 ** 48), "made": time.time()}
+        j = {"id": uuid.uuid4().hex[:12], "batch": s["id"], **story.clip_job(s, x, quick), "seed": x.setdefault("seed", random.randrange(1, 2 ** 48)), "made": time.time()}
         os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
         await self.send(j, "film")
         self.jobs[j["id"]] = j
@@ -1245,7 +1258,7 @@ class Engine:
         for x in (self.frames, self.bodies, self.parked):
             x.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
-        for end in ("", "_face", "_face2", "_half1", "_half2", "_clothes", "_ref", "_pose", "_page", "_wear", "_large", "_head", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
+        for end in ("", "_face", "_face2", "_half1", "_half2", "_clothes", "_clothes2", "_ref", "_pose", "_page", "_wear", "_large", "_head", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)

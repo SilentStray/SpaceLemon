@@ -96,14 +96,17 @@ Open a picture in **Characters** and press **Character card**. You get one page 
 ## Making a short film
 
 1. Open **Story** and choose one or two characters.
-2. Choose a ready-made story, such as *Rivals* or *A first date*, and press **Create the story**.
+2. Choose one of the 37 ready-made stories, from *A first date* to *First contact* and *The last slice*, or start empty, and press **Create the story**.
 3. Look through the shots. Change what happens, how close the view is, the camera, the length and the caption.
 4. Press **Draw the pictures**. Is one not right? Press the round arrow under it.
-5. Press **Make the film**. You can go on working in the other tabs meanwhile, or let it run at night.
+5. Press **Quick preview** for a small, rough version of the whole film. It is ready much sooner and shows whether the story works.
+6. Press **Make the film**. You can go on working in the other tabs meanwhile, or let it run at night.
 
 ![A story, shot by shot](docs/story.jpg)
 
 The film is an MP4 in 1920 x 1080, without sound, in the folder *Stories*.
+
+Everybody wears the same in every shot: the outfit of the picture you chose. Faces that are small in a wide shot are drawn once more from close by, so they stay clear while they move.
 
 What your computer can do decides how the film looks:
 
@@ -114,7 +117,7 @@ What your computer can do decides how the film looks:
 | 16 GB | Also the large size, with clearer faces |
 | 24 GB | Also the very large size |
 
-For moving characters you also need the animation files: **Advanced**, **Set up models**, *Animations*. The app checks your computer and only offers what fits. On a card with 16 GB, plan about 15 to 25 minutes for a film of 28 seconds, and with 12 GB about twice as long.
+For moving characters you also need the animation files: **Advanced**, **Set up models**, *Animations*. The app checks your computer and only offers what fits. On a card with 16 GB, plan about half an hour for a film of 28 seconds, and with 12 GB about an hour. The quick preview takes about five minutes on a 16 GB card.
 
 ## Deciding what the app draws
 

@@ -33,6 +33,7 @@ import care  # noqa: E402
 import card  # noqa: E402
 import clips  # noqa: E402
 import duo  # noqa: E402
+import engine  # noqa: E402
 import rename  # noqa: E402
 import renew  # noqa: E402
 import around  # noqa: E402
@@ -45,6 +46,7 @@ import mix  # noqa: E402
 import packs  # noqa: E402
 import pick  # noqa: E402
 import parts  # noqa: E402
+import read  # noqa: E402
 import rules  # noqa: E402
 import store  # noqa: E402
 import story  # noqa: E402
@@ -1379,7 +1381,7 @@ class Stories(unittest.TestCase):
         self.assertTrue(files["get"] and not files["move"] and "Set up models" in files["why"])
 
     def test_templates(self):
-        for name, people, _, shots in story.READY:
+        for _, name, people, _, place, shots in story.READY:
             s = self.new(template=name, cast=[{"f": x["f"]} for x in self.LIB[:people]])
             self.assertEqual(len(s["shots"]), len(shots))
             self.assertLessEqual(sum(x["seconds"] for x in s["shots"]), story.LONGEST)
@@ -1512,8 +1514,8 @@ class Stories(unittest.TestCase):
             async def finish(self, j):
                 j.update(phase="finish", status="working")
 
-            async def shoot(self, s_, x_):
-                return self.put("c1", phase="film", clip_of=story.clip_of(s_, x_))
+            async def shoot(self, s_, x_, quick=None):
+                return self.put("q1" if quick else "c1", phase="film", quick=bool(quick), clip_of=quick[1] if quick else story.clip_of(s_, x_))
 
             async def cancel(self, j):
                 j["status"] = "failed"
@@ -1524,8 +1526,16 @@ class Stories(unittest.TestCase):
 
         async def go():
             off = asyncio.get_running_loop().run_in_executor
-            await story.make(e, s)
+            await story.make(e, s, True)  # a quick preview first: from the draft, which is not finished for it
             e.jobs["d1"]["status"] = "review"
+            await story.advance(e, off)
+            self.assertEqual((e.asked, e.jobs["d1"]["phase"], s["quick"]), (["d1", "q1"], "draft", True))
+            e.jobs["q1"].update(status="done")
+            with mock.patch.object(story, "_take_clip"), mock.patch.object(film, "make", lambda p, to, *a: open(to, "w").close()):
+                await story.advance(e, off)
+            self.assertTrue(not s["making"] and os.path.isfile(s["preview"]) and not s["film"] and s["newest"] == "preview" and not s["error"])
+            e.asked.remove("q1")
+            await story.make(e, s)
             await story.advance(e, off)
             self.assertEqual(e.jobs["d1"]["phase"], "finish")
             e.jobs["d1"]["status"] = "done"
@@ -1546,6 +1556,99 @@ class Stories(unittest.TestCase):
             await story.remove(e, s)
             self.assertFalse(os.path.exists(story.place(s)))
         asyncio.run(go())
+
+
+class Steady(unittest.TestCase):
+    """The same outfit in every shot, clear faces, a quick preview and honest percentages."""
+    def setUp(self):
+        Stories.setUp(self)
+        for a, k, v in ((read, "here", lambda: False), (store, "sticker_path", lambda f: __file__)):
+            m = mock.patch.object(a, k, v)
+            m.start()
+            self.addCleanup(m.stop)
+
+    LIB, SAID, new = Stories.LIB, Stories.SAID, Stories.new
+
+    def test_the_whole_outfit(self):
+        seen = {"cowboy hat": .96, "hat": .91, "brown footwear": .54, "boots": .8, "vest": .66, "brown vest": .2, "black pants": .47, "pants": .69, "long sleeves": .9, "goggles": .9, "smile": .99, "faint scarf": .3}
+        got = wear.complete(["yellow shirt", "black skirt", "yellow boots", "vest", "goggles on head"], seen)
+        self.assertEqual(got, ["yellow shirt", "black skirt", "brown boots", "brown vest", "goggles on head", "cowboy hat"])  # one bottom, one pair of goggles, colours as in the picture
+        self.assertEqual(wear.complete(["red dress"], {"pants": .9, "white robe": .9}), ["red dress"])
+        self.assertEqual(wear.complete(["red dress"], {}), ["red dress"])
+
+    def test_one_outfit_for_all_shots(self):
+        s = self.new()
+        for x in s["shots"]:
+            r = story.order(s, x)
+            for i, who in enumerate(x["who"]):
+                words = r["prompt"] if i == 0 else ", ".join(r["duo"]["worn"])
+                self.assertIn("blue jacket" if who == 0 else "white shirt", words)
+            self.assertEqual((len(r["suits"]), r["clothes"]), (len(x["who"]), False))
+            self.assertTrue(all(r["suits"]))
+        self.assertEqual(len(s["suits"]), 2)
+        self.assertIn("skirt", story.order(s, s["shots"][0])["negative_own"])  # she wears jeans, always
+        s = self.new(cast=[{"f": self.LIB[2]["f"]}], template="A brave start")  # too bare for PG: an outfit is invented, once
+        a, b = (story.order(s, x) for x in s["shots"][2:4])
+        self.assertEqual((a["suits"], b["suits"]), ([""], [""]))
+        self.assertTrue(set(a["stress"].split(", ")) <= set(b["stress"].split(", ")))
+
+    def test_percentages(self):
+        whole = lambda **j: engine.Engine.whole({"phase": "finish", "status": "working", **j})
+        for i in range(5):
+            for p in (0, .5, 1, 3):
+                self.assertTrue(0 <= whole(step=[i, 5], part=p) <= 1)  # the third of five touch-ups is not 300%
+        self.assertLess(whole(stage="Enlarging", part=1), whole(step=[1, 5], part=0))
+        self.assertLess(whole(step=[1, 5], part=0), whole(step=[4, 5], part=0))
+        self.assertEqual(whole(kind="film", phase="film", step=[.4, .4], part=.5), .6)
+
+    def test_graph_with_faces_and_quick(self):
+        s = self.new()
+        os.makedirs(story.place(s), exist_ok=True)
+        x = next(x for x in s["shots"] if len(x["who"]) > 1)
+        p = story.place(s, x["id"] + ".jpg")
+        Image.new("RGB", (1344, 768), "red").save(p)
+        with tempfile.TemporaryDirectory() as d:
+            g, steps = story.graph({**story.clip_job(s, x), "id": "j", "seed": 1, "loras": []}, d, "up.pth")
+            q, some = story.graph({**story.clip_job(s, x, (p, "mark")), "id": "q", "seed": 1, "loras": []}, d, "up.pth")
+            self.assertEqual(Image.open(os.path.join(d, "q_anim.png")).size, story.QUICK)
+        self.assertEqual([n["class_type"] for n in g.values()].count("StudioHeads"), 2)
+        self.assertFalse(any(n["class_type"] in ("StudioHeads", "UpscaleModelLoader") for n in q.values()))
+        order = [steps[n][1] for n in ("1", "12", "13", "14", "15", "110", "210", "130", "140", "150", "160", "230", "240", "250", "260", "37")]
+        self.assertEqual(order, sorted(order))  # it only goes forward
+        for graph_, st in ((g, steps), (q, some)):
+            self.assertEqual(set(st), set(graph_))
+            self.assertTrue(all(0 <= a and a + b <= 1.001 for _, a, b in st.values()))
+            for n in graph_.values():
+                for v in n["inputs"].values():
+                    self.assertTrue(not (isinstance(v, list) and len(v) == 2) or v[0] in graph_)
+
+    def test_every_story_can_be_told(self):
+        self.assertGreater(len(story.READY), 30)
+        for kind, name, people, about, place, shots in story.READY:
+            self.assertIn(kind, story.plots.KINDS)
+            s = self.new(template=name, place="", cast=[{"f": x["f"]} for x in self.LIB[:people]])
+            self.assertTrue(not place or s["place"] == place, name)
+            self.assertEqual([x["camera"] for x in s["shots"]], [x[3] for x in shots])
+        self.assertNotEqual(self.new(template="Beach day", place="theme")["place"], self.new(template="Beach day", place="")["place"])
+
+    def test_the_way_of_a_head(self):
+        fake = {n: mock.MagicMock() for n in ("torch", "comfy", "comfy.model_management", "comfy.utils", "folder_paths")}
+        with mock.patch.dict(sys.modules, fake):
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("studio_film_test", os.path.join(os.path.dirname(story.__file__), "nodes", "studio_film", "__init__.py"))
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+        found = {i: (100 + 4 * i, 80, 40) for i in range(0, 61, 3)}
+        found[30] = (600, 300, 40)  # somewhere else for a moment: that was not the head
+        w = m.way(found, 61, 832, 480)
+        mid = (w[:, 0] + w[:, 2] / 2) * 832
+        self.assertEqual(len(w), 61)
+        self.assertTrue(np.all(np.abs(mid - (100 + 4 * np.arange(61)))[4:-4] < 3))
+        self.assertTrue((w >= 0).all() and (w[:, 0] + w[:, 2] <= 1.0001).all())
+        self.assertIsNone(m.way({}, 61, 832, 480))
+        page, new = np.full((200, 300, 3), .5, np.float32), np.full((64, 64, 3), .52, np.float32)
+        out = m.blend(page, new, (.2, .2, .2, .3))
+        self.assertTrue(np.array_equal(out[:30], page[:30]) and abs(out[65, 90, 0] - .5) < .03)
 
 
 class Creating(unittest.TestCase):
