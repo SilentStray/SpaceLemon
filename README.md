@@ -81,6 +81,16 @@ Create draws one character on white and cuts it out, ready for sheets and sticke
 
 ![The Scene screen](docs/scene.png)
 
+For two characters, press **Add a second character** and choose what they do together.
+
+![Two characters in one scene](docs/two.jpg)
+
+## Showing a character to others
+
+Open a picture in **Characters** and press **Character card**. You get one page with three views, four expressions, the colours and a short profile. It is always PG.
+
+![A character card](docs/card.jpg)
+
 ## Deciding what the app draws
 
 The **Prompts** tab is where you tell the app which words to use, how often, and how strongly.

@@ -2,11 +2,42 @@
 
 ## Download
 
-Get **SpaceLemon-Studio-1.4.3.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
+Get **SpaceLemon-Studio-1.5.0.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
 
 Do you have an older version? See [Updating](#updating) at the end.
 
-![The Create screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.3/docs/create.png)
+![The Create screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.5.0/docs/create.png)
+
+## New in 1.5.0
+
+### Two characters in one scene
+
+Friends, rivals or a couple: in *Scene*, press **Add a second character** and choose what the two do together. Each keeps their own face, hair and clothes. Look at the draft before you press *Finish*: now and then hands go wrong or somebody extra appears, and *Regenerate* draws it again.
+
+![Two characters in one scene](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.5.0/docs/two.jpg)
+
+### Style
+
+Change the whole look with one click: 90s anime, 80s anime, chibi, watercolour, bold comic, flat colours, soft pastel, ink, oil painting, pixel art or 3D figure. The style is kept with the picture, so new versions have it too. Chibi is only for PG pictures.
+
+![The styles](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.5.0/docs/styles.jpg)
+
+### Character card
+
+One page with the front, side and back, four expressions, the colours and a short profile. Open a picture in *Characters* and press **Character card**. A card is always PG, and you can change the words without drawing it again.
+
+![A character card](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.5.0/docs/card.jpg)
+
+### Change outfit
+
+Swap only the clothes on a finished picture. The face, the hair and the pose stay, and your old picture is kept. Use a saved outfit, let a theme invent one, or describe it. It needs a picture without a background, and something held in the hand can change.
+
+### Also new
+
+- **A random look for many characters at once**, in *Multi*, *New ones*.
+- Help about all of the above, behind the ? button.
+
+Do you have 1.4.2 or 1.4.3? Press *Update now* in the app, or follow [Updating](#updating). Nothing else has to be downloaded.
 
 ## New in 1.4.3
 
@@ -15,8 +46,6 @@ Do you have an older version? See [Updating](#updating) at the end.
 - **Clearer help:** the first steps in Create match how it works now, and there is a topic about random tags.
 - A drawn figure in place of the question mark at *Choose a character*, and a simpler list of themes.
 - A loose prop beside a character is no longer called a second figure.
-
-Do you have 1.4.2? Press *Update now* in the app, or follow [Updating](#updating). Nothing else has to be downloaded.
 
 Everything below is new since 1.3.1, for those who skipped 1.4.2.
 
@@ -44,7 +73,7 @@ Everything below is new since 1.3.1, for those who skipped 1.4.2.
 
 - Draw a character in a place that fits the theme, in one from the list, or in your own words. Choose the light, the weather and how close we are.
 
-![The Scene screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.3/docs/scene.png)
+![The Scene screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.5.0/docs/scene.png)
 
 ## Outfits and reference pictures
 
@@ -100,4 +129,4 @@ Older pictures get their prompt written into the file once, so they work with th
 
 To read tags from pictures, open *Advanced*, *Set up models*, and tick **Read tags from pictures**.
 
-**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.4.3
+**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.5.0
