@@ -961,6 +961,22 @@ class Pieces(unittest.TestCase):
             raw = h.read()
         self.assertEqual((len(raw), hashlib.sha256(raw).hexdigest()), (packs.EXTRA["size"], packs.EXTRA["sha256"]))
 
+    def test_random_tags_fit_the_theme_and_rating(self):
+        for theme, man in (("fantasy", False), ("pirate", True)):
+            for part, keys in (("pose", ("poses", "arms", "views", "faces")), ("actions", ("actions",)), ("special", ("details", "props", "roles"))):
+                mine = {x for kind, n in (("theme", theme), ("rating", "sfw")) for k in keys for x, v in rules.rules(kind, n, man).get(k, {"terms": {}})["terms"].items() if v}
+                if man:  # and what anybody can do in this theme
+                    mine |= {x for k in keys if k in ("actions", "props") for x in rules.rules("theme", theme, False)[k]["terms"] if not store.NOT_HIS.match(x)}
+                seen, now = set(), ""
+                for i in range(25):
+                    got = pick.draw(part, theme, "sfw", man, now, seed=i)
+                    self.assertTrue(got and set(got) <= mine, (part, got))
+                    now = ", ".join(got)
+                    seen.add(now)
+                self.assertGreater(len(seen), 3)
+        with self.assertRaises(store.Problem):
+            pick.draw("look", "fantasy", "sfw", False)
+
     def test_build_tags_are_a_look(self):
         self.assertEqual(pick.sort("gigantic breasts"), "look")
 

@@ -144,7 +144,7 @@ In the **Detailers** tab you can:
 4. **Write in tags.** Short words with commas work best: `red hair, green eyes, blue coat, smile, sitting`. Suggestions appear while you type.
 5. **Make one thing stronger.** Write `(blue coat:1.2)` if the app overlooks something. Small steps are enough.
 6. **Let it surprise you.** `{red|blue|green} dress` picks one at random each time.
-7. **Pick the shape.** Choose **Landscape** for lying, sitting and wide poses. Standing characters look best in **Portrait**.
+7. **Pick the orientation.** Choose **Landscape** for lying, sitting and wide poses. Standing characters look best in **Portrait**.
 8. **Show the pose.** If words don't give you the pose you want, use **Set a pose**. Copy one from a picture, or bend the stick figure.
 9. **Repair instead of starting again.** One bad hand? Open the picture in **Edit**, brush over the hand and redraw only that part.
 

@@ -477,6 +477,13 @@ async def pieces(request):
     return web.json_response(await work(pick.cut, r.get("text"), r.get("theme") or "", r.get("rating") or "", worn, str(r.get("name") or "")))
 
 
+@routes.post("/api/pieces/random")
+async def random_piece(request):
+    """Tags for one piece at random, that fit the theme and rating."""
+    r = await request.json()
+    return web.json_response({"names": await work(pick.draw, r.get("part"), r.get("theme") or "", r.get("rating") or "", bool(r.get("man")), r.get("now") or "", r.get("others") or "")})
+
+
 @routes.get("/api/choices")
 async def choices(request):
     """The tags to choose from, in groups, for every piece."""

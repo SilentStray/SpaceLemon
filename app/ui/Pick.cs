@@ -59,6 +59,7 @@ partial class Studio
     static string LookNeeds(IEnumerable<string> look) { var l = look.Select(Bare).ToList(); bool hair = l.Any(HairTag.IsMatch), eyes = l.Any(x => EyeTag.IsMatch(x) && x != "hair between eyes"); return hair && eyes ? "" : !hair && !eyes ? "a hair colour and an eye colour" : hair ? "an eye colour" : "a hair colour"; }
 
     readonly Dictionary<string, Cut> cuts = new Dictionary<string, Cut>(); readonly Dictionary<string, List<string>> mMine = new Dictionary<string, List<string>>(); // mMine: pieces that the person chose, which stay when the theme or outfit changes
+    readonly Dictionary<string, string> lastDraw = new Dictionary<string, string>(); // what the random button filled in last: that may be replaced without asking
     Action formHint; // the name was changed: may the button be used?
     static string CutKey(string text, string theme, string rating, string garment) => $"{theme}|{rating}|{garment}|{text}";
     async Task<Cut> CutUp(string text, string theme, string rating, string garment = "")
@@ -167,7 +168,18 @@ partial class Studio
     /// Pose, actions and special attributes. from: the number of the first heading
     FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0)
     {
-        FrameworkElement one(int i, string part, string name, string tip, string empty) { var f = TagField(part, name, c.Of(part), () => changed(part), of, empty); return from == 0 ? Field(name, f, tip) : Col(6, H3($"{from + i}. {name}"), Soft(tip), f); }
-        return Col(10, one(0, "pose", "Pose", "How the body and arms are placed, where we look from, and the expression.", "The app decides"), one(1, "actions", "Actions", "What the character is doing. One works best.", "Nothing in particular"), one(2, "special", "Special attributes", "Everything else, such as effects, an animal beside them or a drawing style.", "None"));
+        FrameworkElement one(int i, string part, string name, string tip, string empty, string random, string about)
+        {
+            var have = c.Of(part); var f = new ContentControl { Focusable = false }; bool own = from > 0 && mMine.TryGetValue(part, out var was) && was.Count > 0 && string.Join(", ", was) != (lastDraw.TryGetValue(part, out var l) ? l : null);
+            async Task roll()
+            {
+                if (own && have.Count > 0 && !Dialog.Sure($"Replace what you chose under {name}?", "Replace")) return;
+                var (theme, rating, man) = of(); var got = (await Api.Post<Named>("/api/pieces/random", new { part, theme, rating, man, now = string.Join(", ", have), others = string.Join(", ", new[] { "clothes", "pose", "actions", "special" }.Where(p => p != part).SelectMany(p => c.Of(p))) })).names;
+                have.Clear(); have.AddRange(got); own = false; lastDraw[part] = string.Join(", ", have); changed(part); f.Content = field();
+            }
+            FrameworkElement field() => TagField(part, name, have, () => { own = true; changed(part); }, of, empty, false, new object[] { B(random, roll, "", about + " that fits the theme and rating. Press it again for another") });
+            f.Content = field(); return from == 0 ? Field(name, f, tip) : Col(6, H3($"{from + i}. {name}"), Soft(tip), f);
+        }
+        return Col(10, one(0, "pose", "Pose", "How the body and arms are placed, where we look from, and the expression.", "The app decides", "Random pose", "Picks a pose"), one(1, "actions", "Actions", "What the character is doing. One works best.", "Nothing in particular", "Random action", "Picks an action"), one(2, "special", "Special attributes", "Everything else, such as effects, an animal beside them or a drawing style.", "None", "Random special attributes", "Picks something"));
     }
 }

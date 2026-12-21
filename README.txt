@@ -53,6 +53,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
                               "Another" makes a different one
            a saved outfit     one you made on the Outfits tab. "Wears" shows what they will wear
            The app suggests a pose. Actions and Special attributes stay empty until you add something.
+           The random button beside Choose fills in tags that fit the theme and rating.
          The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.
@@ -87,7 +88,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
          Clothes: the first picture of a character in a theme, also a draft, is the guide for the next ones in that
          theme: they wear the same clothes, in other poses and ratings. In a batch the others wait for the first draft. A picture
          guides its own rating and more explicit ones, never a milder one. For other clothes, change them in the prompt, choose
-         "A new one each time", or press "Use this outfit" on a character on a sheet. If you discard the first draft, the
+         "New outfit every time", or press "Use this outfit" on a character on a sheet. If you discard the first draft, the
          next one becomes the guide.
          "Retry", on the tile of a picture that is being drawn, stops it and starts it again at once with a new seed. Use it when
          the live preview does not look right. After Finish, "Stop" brings the draft back. On a finished picture "Retry" throws it
@@ -103,7 +104,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
          Switched off, the app adds "full body, wide shot, very wide shot" to every prompt, leaves out words that ask for less
          (upper body, close-up, portrait), and completes or redraws a character that is still cut off. With a background it
          is always off, and the app cannot check whether something is cut off, so look at the draft.
-         Shape: Automatic follows the pose. Portrait and Landscape make every new picture upright or wide. Landscape suits lying,
+         Orientation: Automatic follows the pose. Portrait and Landscape make every new picture upright or wide. Landscape suits lying,
          sitting and wide poses. "Multi" has it under More options.
          A character that is cut off a little gets the missing part added, and the rest of the picture stays as it is. If more
          is missing, it is drawn again by itself, up to 5 times, on another shape or a slightly larger page (up to 3 times

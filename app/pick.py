@@ -118,6 +118,48 @@ def groups(theme, rating, man):
     return got
 
 
+def draw(part, theme, rating, man, now="", others="", seed=None):
+    """Tags for one piece at random, from the words of this theme and rating in the Prompts tab: what is used
+    often comes up often, what is never used does not. They fit the other tags of the prompt, and differ from now."""
+    if part not in ("pose", "actions", "special"):
+        raise store.Problem("There is nothing to draw at random here.")
+    if theme not in store.themes() or rating not in store.ratings():
+        raise store.Problem("Choose a theme and a rating first.")
+    d = rules.Draw(theme, rating, random.random() if seed is None else seed, bool(man))
+    d.have += [rules.same(bare(x)) for x in words(others)]
+    old, busy = {rules.same(bare(x)) for x in words(now)}, any(sort(x) == "actions" for x in words(others))
+    good = lambda x: not store.YOUNG.search(x) and not wear.BARE.match(x) and sort(x, own) == part
+    own = _own(theme, rating)
+
+    def one(*groups, most=1):
+        """From the first of these groups that has something. A group that is never used stays out."""
+        groups = [g for g in groups if g and g["often"]]
+        if len(groups) > 1 and d.r.random() >= rules.CHANCE[groups[0]["often"]]:
+            groups.reverse()
+        for g in groups:
+            for want in (lambda x: good(x) and rules.same(x) not in old, good):  # something else than now, if there is
+                if got := d.pick({**g, "often": rules.ALWAYS, "min": 1, "max": most}, want=want):
+                    return got
+        return []
+    if man:  # the lists for men are short: what anybody can do or hold in this theme goes too
+        hers = rules.rules("theme", theme, False)
+        for k in ("actions", "props"):
+            more = {x: v for x, v in hers[k]["terms"].items() if v and not store.NOT_HIS.match(x)}
+            d.theme = {**d.theme, k: {**d.theme[k], "terms": {**more, **d.theme[k]["terms"]}}}
+    both = lambda k: (d.rating.get(k), d.theme.get(k))
+    if part == "pose":
+        got = one(*both("faces")) + one(*both("poses")) + one(*both("views"))
+        if not busy and d.r.random() < .5:
+            got += one(*both("arms"))
+    elif part == "actions":
+        got = one(*both("actions"))
+    else:  # something of the rating and something of the theme
+        got = one(d.rating.get("details"), most=2) + one(*d.r.sample([d.theme["props"], d.theme["roles"]], 2))
+    if not got:
+        raise store.Problem("This theme and rating have no words for this. Add some in the Prompts tab.")
+    return list(dict.fromkeys(got))
+
+
 @lru_cache(maxsize=1)
 def _sorted():
     return {t: sort(t) for t, _, _ in store._tags() if not store.YOUNG.search(t)}

@@ -507,7 +507,7 @@ partial class Studio : Window
     /// How closely new pictures follow the face that is already in the library. One setting for the whole app
     public string Shape = "";
     /// Which way up the page is
-    FrameworkElement ShapeField() => Line("Shape", Pick(new[] { ("", "Automatic: follows the pose"), ("portrait", "Portrait (upright)"), ("landscape", "Landscape (wide)") }, Shape, v => Shape = v, "Shape of the picture"), "Which way up the picture is. Landscape suits lying, sitting and wide poses. A standing character has to fit the height, so they are drawn smaller. If you set a pose, it is placed on this shape.");
+    FrameworkElement ShapeField() => Line("Orientation", Pick(new[] { ("", "Automatic: follows the pose"), ("portrait", "Portrait (upright)"), ("landscape", "Landscape (wide)") }, Shape, v => Shape = v, "Orientation of the picture"), "Which way up the picture is. Landscape suits lying, sitting and wide poses. A standing character has to fit the height, so they are drawn smaller. If you set a pose, it is placed on a page of this orientation.");
     // the background of new pictures: "" none, "auto" one that fits the theme, the name of a background from the list, or "own"
     public List<Scene> Scenes = new List<Scene>(); public string Back = "", BackText = "";
     /// What the server gets
@@ -529,10 +529,10 @@ partial class Studio : Window
     public string FaceLevel = "normal"; public bool SameClothes = true;
     FrameworkElement ClothesField(MixInfo c, bool redraw)
     {
-        var pick = Pick(new[] { ("same", "The same in this theme"), ("new", "A new one each time") }, SameClothes ? "same" : "new", v => Run(async () => { SameClothes = v == "same"; await Api.Do("/api/option", new { key = "clothes", value = SameClothes }); if (redraw) Render(); }), "Automatic outfits");
+        var pick = Pick(new[] { ("same", "Keep the same outfit"), ("new", "New outfit every time") }, SameClothes ? "same" : "new", v => Run(async () => { SameClothes = v == "same"; await Api.Do("/api/option", new { key = "clothes", value = SameClothes }); if (redraw) Render(); }), "Automatic outfits");
         string img = string.IsNullOrEmpty(c?.clothes_f) ? Jobs.Where(j => j.id == c?.clothes_job).Select(Draft).FirstOrDefault() : Thumb(c.clothes_f); FrameworkElement thumb = null;
         if (img != null && SameClothes) { var b = B(Pics.Show(img, 120, 32, "Guide for the outfit"), () => Whole(string.IsNullOrEmpty(c.clothes_f) ? img : Full(c.clothes_f), "Guide for the outfit"), "card", "The picture whose clothes are used"); b.Padding = new Thickness(2); thumb = b; }
-        return Line("Automatic", Beside(pick, thumb), "For automatic outfits. The first picture of a character in a theme, even a draft, decides the outfit for the next ones in that theme. Poses and expressions still change.");
+        return Line("Outfit", Beside(pick, thumb), "Keep the same outfit: every picture of this character in this theme wears what the first one wears. New outfit every time: each picture gets another one. This is for Outfit on Automatic; an outfit you choose yourself is always used.");
     }
     FrameworkElement FaceField(string name, string img)
     {
