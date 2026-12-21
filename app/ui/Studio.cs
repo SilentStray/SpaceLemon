@@ -567,7 +567,7 @@ partial class Studio : Window
         void took() { mLook = string.Join(", ", have); changed(); }
         void fill(string x) { have = LookWords(x); took(); box.Content = field(); }
         bool may() => have.Count == 0 || mLook == lastLook || Dialog.Sure("Replace the look you chose?", "Replace");
-        FrameworkElement field() => TagField("look", "Look", have, took, () => ("", "", mMan), "Nothing chosen yet. Press Choose, or make a random look.", false, new object[] { B("Random look", async () => { if (!may()) return; fill((await Api.Get<Named>("/api/random-look?man=" + (mMan ? 1 : 0))).look); lastLook = mLook; }, "", "Makes up a look: hair, eyes, skin and build. Press it again for another one. You can change it after that"),
+        FrameworkElement field() => TagField("look", "Look", have, took, () => ("", "", mMan), "Nothing chosen yet.", false, new object[] { B("Random look", async () => { if (!may()) return; fill((await Api.Get<Named>("/api/random-look?man=" + (mMan ? 1 : 0))).look); lastLook = mLook; }, "", "Makes up a look: hair, eyes, skin and build. Press it again for another one. You can change it after that"),
             B("Save as my template", async () => { if (have.Count == 0) throw new Problem("Choose a look first."); var x = (await Api.Post<Named>("/api/template", new { text = mLook, man = mMan })).template; if (mMan) templateMan = x; else template = x; Toast("Saved as your template."); }, "plain", "Keeps this look, so you can fill it in again later"), B("Load my template", async () => { if (may()) fill((await Api.Post<Named>("/api/look-of", new { text = mMan ? templateMan : template })).look); }, "plain") });
         box.Content = field(); return box;
     }
@@ -585,6 +585,7 @@ partial class Studio : Window
         if (v.cut == null || !v.touched && v.first != text) // nothing was chosen yet, and the clothes are known now
         {
             v.first = text; v.cut = cuts.TryGetValue(CutKey(text, at, rating ?? "", isOld ? "" : gWear), out var got) ? got.Copy() : new Cut(); if (fresh) v.cut.look.Clear(); // the look of a new character has its own box
+            if (!isOld && mOutfit == "auto") { v.cut.actions.Clear(); v.cut.special.Clear(); } // these are up to the person: a theme or rating only suggests the outfit and the pose
             if (!isOld && mOutfit == "auto") foreach (var x in mMine) { var l = v.cut.Of(x.Key); l.Clear(); l.AddRange(x.Value); }
         }
         Button make = null; TextBlock missing = Soft(""); (string, string, bool) of() => (at, rating ?? "", fresh ? mMan : IsMan(text));

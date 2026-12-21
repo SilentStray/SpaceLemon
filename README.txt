@@ -30,8 +30,8 @@ THE SCREENS
 
 Create   Make new characters, one or several at once. They go into Characters when you press "Save to Characters".
          Theme: choose "New theme..." to make one in the Prompts tab. Its words are only changed there.
-         You don't write prompts: you choose booru tags from lists, in four parts. How they look, Pose, Actions
-         and Special attributes. Press Choose, click tags, or search all booru tags. Left-click a chosen tag for
+         You build the prompt from booru tags, in four parts. How they look, Pose, Actions
+         and Special attributes. Type a tag and press Enter, or press Choose and click tags. Left-click a chosen tag for
          more influence, right-click for less (1.0 is normal). A new character needs a name, a hair colour and an
          eye colour. Once a picture of them is saved, their look can't be changed any more. Finishing one
          discards their other drafts with another look, after asking.
@@ -52,7 +52,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
            Automatic          an outfit that fits the theme and rating, from the words of the Prompts tab.
                               "Another" makes a different one
            a saved outfit     one you made on the Outfits tab. "Wears" shows what they will wear
-           The app suggests a pose and an action. Choose others under Pose and Actions, or use Set a pose.
+           The app suggests a pose. Actions and Special attributes stay empty until you add something.
          The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.

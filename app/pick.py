@@ -25,7 +25,7 @@ LOOKS = (
     ("fringe", "Fringe", True, *["blunt bangs|swept bangs|parted bangs|crossed bangs|asymmetrical bangs|hair between eyes|hair over one eye"] * 2),
     ("eyes", "Eye colour", True, *["brown eyes|blue eyes|green eyes|grey eyes|yellow eyes|orange eyes|red eyes|pink eyes|purple eyes|aqua eyes|black eyes|heterochromia"] * 2),
     ("skin", "Skin", True, *["pale skin|tan|dark skin|very dark skin|blue skin|green skin|grey skin|red skin|purple skin"] * 2),
-    ("build", "Build", False, "toned|muscular female|abs|curvy|plump|tall female|mature female|narrow waist|wide hips|thick thighs|long legs|small breasts|medium breasts|large breasts|huge breasts",
+    ("build", "Build", False, "toned|muscular female|abs|curvy|plump|tall female|mature female|narrow waist|wide hips|thick thighs|long legs|small breasts|medium breasts|large breasts|huge breasts|gigantic breasts",
      "toned male|muscular male|abs|plump|tall|broad shoulders|large pectorals|mature male|old man"),
     ("beard", "Beard", True, "", "stubble|beard|full beard|long beard|goatee|mustache|sideburns"),
     ("face", "Face", False, *["freckles|mole under eye|mole under mouth|scar on cheek|scar across eye|thick eyebrows|long eyelashes|eyeliner|tsurime|tareme|facial mark|glasses|round eyewear|eyepatch"] * 2),

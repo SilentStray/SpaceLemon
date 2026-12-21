@@ -1107,6 +1107,17 @@ async def look_pack(request):
     return web.json_response(await work(packs.look, (await request.json()).get("paths")))
 
 
+@routes.get("/api/packs/extra")
+async def extra_pack(request):
+    return web.json_response(await work(packs.extra))
+
+
+@routes.post("/api/packs/extra")
+async def get_extra_pack(request):
+    got = await work(packs.get_extra, (await request.json()).get("agreed"))
+    return web.json_response(got)
+
+
 @routes.post("/api/packs/import")
 async def import_pack(request):
     r = await request.json()

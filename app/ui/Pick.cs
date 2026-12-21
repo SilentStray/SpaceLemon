@@ -71,8 +71,31 @@ partial class Studio
     FrameworkElement TagField(string part, string name, List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, string empty, bool fixed_ = false, object[] more = null, Func<bool> many = null)
     {
         var chips = new WrapPanel(); var box = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 2, 2), MinHeight = 46, Child = chips }; AutomationProperties.SetName(box, name);
-        void draw() { chips.Children.Clear(); if (have.Count == 0) { var t = Soft(empty); t.Margin = new Thickness(2, 4, 6, 8); chips.Children.Add(t); } foreach (var x in have.ToList()) chips.Children.Add(TagChip(x, have, () => { draw(); changed(); }, fixed_)); }
+        TextBox type = null; // the last thing in the box, and it stays when the tags are drawn again, so typing goes on
+        void draw()
+        {
+            int keep = type == null ? 0 : 1, at = 0; chips.Children.RemoveRange(0, chips.Children.Count - keep);
+            if (have.Count == 0) { var t = Soft(empty); t.Margin = new Thickness(2, 4, 6, 8); chips.Children.Insert(at++, t); }
+            foreach (var x in have.ToList()) chips.Children.Insert(at++, TagChip(x, have, () => { draw(); changed(); }, fixed_));
+        }
         draw(); if (fixed_) return box;
+        async Task add() // what was typed becomes tags at once; the ones that belong in another box are taken back
+        {
+            var now = Words(type.Text); type.Text = ""; now = now.Where(x => !have.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); if (now.Count == 0) return;
+            have.AddRange(now); draw(); changed();
+            var looks = (await Api.Post<Cut>("/api/pieces", new { text = string.Join(", ", now), theme = "", rating = "", garment = "" })).look;
+            var wrong = now.Where(x => looks.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase)) != (part == "look")).ToList();
+            foreach (var x in wrong) have.Remove(x);
+            if (part == "look" && !(many != null && many())) await OneEach(have, of); // a new hair colour takes the place of the old one
+            draw(); changed();
+            if (wrong.Count > 0) Toast(part == "look" ? $"\"{TagText(wrong[0])}\" doesn't say how somebody looks. Type it under Pose, Actions or Special attributes." : $"\"{TagText(wrong[0])}\" says how somebody looks, so it belongs under How they look.");
+        }
+        type = Box("", v => { if (v.Contains(",") || v.Contains("\n")) Dispatcher.BeginInvoke(new Action(() => Run(add))); }, "Type a tag");
+        type.MinWidth = 130; type.BorderThickness = new Thickness(0); type.Background = Brushes.Transparent; type.Padding = new Thickness(4, 4, 4, 4); type.MinHeight = 0; type.Margin = new Thickness(0, 0, 6, 6); type.ToolTip = "Type a tag and press Enter. Suggestions appear while you type"; AutomationProperties.SetName(type, "Type " + name.ToLower()); TagHelp.Attach(type);
+        type.KeyDown += (s, e) => { if (e.Key == Key.Enter && !TagHelp.Open) { e.Handled = true; Run(add); } };
+        type.PreviewKeyDown += (s, e) => { if (e.Key == Key.Back && type.Text == "" && have.Count > 0) { e.Handled = true; have.RemoveAt(have.Count - 1); draw(); changed(); } };
+        type.LostKeyboardFocus += (s, e) => { if (type.Text.Trim() != "") Run(add); };
+        box.Cursor = Cursors.IBeam; box.MouseLeftButtonDown += (s, e) => { type.Focus(); e.Handled = true; }; chips.Children.Add(type);
         var open = B(T("Choose"), async () => { var (theme, rating, man) = of(); await ChooseTags(part, name, have, () => { draw(); changed(); }, theme, rating, man, many != null && many()); }, "", "Opens the list of tags to choose from"); AutomationProperties.SetName(open, "Choose " + name.ToLower());
         return Col(8, box, Bar(open, more));
     }

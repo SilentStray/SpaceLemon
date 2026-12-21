@@ -61,7 +61,7 @@ The app never downloads anything before you say yes. It shows the website and li
 
 ## Your first character
 
-1. In **Create**, press **New**. Give your character a name and press **Choose** to pick how they look from lists of tags, or press the shuffle button for a random look. Their look stays the same once you save a picture of them.
+1. In **Create**, press **New**. Give your character a name and type tags for how they look, or press **Choose** to pick them from lists, or press the shuffle button for a random look. Their look stays the same once you save a picture of them.
 2. Choose a theme, such as *fantasy*, and the rating *PG*.
 3. Press **Generate**. A quick draft appears.
 4. Like it? Press **Finish**. Not quite? Press the round arrow for another one.
@@ -107,7 +107,7 @@ The new rating then appears in the **Rating** list. Your own lines stay as they 
 
 > **⚠️ 18+ only.** These prompt files contain sexually explicit text. Do not download them if you are under 18, or if this is not allowed where you live. All characters are adults.
 
-**[Download the optional prompt files (18+)](https://github.com/edgeofsanity76/SpaceLemon/raw/main/optional-prompts-18plus/SpaceLemon-optional-prompts-18plus.zip)**, then add them with **Import prompts**. You do not need to unpack the zip. They are not part of the app's download, and the app works without them. You can also [look at the folder](https://github.com/edgeofsanity76/SpaceLemon/tree/main/optional-prompts-18plus).
+**[Download the optional prompt files (18+)](https://github.com/edgeofsanity76/SpaceLemon/raw/main/optional-prompts-18plus/SpaceLemon-optional-prompts-18plus.zip)**, then add them with **Import prompts**. Or let the app do it: **Prompts**, **Ratings**, **Get R and 18+**. You do not need to unpack the zip. They are not part of the app's download, and the app works without them. You can also [look at the folder](https://github.com/edgeofsanity76/SpaceLemon/tree/main/optional-prompts-18plus).
 
 ### Make your own pack
 

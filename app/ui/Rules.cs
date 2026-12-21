@@ -41,6 +41,7 @@ partial class Studio
                     Soft("A character only says how somebody looks: face, hair, body. Clothes, actions and poses come from the theme. How much is shown comes from the rating."), Bar(B("New character", () => { mLabel = "new"; mOutfit = "auto"; mVer = null; mGen = null; Go("create"); }, "plain", "Opens Create, where you invent a new character")))
                 : Col(8, Bar(B("New " + rKind, () => NewRules(null), "plain", $"Makes a {rKind} of your own, starting from one that is here"), B("Duplicate", () => NewRules(rName), "", $"Makes a new {rKind} that starts with the words of {Rated(rName)}"),
                         B("Remove " + rKind, RemoveRules, "", rules?.own == true ? $"Takes {rName} away. Its files go to the folder data\\removed" : $"This {rKind} came with prompt lists, so it can't be removed", rules?.own == true)),
+                    rKind != "rating" ? null : Bar(B("Get R and 18+", GetExtra, "plain", "Downloads the optional prompt files for the ratings R and 18+. Adults only")),
                     Col(2, rows.Select(x =>
                     {
                         string n = x.name; var dot = T(x.edited ? "edited" : "", "soft", 12); dot.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(dot, Dock.Right);
@@ -49,6 +50,24 @@ partial class Studio
             var side = Col(12, H2("Prompts"), Tabs(rKind, k => { if (k == rKind) return; rKind = k; rName = ""; Render(); }, ("theme", "Themes", "What characters wear and do"), ("rating", "Ratings", "How much is shown"), ("character", "Looks", "How a character looks")), list);
             Put(Keep(side, "rules:" + rKind), 290, rKind == "character" ? LookPage() : RulePage(), null, 0, true); if (shown == null && rKind != "character") Run(Shares);
         };
+    }
+
+    public class ExtraInfo { public string page, host; public long size; public bool here, some; }
+    /// The optional prompt files for R and 18+: they are not part of the app, so they are only downloaded on a yes
+    internal async Task GetExtra()
+    {
+        var x = await Api.Get<ExtraInfo>("/api/packs/extra"); bool go = false;
+        new Dialog("Get R and 18+", d => Col(14,
+            T("Adults only", "text", 15, true),
+            T("These prompt files are for the ratings R and 18+. They contain sexually explicit text. Only go on if you are 18 or older and this is allowed where you live."),
+            Soft($"They come from {x.host}, from the SpaceLemon Studio project ({Math.Max(1, x.size / 1024):N0} KB). Page: {x.page}"),
+            x.some ? Note("You have prompt files for R or 18+ already. They are replaced; the old ones go to the folder data\\removed.") : null,
+            Bar(B("I am 18 or older, download", () => { go = true; d.Close(); }, "main", "Downloads the files and adds the ratings"), B("Cancel", () => d.Close()))), 480).ShowDialog();
+        if (!go) return;
+        Toast("Downloading the prompts for R and 18+...");
+        var r = await Api.Post<Packed>("/api/packs/extra", new { agreed = true });
+        cuts.Clear(); await LoadFolders(); Render();
+        Toast($"R and 18+ are here: {Many(r.prompts, "prompt")} in {Many(r.files, "file")}." + (r.left > 0 ? $" {Many(r.left, "line")} about the young were left out." : ""));
     }
 
     // ------------------------------------------------------------ a theme or rating

@@ -946,6 +946,24 @@ class Pieces(unittest.TestCase):
         self.assertEqual(mix.split("(red hair:1.2), standing")[0], "(red hair:1.2)")
         self.assertEqual(pick.cut("making a coral necklace, string bikini")["actions"], ["making a coral necklace"])
 
+    def test_the_optional_prompts_need_a_yes_and_the_right_file(self):
+        before = store.ratings()
+        with mock.patch.object(packs.urllib.request, "urlopen", return_value=io.BytesIO(b"something else")) as web:
+            with self.assertRaises(store.Problem):
+                packs.get_extra(None)
+            web.assert_not_called()
+            with self.assertRaises(store.Problem):
+                packs.get_extra(True)
+        self.assertEqual(store.ratings(), before)
+
+    def test_the_fingerprint_is_that_of_the_zip(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "optional-prompts-18plus", "SpaceLemon-optional-prompts-18plus.zip"), "rb") as h:
+            raw = h.read()
+        self.assertEqual((len(raw), hashlib.sha256(raw).hexdigest()), (packs.EXTRA["size"], packs.EXTRA["sha256"]))
+
+    def test_build_tags_are_a_look(self):
+        self.assertEqual(pick.sort("gigantic breasts"), "look")
+
     def test_spread_shares_the_tags_out(self):
         names = ["A", "B", "C", "D", "E", "F"]
         got = pick.spread("red hair, blonde hair, black hair, green eyes", names, False, random.Random(3))
