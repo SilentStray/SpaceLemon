@@ -1,7 +1,6 @@
-"""New outfits: clothes, expression and pose put together for a theme and rating, instead of taken whole from one character.
+"""Outfits taken apart into clothes, expression, pose and what somebody does, and everyday clothes for themes without lists.
 
-The words come from the theme's own lists, so the result fits the theme. A theme without lists gets everyday clothes."""
-import random
+rules.py puts new outfits together from the parts."""
 import re
 
 import mix
@@ -55,50 +54,14 @@ def _slot(x):
     return next((k for k, r in SLOTS.items() if r.search(re.sub(r"[()]|:[\d.]+", "", x))), "")
 
 
+BUSY_WITH = re.compile(r"^(?!clothing)\w+ing (?:an?|the|two|three|some|behind|with|at|on) ", re.I)  # 'hammering a gold ring' is something to do, not jewellery
+
+
 class Row:
     """One outfit of the lists, taken apart."""
     def __init__(self, who, words):
         self.who, self.worn, self.face, self.stance, self.does, self.role, self.rest = who, [], [], [], [], [], []
         for i, x in enumerate(words):
-            (self.worn if wear.is_wear(x) or wear.ALSO.match(x) else self.face if FACE.match(x) else self.stance if STANCE.match(x) else self.does if DOES.match(x) else self.role if not i else self.rest).append(x)
+            (self.does if BUSY_WITH.match(x) and not STANCE.match(x) else self.worn if wear.is_wear(x) or wear.ALSO.match(x) else self.face if FACE.match(x) else self.stance if STANCE.match(x) else self.does if DOES.match(x) else self.role if not i else self.rest).append(x)
         self.pose = [x for x in words if x not in self.worn and x not in self.face and x not in self.role]  # everything that is neither clothes nor face
         self.covers = frozenset(_slot(x) for x in self.worn) & {"full", "top", "bottom", "under"}
-
-
-def make(theme, rating, seed, man=False):
-    """(whose role it is, the outfit). The same seed gives the same outfit, as long as the lists stay the same."""
-    r, everyday = random.Random(f"{theme}|{rating}|{seed}"), EVERYDAY_MEN if man else EVERYDAY
-    plain = rating == "sfw" or not mix.own_outfits(theme, rating, man)
-    pool = [Row(n, mix.tags(x)) for n, x in mix.outfits(theme, rating, man).items()]
-    more = [Row("", x) for x in everyday] if plain and len(pool) < 10 else []
-    pool = pool or more or [Row("", x) for x in everyday]
-    some = lambda rows, want: r.choice([x for x in rows if want(x)] or rows)
-    if plain:  # clothes from one, pose from another; what the hands do fits the clothes
-        a = some(pool, lambda x: x.covers)
-        p = some(pool + more, lambda x: x.stance and x is not a)
-        stance, does = list(p.stance), a.does[:1] if r.random() < .6 else []
-        if does and any(BUSY.match(x) for x in stance):
-            does = []
-        if does:
-            stance = [x for x in stance if not ARMS.search(x)]
-        body, pose = a, [*does, *stance, *a.rest]
-    else:  # these lists tie pose and clothing together: the pose stays whole, and only clothes that cover as much may change
-        p = some(pool, lambda x: x.pose)
-        a = some(pool, lambda x: x.covers == p.covers and x is not p) if p.covers else p
-        if a.covers != p.covers or any(wear.BARE.match(x) for x in p.pose):
-            a = p
-        body, pose = a, p.pose
-    worn = list(body.worn)
-    for slot in ("feet", "neck"):  # shoes and jewellery of somebody else now and then
-        mine, other = [x for x in worn if _slot(x) == slot], [x for x in r.choice(pool).worn if _slot(x) == slot]
-        if other and (mine or slot == "neck" and plain) and r.random() < .5:
-            worn = [x for x in worn if x not in mine] + other[:1]
-    used = [m[1].lower() for x in pool for y in x.worn if (m := DYED.match(y))]
-    new = {}
-    for i, x in enumerate(worn):  # other colours, out of those the theme uses
-        m = DYED.match(x)
-        if m and used:
-            c = new.setdefault(m[1].lower(), r.choice(used) if r.random() < .7 else m[1].lower())
-            worn[i] = c + x[len(m[1]):]
-    face = some(pool + more, lambda x: x.face).face[:1]
-    return a.who, ", ".join(dict.fromkeys([*a.role, *face, *pose, *worn]))

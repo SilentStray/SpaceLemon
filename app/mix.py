@@ -2,7 +2,8 @@
 
 characters/*.txt       Name, job | how she looks                     the file is her own theme
 themes/*.txt           tags that everybody in the theme gets
-<rating>/rating.txt    the shared prompt and the negative of the rating
+rules/*.txt            which words a theme or rating uses, and how often (rules.py). Only those that were edited
+<rating>/rating.txt    the shared prompt of the rating. A negative in it is not used: there is one for everything (store.negative)
 <rating>/*.txt         Name | outfit, expression and pose            from this theme, for this rating
 
 A prompt is: look + an outfit of the theme for the rating, inside the shared prompt of the rating with the theme's tags.
@@ -17,7 +18,7 @@ from functools import lru_cache
 
 import store
 
-KEEP = ("characters", "themes")  # folders in prompts that are not ratings
+KEEP = ("characters", "themes", "rules")  # folders in prompts that are not ratings
 COLOUR = (r"(?:aqua|black|blonde|blue|brown|green|gr[ea]y|orange|pink|purple|red|white|yellow|amber|silver|gold|golden|hazel|violet|teal|platinum|auburn|lavender|turquoise|"
           r"crimson|copper|strawberry|multicolored|two-tone|gradient|emerald|honey|chestnut|ginger|burgundy|magenta|maroon|navy|olive|peach|rose|ash|sandy|steel|ice|icy|bright|pale|dark|light)")
 LOOK = re.compile(r"^(?!(?:showing|blowing|playing|spreading|holding|touching|grabbing|tuning|polishing|cleaning|raising|drinking from|adjusting|removing)\b)(?:" + "|".join([
@@ -49,13 +50,24 @@ def tags(text):
     return [x.strip() for x in (text or "").split(",") if x.strip()]
 
 
+WEIGHT = re.compile(r"^\((.+):(\d*\.?\d+)\)$")
+
+
+def bare(x):
+    """A tag without its influence: (red hair:1.2) -> red hair"""
+    x = x.strip()
+    while m := WEIGHT.match(x) or re.match(r"^\(([^():]+)\)$", x):
+        x = m[1].strip()
+    return x
+
+
 def split(prompt, *names):
     """A whole prompt -> (how she looks, the rest). Her name goes: it is kept beside the prompt, not in it."""
     names = {n.lower() for n in names} | {"{name}"}
     look, rest = [], []
     for x in tags(prompt):
         if x.lower() not in names:
-            (look if LOOK.match(x) or BODY.match(x) else rest).append(x)
+            (look if LOOK.match(bare(x)) or BODY.match(bare(x)) else rest).append(x)
     return ", ".join(look), ", ".join(rest)
 
 
@@ -92,7 +104,7 @@ def theme_of(file, rating=""):
 
 def _files():
     root, out = store.settings()["prompts"], []
-    for kind in (*KEEP, *store.ratings()):
+    for kind in (*KEEP[:2], *store.ratings()):
         d = os.path.join(root, kind)
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
             if f.lower().endswith(".txt"):
@@ -184,14 +196,14 @@ def data():
 
 # ---------------------------------------------------------------- mixing
 def shared(theme, rating):
-    """(shared prompt, negative) of a rating, with the theme's tags in it."""
+    """(shared prompt, negative): the prompt of the rating with the theme's tags in it, and the one negative of everything."""
     d = data()
-    common, negative = d.shared.get((theme, rating)) or d.shared.get(rating) or d.shared.get((theme, "sfw")) or d.shared.get("sfw") or (store.COMMON, "")
+    common, _ = d.shared.get((theme, rating)) or d.shared.get(rating) or d.shared.get((theme, "sfw")) or d.shared.get("sfw") or (store.COMMON, "")
     extra = d.themes.get(theme)
     if extra:
         a, mark, b = common.partition(store.MARK)
         common = ", ".join(x for x in (p.strip().strip(",").strip() for p in ((a, store.MARK, extra, b) if mark else (a, extra))) if x)
-    return common, negative
+    return common, store.negative()
 
 
 def own_outfits(theme, rating, man=False):
@@ -213,10 +225,10 @@ def outfit(name, theme, rating, want="", look=""):
     got = ""
     if want.startswith("auto") and want not in pool or not want and name not in pool or not pool:
         got = want if re.fullmatch(r"auto:\d{1,9}", want) else f"auto:{random.randrange(1, 10 ** 9)}"
-        who, scene = invent.make(theme, rating, got[5:], man)
+        who, scene = rules.make(theme, rating, got[5:], man)
     else:
         who = want if want in pool else name if not want else random.choice([n for n in pool if base(n) in store.people_of(store.current())] or list(pool))
-        scene = pool[who]
+        scene = rules.fit(pool[who], theme, rating, man)
     if base(who) != name:
         have, theirs = tags(look or data().people.get(name, {}).get("look")), tags(data().people.get(base(who), {}).get("look"))
         extra = [x for kind in TRAITS.values() if not any(kind.search(y) for y in have) for x in theirs if kind.search(x)]
@@ -250,8 +262,8 @@ def label(name, theme, rating, d=None):
 
 def mix(name, theme, rating, want="", text="", whole=False):
     """text: the prompt of a new character, instead of a name. whole: it still has clothes and a pose in it, that make way for the outfit."""
-    common, negative = shared(theme, rating)
     man = store.man(data().people.get(name, {}).get("look") if name else text)
+    common, negative = shared(theme, rating)
     pool = outfits(theme, rating, man)
     out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": not own_outfits(theme, rating, man), "man": man, "label": "",
            "outfits": [{"name": n, "job": data().people.get(base(n), {}).get("job", "")} for n in pool]}
@@ -291,20 +303,41 @@ def write(p, text):
     _looked = -9.0
 
 
-def learn(name, theme, rating, prompt, job=""):
-    """A new character that was kept goes into the lists, so she can be mixed with other themes and ratings."""
+def learn(name, theme, rating, prompt, job="", own=""):
+    """A new character that was kept goes into the lists, so she can be mixed with other themes and ratings. own: the look the person chose; otherwise it comes from the prompt."""
     clean = lambda x: re.sub(r"[|,\r\n]+", " ", x or "").strip()
     name, job = clean(name), clean(job)
     with lock:
         if not name or name in data().people:
             return False
         look, scene = split(store.booru(prompt).replace("|", " "), name)
+        look = ", ".join(tags(store.booru(own).replace("|", " "))) or look
         if not look:
             return False
         _add("characters", theme, f"{name}{', ' + job if job else ''} | {look}", "--- CHARACTERS ---", man=store.man(look))
         if scene:
             _add(rating, theme, f"{name} | {scene}", "--- OUTFITS ---", rating, store.man(look))
     return True
+
+
+def drop(name):
+    """Takes a ready-made character off the lists, because somebody new has that name."""
+    with lock:
+        d = os.path.join(store.settings()["prompts"], "characters")
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            if f.lower().endswith(".txt"):
+                q = os.path.join(d, f)
+                with open(q, encoding="utf-8-sig") as t:
+                    lines = t.read().splitlines()
+                left = [x for x in lines if "|" not in x or x.lstrip().startswith("#") or x.partition("|")[0].strip().lstrip("! ").partition(",")[0].strip() != name]
+                if len(left) < len(lines):
+                    write(q, "\n".join(left) + "\n")
+
+
+def look_of(text):
+    """Only how somebody looks, from a whole prompt: without clothes, pose and expression."""
+    import pick
+    return pick.look(text)
 
 
 def save_theme(theme, prompt):
@@ -341,4 +374,5 @@ def export(to):
                     + (f"--- COMMON PROMPT ---\n{own[0]}\n\n--- NEGATIVE ---\n{own[1]}\n\n" if own else "") + "--- OUTFITS ---\n" + "".join(f"{base(n)} | {x}\n" for n, x in rows.items()))
 
 
-import invent  # noqa: E402  (it needs the functions above)
+import invent  # noqa: E402  (these need the functions above)
+import rules  # noqa: E402

@@ -62,6 +62,58 @@ class Paper
         to[i + 3] = (byte)Math.Round(all * 255); if (all <= 0) return;
         to[i] = (byte)Math.Round((sb * top + before[i] * under) / all); to[i + 1] = (byte)Math.Round((sg * top + before[i + 1] * under) / all); to[i + 2] = (byte)Math.Round((sr * top + before[i + 2] * under) / all);
     }
+    /// Marks everything around a point that has nearly the same colour; joined: only what hangs together with it. The soft rim is marked in part, so no light edge stays
+    public Patch Wand(int x, int y, int near, bool joined)
+    {
+        int n = W * H, at = y * W + x; var d = new byte[n]; byte b0 = Px[at * 4], g0 = Px[at * 4 + 1], r0 = Px[at * 4 + 2], a0 = Px[at * 4 + 3];
+        Parallel.For(0, H, j => { for (int i = j * W, e = i + W; i < e; i++) { int k = i * 4, a = Px[k + 3]; d[i] = a < 12 && a0 < 12 ? (byte)0 : (byte)Math.Max(Math.Abs(a - a0), a < 12 || a0 < 12 ? 255 : Math.Max(Math.Abs(Px[k] - b0), Math.Max(Math.Abs(Px[k + 1] - g0), Math.Abs(Px[k + 2] - r0)))); } });
+        var on = new bool[n];
+        if (joined)
+        {
+            var todo = new Stack<int>(); todo.Push(at); on[at] = true;
+            while (todo.Count > 0)
+            {
+                int i = todo.Pop(), cx = i % W;
+                if (cx > 0 && !on[i - 1] && d[i - 1] <= near) { on[i - 1] = true; todo.Push(i - 1); }
+                if (cx < W - 1 && !on[i + 1] && d[i + 1] <= near) { on[i + 1] = true; todo.Push(i + 1); }
+                if (i >= W && !on[i - W] && d[i - W] <= near) { on[i - W] = true; todo.Push(i - W); }
+                if (i < n - W && !on[i + W] && d[i + W] <= near) { on[i + W] = true; todo.Push(i + W); }
+            }
+        }
+        else for (int i = 0; i < n; i++) on[i] = d[i] <= near;
+        var all = new Int32Rect(0, 0, W, H); var was = (byte[])Mark.Clone(); double soft = near * 2.5 + 60;
+        Parallel.For(0, H, j =>
+        {
+            for (int i = 0; i < W; i++)
+            {
+                int p = j * W + i; if (on[p]) { Mark[p * 4 + 3] = 255; continue; }
+                bool rim = false; for (int v = Math.Max(0, j - 2); v <= Math.Min(H - 1, j + 2) && !rim; v++) for (int u = Math.Max(0, i - 2); u <= Math.Min(W - 1, i + 2); u++) if (on[v * W + u]) { rim = true; break; }
+                if (rim) Mark[p * 4 + 3] = Math.Max(Mark[p * 4 + 3], (byte)(255 * Math.Max(0, 1 - d[p] / soft)));
+            }
+        });
+        Show(true, all); return new Patch { Mark = true, Box = all, Before = was, After = (byte[])Mark.Clone() };
+    }
+    /// Takes the marked part away (no colour), or gives it a colour. Where a pixel is marked in part, the old colour is taken out of it first
+    public Patch Fill(Color? colour)
+    {
+        var was = (byte[])Px.Clone(); bool paint = colour != null || Solid; var c = colour ?? Colors.White;
+        Parallel.For(0, H, y =>
+        {
+            for (int x = 0; x < W; x++)
+            {
+                int p = (y * W + x) * 4; double m = Mark[p + 3] / 255.0; if (m <= 0) continue; double a = was[p + 3] / 255.0, left = 1 - m; double b = was[p], g = was[p + 1], r = was[p + 2];
+                if (m < 1 && a > 0)
+                {
+                    double sb = 0, sg = 0, sr = 0; int n = 0; // what it is mixed with: the fully marked pixels beside it
+                    for (int v = Math.Max(0, y - 3); v <= Math.Min(H - 1, y + 3); v++) for (int u = Math.Max(0, x - 3); u <= Math.Min(W - 1, x + 3); u++) { int q = (v * W + u) * 4; if (Mark[q + 3] == 255 && was[q + 3] > 200) { sb += was[q]; sg += was[q + 1]; sr += was[q + 2]; n++; } }
+                    if (n > 0 && left > .08) { double un(double v, double s) => Math.Min(255, Math.Max(0, (v - s / n * m) / left)); b = un(b, sb); g = un(g, sg); r = un(r, sr); }
+                }
+                double under = a * left, top = paint ? m : 0, all = under + top; Px[p + 3] = (byte)Math.Round(all * 255); if (all <= 0) continue;
+                Px[p] = (byte)Math.Round((b * under + c.B * top) / all); Px[p + 1] = (byte)Math.Round((g * under + c.G * top) / all); Px[p + 2] = (byte)Math.Round((r * under + c.R * top) / all);
+            }
+        });
+        var box = new Int32Rect(0, 0, W, H); Show(false, box); return new Patch { Box = box, Before = was, After = (byte[])Px.Clone() };
+    }
     /// The change this stroke made, for undo
     public Patch End() { var b = before; before = cover = null; return touched is Int32Rect r ? new Patch { Mark = onMark, Box = r, Before = Cut(b, W, r), After = Cut(onMark ? Mark : Px, W, r) } : null; }
     public static string Png(byte[] px, int w, int h)
@@ -77,10 +129,10 @@ class UndoStep { public List<Patch> Parts = new List<Patch>(); public Whole1 Bef
 
 class Editor
 {
-    static readonly (string key, string text, string tip)[] Tools = { ("mark", "Mark", "Brush over a part, to redraw it or to remove the background there"), ("unmark", "Unmark", "Take the marking away"), ("crop", "Crop", "Drag a box around the part to keep"), ("erase", "Erase", "Rub parts out"),
+    static readonly (string key, string text, string tip)[] Tools = { ("mark", "Mark", "Brush over a part, to redraw it or to remove the background there"), ("wand", "Magic wand", "Click an area to mark everything in that colour. Then erase it, paint it or redraw it. Click again to add more"), ("unmark", "Unmark", "Take the marking away"), ("crop", "Crop", "Drag a box around the part to keep"), ("erase", "Erase", "Rub parts out"),
         ("restore", "Restore", "Brush the picture back to how it was when you opened it"), ("paint", "Paint", "Paint with the colour next to the brush"), ("pick", "Pick colour", "Click a colour in the picture"), ("move", "Move", "Drag the view. Holding the space bar does the same") };
     readonly Studio S; public readonly Paper P = new Paper(); public Doc Doc; public string Tool = "mark"; public double Size = 60, Zoom = 1; Color colour = Color.FromRgb(0x2a, 0x23, 0x40);
-    readonly List<UndoStep> undo = new List<UndoStep>(), redo = new List<UndoStep>(); public bool Unsaved { get; private set; } List<string> jobs = new List<string>(); string show, prompt = "", amount = "0.6", count = "1", seed = "", rating, sig = ""; bool outline = true, space, stroke; Point last, hand; Vector scroll0; string using_; public Rect? CropBox;
+    readonly List<UndoStep> undo = new List<UndoStep>(), redo = new List<UndoStep>(); public bool Unsaved { get; private set; } List<string> jobs = new List<string>(); string show, prompt = "", amount = "0.6", count = "1", seed = "", rating, sig = ""; bool outline = true, space, stroke; Point last, hand; Vector scroll0; string using_; public Rect? CropBox; public double Near = 24; public bool Joined = true;
     public readonly DockPanel Centre = new DockPanel { Margin = new Thickness(14, 12, 14, 14) }; public readonly ContentControl Side = new ContentControl { Focusable = false }; readonly ContentControl bar = new ContentControl { Focusable = false, Margin = new Thickness(0, 0, 0, 10) };
     readonly ScrollViewer stage = new ScrollViewer { HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false }; readonly Grid sheet = new Grid { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, floor = new Grid { Background = Brushes.Transparent };
     readonly Image pic = new Image { Stretch = Stretch.Fill }, marks = new Image { Stretch = Stretch.Fill, Opacity = .5 }, trial = new Image { Stretch = Stretch.Fill, Visibility = Visibility.Collapsed }; readonly Canvas over = new Canvas { IsHitTestVisible = false }; readonly Ellipse ring = new Ellipse { Stroke = Brushes.White, StrokeThickness = 1.5, Visibility = Visibility.Collapsed }; readonly Rectangle frame = new Rectangle { Stroke = Brush("lemon"), StrokeThickness = 2, StrokeDashArray = { 4, 3 }, Visibility = Visibility.Collapsed };
@@ -117,11 +169,16 @@ class Editor
             stroke = false; int x = (int)p.X, y = (int)p.Y; if (x < 0 || y < 0 || x >= P.W || y >= P.H) return; int i = (y * P.W + x) * 4;
             if (P.Px[i + 3] > 10) { colour = Color.FromRgb(P.Px[i + 2], P.Px[i + 1], P.Px[i]); Tool = "paint"; Draw(); }
         }
+        else if (t == "wand")
+        {
+            stroke = false; int x = (int)p.X, y = (int)p.Y; if (p.X < 0 || p.Y < 0 || x >= P.W || y >= P.H) return; Mouse.OverrideCursor = Cursors.Wait;
+            try { Remember(new UndoStep { Parts = { P.Wand(x, y, (int)Near, Joined) } }); } finally { Mouse.OverrideCursor = null; } DrawSide();
+        }
         else if (t == "crop") CropBox = null; else if (t != "move") { Smooth(false); P.Begin(t); P.Line(t, p, p, Size, colour); }
     }
     public void Move(Point at, Point view)
     {
-        var p = new Point(at.X / Zoom, at.Y / Zoom); double d = Size * Zoom; ring.Visibility = Doc != null && show == null && !space && Tool != "pick" && Tool != "move" && Tool != "crop" ? Visibility.Visible : Visibility.Collapsed; ring.Width = ring.Height = d; Canvas.SetLeft(ring, at.X - d / 2); Canvas.SetTop(ring, at.Y - d / 2);
+        var p = new Point(at.X / Zoom, at.Y / Zoom); double d = Size * Zoom; ring.Visibility = Doc != null && show == null && !space && Tool != "pick" && Tool != "wand" && Tool != "move" && Tool != "crop" ? Visibility.Visible : Visibility.Collapsed; ring.Width = ring.Height = d; Canvas.SetLeft(ring, at.X - d / 2); Canvas.SetTop(ring, at.Y - d / 2);
         if (!stroke) return;
         if (using_ == "move") { stage.ScrollToHorizontalOffset(scroll0.X + hand.X - view.X); stage.ScrollToVerticalOffset(scroll0.Y + hand.Y - view.Y); return; }
         if (using_ == "crop") { CropBox = Rect.Intersect(new Rect(last, p), new Rect(0, 0, P.W, P.H)); if (CropBox.Value.IsEmpty) CropBox = null; DrawFrame(); return; }
@@ -163,6 +220,7 @@ class Editor
         if (ctrl && e.Key == Key.Z) { if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)) Redo(); else Undo(); } else if (ctrl && e.Key == Key.Y) Redo();
         else if (e.Key == Key.Space && !(Keyboard.FocusedElement is Button)) { space = true; ring.Visibility = Visibility.Collapsed; floor.Cursor = Cursors.ScrollAll; }
         else if (e.Key == Key.OemOpenBrackets || e.Key == Key.OemCloseBrackets) { Size = Math.Round(Math.Min(400, Math.Max(4, Size * (e.Key == Key.OemCloseBrackets ? 1.2 : 1 / 1.2)))); DrawBar(); }
+        else if (e.Key == Key.Delete && P.Marked && show == null) FillMarked(null);
         else if (e.Key == Key.Enter && CropBox != null) Crop(); else if (e.Key == Key.Escape && CropBox != null) { CropBox = null; DrawFrame(); DrawBar(); } else return;
         e.Handled = true;
     }
@@ -183,7 +241,22 @@ class Editor
         await DropTrials(); int w = P.W, h = P.H; byte[] a = (byte[])P.Px.Clone(), b = (byte[])P.Mark.Clone(); var (image, mask) = await Task.Run(() => (Paper.Png(a, w, h), Paper.Png(b, w, h)));
         jobs = (await Api.Post<Started>("/api/edit/redraw", new { image, mask, prompt, fallback = Doc.prompt, amount = much, count = many, seed = seed.Trim(), outline = outline && !Doc.solid })).jobs; await S.Poll(); Draw();
     }
-    double reach = 30; UndoStep cleared;
+    /// Erases (no colour) or fills what is marked. The marks go, as with the other buttons
+    public void FillMarked(Color? c)
+    {
+        if (!P.Marked) throw new Problem("Mark a part first, with the magic wand or the brush."); var all = new Int32Rect(0, 0, P.W, P.H); var one = P.Fill(c); var mark = new Patch { Mark = true, Box = all, Before = (byte[])P.Mark.Clone(), After = Paper.Blank(P.W * P.H) };
+        P.Paste(true, all, mark.After); Remember(new UndoStep { Parts = { one, mark } }); Draw();
+    }
+    /// Looks for white between the strands of hair in the whole picture
+    public async Task Hair()
+    {
+        var of = Doc; int w = P.W, h = P.H; byte[] a = (byte[])P.Px.Clone();
+        var d = await Task.Run(async () => { var r = await Api.Post<Painted>("/api/edit/clear", new { image = Paper.Png(a, w, h), hair = true }); return Paper.Read(Pics.Decode(Convert.FromBase64String(r.image.Substring(r.image.IndexOf(',') + 1)), 0)); });
+        if (Doc != of || d.Length != P.Px.Length || !P.Px.SequenceEqual(a)) throw new Problem("The picture changed in the meantime. Press the button again.");
+        var all = new Int32Rect(0, 0, w, h); haired = new UndoStep { Parts = { new Patch { Box = all, Before = a, After = d } } }; P.Paste(false, all, d); Remember(haired); Draw(); S.Toast("The white between the hair is gone.");
+    }
+    double reach = 30; UndoStep cleared, haired;
+    bool Back => Again || haired != null && undo.Count > 0 && undo[undo.Count - 1] == haired;
     bool Again => cleared != null && undo.Count > 0 && undo[undo.Count - 1] == cleared;
     /// Takes the background away in the marked part. Pressed again with another setting it starts from the picture before
     public async Task Clear()
@@ -211,7 +284,7 @@ class Editor
     {
         var d = Doc; int w = P.W, h = P.H; var px = (byte[])P.Px.Clone(); string image = await Task.Run(() => Paper.Png(px, w, h));
         var r = await Api.Post<Saved>("/api/edit/save", new { image, d.old, d.job, rating, sheet = sheetId, remove_old = remove }); Unsaved = false; await DropTrials(); Doc = null; undo.Clear(); redo.Clear();
-        await S.AfterSave(d, r); S.Toast(!string.IsNullOrEmpty(r.note) ? r.note : d.job != "" ? "The draft is updated." : sheetId != "" ? "The edited character is on the sheet." : "Saved to the library.");
+        await S.AfterSave(d, r); S.Toast(!string.IsNullOrEmpty(r.note) ? r.note : d.job != "" ? "The draft is updated." : sheetId != "" ? "The edited character is on the sheet." : "Saved to Characters.");
     }
 
     // ---------------------------------------------------------- panels
@@ -219,16 +292,19 @@ class Editor
     {
         if (Doc == null) { bar.Content = H2("Choose a character to edit"); return; }
         var size = new Slider { Minimum = 4, Maximum = 400, Value = Size, Width = 110, VerticalAlignment = VerticalAlignment.Center, ToolTip = "Brush size. Keys: [ and ]", Focusable = false }; size.ValueChanged += (o, e) => Size = e.NewValue; AutomationProperties.SetName(size, "Brush size");
-        var paint = B("", () => { using (var c = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(colour.R, colour.G, colour.B) }) if (c.ShowDialog() == System.Windows.Forms.DialogResult.OK) { colour = Color.FromRgb(c.Color.R, c.Color.G, c.Color.B); Tool = "paint"; DrawBar(); } }, "", "Paint colour"); paint.Width = 40; paint.Height = 32; paint.Background = new SolidColorBrush(colour); AutomationProperties.SetName(paint, "Paint colour");
+        var near = new Slider { Minimum = 0, Maximum = 120, Value = Near, Width = 110, VerticalAlignment = VerticalAlignment.Center, ToolTip = "How different a colour may be: left only the same colour, right also colours that are close", Focusable = false }; near.ValueChanged += (o, e) => Near = e.NewValue; AutomationProperties.SetName(near, "How different the colour may be");
+        var joined = Tick("Only this area", Joined, v => Joined = v, "On: marks only what hangs together with the place you click. Off: marks this colour in the whole picture");
+        var paint = B("", () => { using (var c = new System.Windows.Forms.ColorDialog { FullOpen = true, Color = System.Drawing.Color.FromArgb(colour.R, colour.G, colour.B) }) if (c.ShowDialog() == System.Windows.Forms.DialogResult.OK) { colour = Color.FromRgb(c.Color.R, c.Color.G, c.Color.B); if (Tool != "wand" && !P.Marked) Tool = "paint"; DrawBar(); DrawSide(); } }, "", "Paint colour"); paint.Width = 40; paint.Height = 32; paint.Background = new SolidColorBrush(colour); AutomationProperties.SetName(paint, "Paint colour");
         zoomText = T(Math.Round(Zoom * 100) + "%"); zoomText.MinWidth = 38; zoomText.TextAlignment = TextAlignment.Center;
-        bar.Content = Bar(Tools.Select(t => { var b = B(t.text, () => { Tool = t.key; if (t.key != "crop") CropBox = null; DrawFrame(); DrawBar(); }, "", t.tip, show == null || t.key == "move"); if (Tool == t.key) { b.BorderBrush = Brush("lemon"); b.Foreground = Brush("lemon"); } return b; }), paint, size,
-            CropBox != null ? new object[] { B("Crop to the box", Crop, "main"), B("Cancel crop", () => { CropBox = null; DrawFrame(); DrawBar(); }) } : null, Tool == "crop" && CropBox == null ? Soft("Drag a box around the part to keep") : null,
-            B("Undo", Undo, "", null, undo.Count > 0 && show == null), B("Redo", Redo, "", null, redo.Count > 0 && show == null), B("\u2212", () => ZoomTo(Zoom / 1.25, Middle), "", "Zoom out"), B(zoomText, Fit, "", "Show the whole picture"), B("+", () => ZoomTo(Zoom * 1.25, Middle), "", "Zoom in"));
+        bar.Content = Bar(Tools.Select(t => { var b = B(t.text, () => { Tool = t.key; if (t.key != "crop") CropBox = null; DrawFrame(); DrawBar(); }, "", t.tip, show == null || t.key == "move"); if (Tool == t.key) { b.BorderBrush = Brush("lemon"); b.Foreground = Brush("lemon"); } return b; }), paint,
+            B("Undo", Undo, "", null, undo.Count > 0 && show == null), B("Redo", Redo, "", null, redo.Count > 0 && show == null), B("\u2212", () => ZoomTo(Zoom / 1.25, Middle), "", "Zoom out"), B(zoomText, Fit, "", "Show the whole picture"), B("+", () => ZoomTo(Zoom * 1.25, Middle), "", "Zoom in"),
+            // what belongs to one tool comes last, so the buttons stay where they are
+            Tool == "wand" ? near : Tool == "crop" ? null : size, Tool == "wand" ? joined : null, CropBox != null ? new object[] { B("Crop to the box", Crop, "main"), B("Cancel crop", () => { CropBox = null; DrawFrame(); DrawBar(); }) } : null, Tool == "crop" && CropBox == null ? Soft("Drag a box around the part to keep") : null);
     }
     void DrawSide()
     {
         var d = Doc; if (d == null) { Side.Content = Scroll(Col(H2("Edit"), T("1. Choose a character on the left."), T("2. Brush over the part that is wrong, such as a hand."), T("3. Write what should be there, and press Redraw. Or press Remove background, if some of it was left there."), T("4. Save it as a new version. The old picture stays."), Soft("You can also crop, erase and paint by hand. Every draft and picture in the app has an Edit button that brings it here."), Bar(S.HelpButton("edit")))); return; }
-        var t = Trials; var busy = t.Where(j => j.Live).ToList(); var done = t.Where(j => j.Done).ToList(); var bad = t.FirstOrDefault(j => j.status == "failed"); bool some = P.Marked; object now = null, clear = null, save = null;
+        var t = Trials; var busy = t.Where(j => j.Live).ToList(); var done = t.Where(j => j.Done).ToList(); var bad = t.FirstOrDefault(j => j.status == "failed"); bool some = P.Marked; object now = null, clear = null, part = null, save = null; FrameworkElement swatch() => new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(6), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), Background = new SolidColorBrush(colour), ToolTip = "The paint colour. Change it in the bar above the picture, or take one from the picture with Pick colour" };
         if (done.Count > 0)
         {
             var old = new Button { Content = "Show old", ToolTip = "Hold it down to see the old picture" }; old.PreviewMouseLeftButtonDown += (s, e) => trial.Visibility = Visibility.Collapsed; old.PreviewMouseLeftButtonUp += (s, e) => trial.Visibility = Visibility.Visible; old.MouseLeave += (s, e) => { if (show != null) trial.Visibility = Visibility.Visible; };
@@ -237,16 +313,17 @@ class Editor
         }
         else if (busy.Count == 0)
         {
-            now = Col(10, H3("Redraw the marked part"), some ? null : Soft("Brush over the part that should change."), Field("What should be there", Area(prompt, 3, v => prompt = v, "For example: hand holding a lantern. If empty, the character's own prompt is used.")), Field("How much to change: 0.4 a little, 0.6 clearly, 0.9 something new", Box(amount, v => amount = v)),
+            now = Col(10, H3("Redraw the marked part"), Studio.Lines(1, some ? "Only the marked part changes." : "Brush over the part that should change."), Field("What should be there", Area(prompt, 3, v => prompt = v, "For example: hand holding a lantern. If empty, the character's own prompt is used.")), Field("How much to change: 0.4 a little, 0.6 clearly, 0.9 something new", Box(amount, v => amount = v)),
                 Row(Field("How many versions", Box(count, v => count = v)), Field("Seed (empty: random)", Box(seed, v => seed = v))), d.solid ? null : Tick("The outline may change", outline, v => outline = v, "Switch this on when the new part should stick out, such as a hat or a raised arm"),
-                Bar(B(S.Ready ? "Redraw" : "Engine is starting", Go, "main", null, S.Ready && some), some ? B("Clear marks", () => { var all = new Int32Rect(0, 0, P.W, P.H); var p = new Patch { Mark = true, Box = all, Before = (byte[])P.Mark.Clone(), After = Paper.Blank(P.W * P.H) }; P.Paste(true, all, p.After); Remember(new UndoStep { Parts = { p } }); Draw(); }) : null));
+                Bar(B(S.Ready ? "Redraw" : "Engine is starting", Go, "main", null, S.Ready && some), B("Clear marks", () => { var all = new Int32Rect(0, 0, P.W, P.H); var p = new Patch { Mark = true, Box = all, Before = (byte[])P.Mark.Clone(), After = Paper.Blank(P.W * P.H) }; P.Paste(true, all, p.After); Remember(new UndoStep { Parts = { p } }); Draw(); }, "", null, some)));
             var much = new Slider { Minimum = 5, Maximum = 100, Value = reach, VerticalAlignment = VerticalAlignment.Center, Focusable = false }; much.ValueChanged += (s, e) => reach = e.NewValue;
-            clear = Col(10, H3("Remove the background"), Soft(Again ? "Not right? Move the slider and press the button again." : some ? "Only the flat background in the marked part goes. The character stays." : "Brush over the part where background was left, such as between an arm and the body. It may overlap the character."),
-                Field("How much to remove: left careful, right more", much, "Further right it also takes shadows and light colours. White clothes can then go too."), Bar(B("Remove background", Clear, "main", null, some || Again)));
+            clear = Col(10, H3("Remove the background"), Studio.Lines(3, Again ? "Not right? Move the slider and press the button again." : some ? "Only the flat background in the marked part goes. The character stays." : "Brush over the part where background was left, such as between an arm and the body. It may overlap the character."),
+                Field("How much to remove: left careful, right more", much, "Further right it also takes shadows and light colours. White clothes can then go too."), Bar(B("Remove background", Clear, "main", null, some || Again), B("Undo removal", Undo, "", null, Back)), d.solid ? null : Bar(B("Clean the hair", Hair, "", "Looks in the whole picture for white that was left between curls and strands of hair, and takes it away")));
+            part = Col(10, H3("Erase or paint the marked part"), Studio.Lines(1, some ? "This works on the marked part." : "Click an area with the magic wand, or brush over it."), Bar(B("Erase marked", () => FillMarked(null), "", null, some), B("Paint marked", () => FillMarked(colour), "", null, some), swatch()));
             save = Col(10, H3("Save"), d.job != "" ? null : Field("Rating", S.RatingPick(rating, v => rating = v)), Bar(d.job != "" ? (object)B(d.solid ? "Save the draft" : "Save the picture", () => Save(), "main")
-                : d.sheet != "" ? new[] { B("Save and put on the sheet", () => Save(d.sheet), "main"), B("Save to the library only", () => Save()) } : new[] { B("Save as a new version", () => Save(), "main"), B("Save and remove old", async () => { if (Dialog.Sure("Save the edited picture and move the old one to the folder data\\removed?", "Save and remove old")) await Save("", true); }, "", "The old picture moves to the folder data\\removed") }, B("Close", Close, "plain")));
+                : d.sheet != "" ? new[] { B("Save and put on the sheet", () => Save(d.sheet), "main"), B("Save to Characters only", () => Save()) } : new[] { B("Save as a new version", () => Save(), "main"), B("Save and remove old", async () => { if (Dialog.Sure("Save the edited picture and move the old one to the folder data\\removed?", "Save and remove old")) await Save("", true); }, "", "The old picture moves to the folder data\\removed") }, B("Close", Close, "plain")));
         }
-        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in the library yet" : $"{d.old.Split('/')[0]}, {d.rating}")), busy.Select(S.Progress), bad != null ? Note(bad.error, "bad") : null, now, clear, save));
+        Side.Content = Scroll(Col(12, Col(2, H2(d.title), Soft(d.job != "" ? d.solid ? "Draft, before the details" : "New character, not in Characters yet" : $"{d.old.Split('/')[0]}, {Rated(d.rating)}")), busy.Select(j => S.Progress(j)), bad != null ? Note(bad.error, "bad") : null, now, part, clear, save));
     }
     public void Draw()
     {

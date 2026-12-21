@@ -6,10 +6,10 @@ public class AdvInfo { public string standard, own, use; public bool found; publ
 
 partial class Studio
 {
-    AdvInfo adv; bool aOther; string aFind = "";
+    AdvInfo adv; NegativeInfo negative; bool aOther; string aFind = "";
     static string Plainly(string file) => file == "waiIllustriousSDXL_v160.safetensors" ? "WAI Illustrious SDXL v16.0" : Path.GetFileNameWithoutExtension(file);
 
-    async Task LoadAdvanced() { adv = await Api.Get<AdvInfo>("/api/advanced"); aOther = adv.own != ""; }
+    async Task LoadAdvanced() { adv = await Api.Get<AdvInfo>("/api/advanced"); negative = await Api.Get<NegativeInfo>("/api/negative"); aOther = adv.own != ""; }
     async Task<Action> AdvancedView()
     {
         if (adv == null) await LoadAdvanced();
@@ -51,9 +51,13 @@ partial class Studio
             fill();
             var again = B("\u21bb", async () => { adv = null; await detailers.Forget(); Render(); Toast("The lists are up to date."); }, "", "Look for new models, LoRAs and detector files"); AutomationProperties.SetName(again, "Refresh lists");
             var setup = B("Set up models", () => Go("setup"), "", "Get missing model files, such as the ones for animations, or add your own"); var find = Box(aFind, v => { aFind = v; fill(); }, "Search LoRAs"); find.Width = 220;
+            string not = negative.text; var area = Area(not, 5, v => not = v); AutomationProperties.SetName(area, "Negative prompt");
+            async Task keepNot(string text) { negative = await Api.Post<NegativeInfo>("/api/negative", new { text }); Render(); Toast("Saved. New pictures use this negative prompt."); }
             var page = Col(14, Join(H2("Advanced"), B("Folders", ModelFolders, "", "Open the folders for models and LoRAs, to add your own"), setup, again),
                 box(H3("Model"), T(adv.use == adv.standard ? $"{Plainly(adv.standard)}, the model this app is designed for" : $"{Plainly(adv.use)}, instead of {Plainly(adv.standard)}"), adv.found ? null : T("The file of this model is missing. Press Set up models to get it, or choose another one.", "bad"), other, choose,
                     Soft("This app is designed for the WAI model: the prompts and settings are tuned for it. Other Illustrious models also work, but pictures can look different. Drafts you already have keep the model they were drawn with.")),
+                box(H3("Negative prompt"), Soft("What should not be in a picture. It is the same for every theme and rating. In Create you can add words to it, or use other ones, for one picture."), Fold("negative", "Read or change it", "The text of the negative prompt", false, area,
+                    Bar(B("Save negative prompt", () => keepNot(not), "main", "New pictures use this text"), B("Standard negative prompt", async () => { if (Dialog.Sure("Put back the negative prompt that came with the app? Your text is replaced.", "Put back")) await keepNot(""); }, "", "Puts back the negative prompt that came with the app", negative.text != negative.standard)))),
                 box(Join(H3("LoRAs"), find), Soft("Small add-ons that teach the model a style, a background or an object. Switch one on, and it is used for everything you make from then on. Start with one at 0.8: several at once can spoil the picture."), count, rows),
                 box(H3("LoRAs for animations"), Soft("These teach AniSora a movement or an effect. They must be made for Wan 2.2 I2V 14B. Such a LoRA is often two files, one for high and one for low noise: put both in the LoRAs folder, and the app uses them together. Start with one at 0.8."), filmCount, films));
             page.MaxWidth = 780; page.HorizontalAlignment = HorizontalAlignment.Left;

@@ -5,9 +5,11 @@ A pack looks like the prompts folder:
 <rating>/*.txt         Name | outfit, expression and pose, one file for each theme
 
 Nothing is unpacked as it is: only text with lines the app knows is taken over, under a name the app makes."""
+import hashlib
 import os
 import re
 import time
+import urllib.request
 import zipfile
 
 import mix
@@ -99,7 +101,7 @@ def _read(paths):
     sure = {x.lower() for x in (*store.ratings(), *store.RATINGS)}
     got, left = {}, 0
     for where, raw in every:
-        folder = where[-2] if len(where) > 1 else ""
+        folder = store.inner(where[-2]) if len(where) > 1 else ""
         if folder.lower() in mix.KEEP or "__MACOSX" in where:
             continue
         name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", where[-1]).strip(" .")
@@ -187,3 +189,41 @@ def take(paths, rating="", replace=False):
                 os.replace(p + ".part", p)
                 files, prompts = files + 1, prompts + rows
     return {"ratings": sorted(got), "files": files, "prompts": prompts, "left": left}
+
+
+# ---------------------------------------------------------------- the optional R and 18+ prompts
+# One fixed file of one fixed version, so nothing else can come in this way. After tools/pack_prompts.py,
+# put the new commit, size and fingerprint here.
+EXTRA = {"url": "https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/ff44805d1996cf25cd92337e13a9062d9949bc74/optional-prompts-18plus/SpaceLemon-optional-prompts-18plus.zip",
+         "page": "https://github.com/edgeofsanity76/SpaceLemon/tree/main/optional-prompts-18plus",
+         "size": 185758, "sha256": "582fd68312dedba098655a3e6eeb741d7b985404d855848e3cd36f0a2e202c43", "ratings": ("nsfw+", "nsfw++")}
+
+
+def extra():
+    """Where the optional prompts come from, and whether they are here."""
+    here = {x.lower() for x in store.ratings()}
+    return {"page": EXTRA["page"], "host": "github.com", "size": EXTRA["size"], "here": all(r in here for r in EXTRA["ratings"]),
+            "some": any(r in here for r in EXTRA["ratings"])}
+
+
+def get_extra(agreed):
+    """Downloads the optional prompts and adds them. Files of these ratings that are there are replaced;
+    the old ones go to data/removed, so changes of the person's own can be found again."""
+    if agreed is not True:
+        raise store.Problem("Nothing is downloaded before you agree.")
+    try:
+        with urllib.request.urlopen(urllib.request.Request(EXTRA["url"], headers={"User-Agent": "SpaceLemon-Studio"}), timeout=60) as r:
+            raw = r.read(EXTRA["size"] + 1)
+    except OSError as e:
+        raise store.Problem(f"The download did not work: {getattr(e, 'reason', e)}. Check the internet connection and try again.") from None
+    if len(raw) != EXTRA["size"] or hashlib.sha256(raw).hexdigest() != EXTRA["sha256"]:
+        raise store.Problem("The downloaded file is not the one this version of the app expects, so it was not used.")
+    d = os.path.join(store.DATA, "downloads")
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, "SpaceLemon-optional-prompts-18plus.zip")
+    with open(p, "wb") as f:
+        f.write(raw)
+    try:
+        return take([p], "", True)
+    finally:
+        os.remove(p)

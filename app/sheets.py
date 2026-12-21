@@ -199,7 +199,7 @@ def save(s):
         raise store.Problem("That is more than 40 pages. Split it into smaller sheets.")
     ratings = {store.rating_of(x["sticker"]) for x in slots if x and "sticker" in x}
     if len(ratings) > 1:
-        raise store.Problem("Ratings can't share a sheet: " + " and ".join(sorted(ratings)) + ".")
+        raise store.Problem("Ratings can't share a sheet: " + " and ".join(store.shown(x) for x in sorted(ratings)) + ".")
     new = {"id": s.get("id") or uuid.uuid4().hex[:10], "name": (str(s.get("name") or "").strip() or "Character sheet")[:80],
            "rating": next(iter(ratings), s.get("rating") or ""), "height": height, "border": border, "sticker": bool(s.get("sticker", True)),
            "colour": colour_of(s.get("colour")), "page": page, "per": per, "slots": slots, "changed": time.time()}
@@ -232,7 +232,7 @@ def auto(name, theme, rating, chars, logos, height, border, page=None, sticker=T
     for i in range(0, max(1, len(files)), per):
         some = files[i:i + per]
         slots += some + [None] * (per - len(some)) + [{"logo": True}] * two
-    return save({"name": name or f"{theme} {rating}", "rating": rating, "slots": slots, "height": height, "border": border, "sticker": sticker, "colour": colour, "page": page, "per": total})
+    return save({"name": name or f"{theme} {store.shown(rating)}", "rating": rating, "slots": slots, "height": height, "border": border, "sticker": sticker, "colour": colour, "page": page, "per": total})
 
 
 def users_of(rel, but=None):
@@ -245,6 +245,13 @@ def swap(sid, old, new):
         if x and x.get("sticker") == old:
             x["sticker"] = new
     return save(s)
+
+
+def swap_all(old, new):
+    """Another picture takes the place of this one on every sheet."""
+    for s in all_sheets():
+        if any(x and x.get("sticker") == old for x in s["slots"]):
+            swap(s["id"], old, new)
 
 
 def delete(sid):
@@ -274,7 +281,7 @@ def export(sid):
                     try:
                         paths[i] = source(x)
                     except store.Problem:
-                        raise store.Problem(f"Page {p // SLOTS + 1}, place {i + 1}: that character is no longer in the library. Replace it first.")
+                        raise store.Problem(f"Page {p // SLOTS + 1}, place {i + 1}: that character is no longer in Characters. Replace it first.")
             uniq = list(dict.fromkeys(paths.values()))
             done = dict(zip(uniq, pool.map(lambda f: cut(f, s["height"], s["border"] if s["sticker"] else 0, cw, s["colour"]), uniq)))
             sheet = Image.new("RGBA", (COLS * CELL_W + (COLS - 1) * g, ROWS * ch + (ROWS - 1) * g))

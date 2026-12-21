@@ -3,7 +3,7 @@
 
 --- CHARACTERS ---
 Nora Kestrel | gigantic breasts, black hair, updo, blunt bangs, yellow eyes, scar across eye, thick thighs
-Zara Voltane | (breasts), aqua hair, flipped hair, parted bangs, aqua eyes, freckles, curvy
+Zara Voltane | (breasts:1.1), aqua hair, flipped hair, parted bangs, aqua eyes, freckles, curvy
 Willa Xendar | (huge breasts:1.2), blonde hair, braided ponytail, wavy hair, pink eyes, blue skin, wide hips
 Rhea Castellan | (huge breasts:1.2), blue hair, dreadlocks, long hair, grey eyes, dark skin, thick thighs
 Miriam Aozorane | (huge breasts:1.2), brown hair, very long hair, diagonal bangs, orange eyes, mole under eye, curvy
@@ -16,7 +16,7 @@ Faith Tavares | (huge breasts:1.2), purple hair, low-tied long hair, asymmetrica
 Colette Pemwood | (huge breasts:1.2), white hair, ponytail, asymmetrical bangs, brown eyes, scar on nose, wide hips
 Dora Northwald | (huge breasts:1.2), red hair, half up braid, streaked hair, green eyes, dark skin, glasses, thick thighs
 Helen Verdi | gigantic breasts, brown hair, low ponytail, curly hair, green eyes, dark skin, curvy
-Madeline Thornvale | (breasts), black hair, short hair, colored inner hair, green eyes, glasses, wide hips
+Madeline Thornvale | (breasts:1.1), black hair, short hair, colored inner hair, green eyes, glasses, wide hips
 Pauline Dunham | (huge breasts:1.2), blonde hair, big hair, diagonal bangs, pink eyes, blue skin, thick thighs
 Viola Navarro | (huge breasts:1.2), aqua hair, sidelocks, brown eyes, dark skin, glasses, curvy
 Corinne Kingsthorpe | (huge breasts:1.2), black hair, medium hair, crossed bangs, grey eyes, pale skin, mole under eye, wide hips
@@ -29,10 +29,10 @@ Aurora Rookward | (huge breasts:1.2), orange hair, undercut, long hair, brown ey
 Loretta Whitfield | (huge breasts:1.2), grey hair, mohawk, short hair, green eyes, mole under eye, thick thighs
 Cara Castellano | (huge breasts:1.2), purple hair, single side bun, wavy hair, orange eyes, facial mark, curvy
 Serena Coldmere | gigantic breasts, pink hair, single braid, crossed bangs, yellow eyes, shoulder tattoo, wide hips
-Jenna Hollbrook | (breasts), red hair, curtained hair, colored inner hair, green eyes, dark skin, thick thighs
+Jenna Hollbrook | (breasts:1.1), red hair, curtained hair, colored inner hair, green eyes, dark skin, thick thighs
 Karina Bellini | (huge breasts:1.2), white hair, wolf cut, crossed bangs, brown eyes, mechanical arms, curvy
 Valentina Hartcombe | (huge breasts:1.2), blonde hair, sidecut, short hair, purple eyes, freckles, wide hips
-Petra Birchgate | (breasts), black hair, braided bun, streaked hair, grey eyes, scar on cheek, thick thighs
+Petra Birchgate | (breasts:1.1), black hair, braided bun, streaked hair, grey eyes, scar on cheek, thick thighs
 Thea Petrova | (huge breasts:1.2), brown hair, asymmetrical hair, diagonal bangs, aqua eyes, freckles, curvy
 Annette Selwood | (huge breasts:1.2), pink hair, spiked hair, short hair, brown eyes, glasses, wide hips
 Hana Hollcombe | (huge breasts:1.2), light brown hair, side ponytail, sidelocks, brown eyes, tan, thick thighs
@@ -45,7 +45,7 @@ Yasmin Whitwood | gigantic breasts, white hair, pixie cut, colored inner hair, g
 Moira Orlova | (huge breasts:1.2), purple hair, afro, long hair, aqua eyes, tan, curvy
 Renee Goldbridge | (huge breasts:1.2), black hair, hair bun, curly hair, blue eyes, tan, wide hips
 Melanie Torwell | gigantic breasts, brown hair, pompadour, medium hair, green eyes, scar on nose, thick thighs
-Elise Tavares | (breasts), red hair, cornrows, medium hair, grey eyes, dark skin, glasses, curvy
+Elise Tavares | (breasts:1.1), red hair, cornrows, medium hair, grey eyes, dark skin, glasses, curvy
 Caroline Stratbrook | (huge breasts:1.2), orange hair, half up braid, crossed bangs, brown eyes, dark skin, wide hips
 Renata Pemcombe | (huge breasts:1.2), blonde hair, single side bun, crossed bangs, brown eyes, glasses, thick thighs
 Lucy Zamora | (huge breasts:1.2), black hair, flipped hair, crossed bangs, brown eyes, dark skin, curvy

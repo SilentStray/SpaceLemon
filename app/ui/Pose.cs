@@ -97,9 +97,9 @@ partial class Studio
         }
         draw(); return Line("Pose", box, "Without a set pose, the words in the prompt decide. With one, new pictures follow the stick figure: then remove words that say something else, such as standing.");
     }
-    async Task<string> PickSticker()
+    async Task<string> PickSticker(string title = "Choose a character with the right pose")
     {
-        string got = null; new Dialog("Choose a character with the right pose", d => { var c = Chooser(null, 96, 132, f => { got = f; d.Close(); }, null, out _); c.Height = 520; return c; }, 860).ShowDialog(); await Task.Yield(); return got;
+        string got = null; new Dialog(title, d => { var c = Chooser(null, 96, 132, f => { got = f; d.Close(); }, null, out _); c.Height = 520; return c; }, 860).ShowDialog(); await Task.Yield(); return got;
     }
     Button PoseButton(string url, string title) => B("Save pose", () => SavePose(url, title), "", "Finds the pose in this picture and keeps it in your pose library, to use for other characters");
     /// Finds the pose in a picture, shows it over the picture to check, and keeps it under a name
@@ -140,7 +140,7 @@ partial class Studio
                 {
                     var o = new Microsoft.Win32.OpenFileDialog { Filter = "Pictures|*.png;*.jpg;*.jpeg;*.webp;*.bmp", Title = "Choose a picture with one clear figure" }; if (o.ShowDialog(d) != true) return;
                     if (new FileInfo(o.FileName).Length > 60_000_000) throw new Problem("This picture is too big. Choose one under 60 MB."); var b = File.ReadAllBytes(o.FileName); await read(new { image = Convert.ToBase64String(b) }, () => b);
-                }, "", "Only the pose is taken from it, not the face, clothes or style"), B("From the library", async () => { var f = await PickSticker(); if (f != null) await fromSticker(f); }, "", "Take the pose of a character in the library"), sticker != null ? B("This character", () => fromSticker(sticker)) : null), show,
+                }, "", "Only the pose is taken from it, not the face, clothes or style"), B("From Characters", async () => { var f = await PickSticker(); if (f != null) await fromSticker(f); }, "", "Take the pose of a saved character"), sticker != null ? B("This character", () => fromSticker(sticker)) : null), show,
                 Soft("Drag a point to bend the figure. Drag beside it to move all of it, and use the wheel to make it bigger or smaller. Right-click a point to hide or show it."), Tick("Arms and legs move along", true, v => board.Together = v), Bar(B("Mirror", board.Flip), B("Fit to page", board.Fit), undoButton), Field("Page shape", pages),
                 Field("How strictly to follow it: left loosely, right exactly", much), Field("Keep it for later", Join(Box("", v => name = v, "Name of this pose", 40), B("Save", async () => { await Api.Do("/api/poses", new { name, pose = board.Pose() }); mine = await Api.Get<List<PoseRow>>("/api/poses"); chosen = ""; lists(); Toast("The pose is saved."); }))),
                 B("Remove a saved pose", async () => { if (chosen.Length < 3 || chosen[0] != 'm') throw new Problem("Choose one of your own poses in the list first."); string n = chosen.Substring(2); if (!Dialog.Sure($"Remove the pose \"{n}\"?", "Remove")) return; await Api.Do("/api/poses/remove", new { name = n }); mine = await Api.Get<List<PoseRow>>("/api/poses"); chosen = ""; lists(); }, "plain"),

@@ -1,4 +1,4 @@
-"""Wallpapers: a character from the library, drawn together with a background, in the size of a screen."""
+"""Wallpapers: a character from the library, drawn together with a background, in the size of a screen. Or the library picture itself, with a scene drawn around it (around.py)."""
 import io
 import math
 import os
@@ -9,7 +9,9 @@ import time
 from functools import lru_cache
 
 from PIL import Image, ImageFilter
+from PIL.PngImagePlugin import PngInfo
 
+import around
 import detail
 import face
 import mix
@@ -35,9 +37,12 @@ LIGHTS = {"morning": "morning light, soft sunlight, light rays", "golden": "gold
 # tags of a cut-out character, which have no place in a picture with a background
 PLAIN = re.compile(r"^(?:(?:white|simple|grey|gray|plain|transparent|blank|green|two-tone|gradient) background|thick outlines?|white outline|outline|sticker|die-cut sticker|no background|isolated)$", re.I)
 SCENERY = re.compile(r"^(?:scenery|bed|pillow|couch|carpet|ground|shadow|vehicle|background|detailed background|indoors|outdoors|furniture|chair|table|floor|plant|tree)$", re.I)
+# what does not go with one character on a white page
+COMPANY = re.compile(r"^(?:[2-6]\+?(?:girls?|boys?)|multiple (?:girls|boys)|1other|couple|hetero|yuri|yaoi|group|crowd|people|everyone|faceless male)$", re.I)
+BACKDROP = re.compile(r"^(?:.*\bbackground|scenery(?: focus)?|indoors|outdoors|(?:.* )?(?:landscape|cityscape|skyline)|(?:blue|night|starry|cloudy|orange|purple|sunset|evening|gradient) sky|sky|horizon)$", re.I)
 AVOID = "(simple background, white background, border, frame, split screen, multiple views, 2girls, multiple girls, outline:1.2), (green theme, yellow theme, limited palette, high contrast, neon palette, oversaturated:1.2)"  # the second part: without it dark scenes turn green or yellow all over
 
-READY = """# The backgrounds in Create and Wallpaper, one per line:  Name [themes] | tags
+READY = """# The backgrounds in Scene and Wallpaper, one per line:  Name [themes] | tags
 # Between the brackets stand the themes a background belongs to; only those are offered for a character. Without brackets it is for themes that have none of their own.
 Beach at sunset [beach] | beach, ocean, waves, sand, palm tree, sunset, orange sky, clouds
 Tropical bay [beach] | tropical beach, turquoise water, palm tree, blue sky, cumulonimbus cloud, summer
@@ -228,11 +233,27 @@ def words(p, scene, light, shot):
     return person, common, f"(no humans:1.3), {back}, masterpiece, best quality, amazing quality", ", ".join(x for x in (drop(p["negative"], SCENERY, store.FRAMING), AVOID) if x)
 
 
-def behind(prompt, common, negative, scene, appearance=None):
-    """(prompt, negative) for the engine, for a picture from Create that gets a background instead of a white page."""
+def alone(prompt, common):
+    """(prompt, common) for a picture from Create: one character on a plain white page, whatever the words say."""
+    him = store.man(prompt)
+    prompt, common = (drop(x, COMPANY, BACKDROP) for x in (prompt, common.replace("{sticker}", store.MARK)))
+    if not him:
+        prompt = drop(prompt, re.compile(r"^(?:[12]boys?|solo)$", re.I))
+        common = drop(common, re.compile(r"^1boy$", re.I))
+    tags = [x.strip().lower() for x in common.split(",")]
+    first = [] if common else ["1girl"]
+    if "solo" not in tags:
+        first.append("solo")
+    common = ", ".join(x for x in (*first, common) if x)
+    a, mark, b = common.partition(store.MARK)
+    return prompt, ", ".join(x for x in (a.strip(" ,"), "(white background, simple background:1.2)", mark or store.MARK, b.strip(" ,")) if x)
+
+
+def behind(prompt, common, negative, scene, light="", shot="full", appearance=None):
+    """(prompt, negative) for the engine: from Create on a white page, from Scene with a background."""
     if not scene:
-        return store.final_prompt(prompt, common, negative, appearance)
-    person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, "", "full")
+        return store.final_prompt(*alone(prompt, common), negative, appearance)
+    person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, light if light in LIGHTS else "", shot if shot in SHOTS else "full")
     return store.final_prompt(person, common, negative, appearance)
 
 
@@ -249,10 +270,12 @@ def jobs(r):
         shot = "thigh" if w >= h * 1.2 else "full"
     place = r.get("place") if r.get("place") in PLACES else "centre"
     items, home = {x["f"]: x for x in store.library()}, store.current()["id"]
+    if r.get("whole"):
+        return _whole(files, count, r, w, h, scene, shot, place, rows, items, home)
     for f in files:
         x = items.get(f)
         if not x:
-            raise store.Problem("This picture is not in the library any more.")
+            raise store.Problem("This picture is not in Characters any more.")
         p = store.prompt_of(f)
         for _ in range(count):
             person, common, empty, negative = words(p, store.choose(scene) if scene else scene_for(x["theme"], rows), r.get("light") or "", shot)
@@ -261,6 +284,50 @@ def jobs(r):
                         "stem": f"{store.slug(x['name'])}_{store.slug(x['rating'])}_{x['theme']}",
                         "prompt": person, "common": common, "negative": negative, "full": full, "full_negative": neg, "empty": empty, "place": place, "mode": "wall", "w": w, "h": h})
     return out
+
+
+def _whole(files, count, r, w, h, scene, shot, place, rows, items, home):
+    """The picture stays as it is, and the scene is drawn around it. A file can also be a saved wallpaper, "wall:..."."""
+    out = []
+    for f in files:
+        if f.startswith("wall:"):
+            x = next((y for y in saved() if "wall:" + y["f"] == f), None)
+            with_ = told(x["f"]) if x else ""
+        else:
+            x = items.get(f)
+            with_ = store.prompt_of(f).get("scene") or "" if x else ""
+        if not x:
+            raise store.Problem("This picture is not there any more.")
+        with Image.open(source(f)) as im:
+            full = im.mode != "RGBA" or im.getchannel("A").getextrema()[0] > 250
+        for _ in range(count):
+            # a picture that has a background keeps it: the rest has to match
+            one = store.choose(scene) if scene else with_ or ("" if full else scene_for(x["theme"], rows))
+            back = ", ".join(y for y in (one, LIGHTS.get(r.get("light") or "", "")) if y)
+            full_, neg = words_around(back)
+            out.append({"kind": "wall", "whole": True, "library": home, "old": "", "src": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"],
+                        "stem": f"{store.slug(x['name'])}_{store.slug(x['rating'])}_{x['theme']}", "prompt": back or "scenery", "common": "", "negative": "", "full": full_, "full_negative": neg, "empty": back,
+                        "shot": shot, "place": place, "mode": "wall", "w": w, "h": h})
+    return out
+
+
+def words_around(back):
+    """(prompt, negative) for what is drawn around a picture that stays as it is"""
+    back = store.booru(back).strip(" ,")
+    if back:
+        store.final_prompt(back, "", "")  # the same check as for every prompt
+    return (f"(no humans:1.2), {back + ', ' if back else ''}scenery, detailed background, beautiful lighting, masterpiece, best quality, amazing quality",
+            f"{around.OTHERS}, {AVOID}, lowres, worst quality, bad quality, blurry")
+
+
+def source(f):
+    return path(f[5:]) if f.startswith("wall:") else store.sticker_path(f)
+
+
+def told(rel):
+    """The words of the background of a saved wallpaper, when they are known."""
+    with Image.open(path(rel)) as im:
+        return im.info.get("background") or ""
 
 
 def calm(g, node):
@@ -296,6 +363,13 @@ def apart(g, j, folder, width, height):
 def graph(g, j, folder, clothes):
     """g: a copy of the standard graph. The first drawing, and after the review: enlarging, more detail, face, eyes and hands, and the exact size."""
     bw, bh = base(j["w"], j["h"])
+    if j.get("whole"):
+        with Image.open(source(j["src"])) as im:
+            out = around.graph(g, j, folder, im.convert("RGBA"), (bw, bh), PLACES[j["place"]])
+        for n in ("13", "73"):
+            if n in out:
+                calm(out, n)
+        return out, {}
     g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = j["full"], j["full_negative"]
     how = {k: v for k, v in g["13"]["inputs"].items() if k in ("steps", "cfg", "sampler_name", "scheduler")}
 
@@ -376,7 +450,10 @@ def keep(j, src):
     with store.lock:
         used = [int(m[1]) for f in os.listdir(d) if (m := re.search(r"_(\d{5})\.png$", f))]
         name = f"{j['stem']}_{j['w']}x{j['h']}_{max(used, default=0) + 1:05}.png"
-        shutil.copyfile(src, os.path.join(d, name))
+        with Image.open(src) as im:  # the words go along, so it can be made wider later
+            note = PngInfo()
+            note.add_text("background", str(j.get("scene") or j.get("empty") or "").replace("(no humans:1.3), ", ""))
+            im.save(os.path.join(d, name), "PNG", pnginfo=note, compress_level=4)
     return "/".join([j["theme"], store.slug(j["title"]), j["rating"], name])
 
 

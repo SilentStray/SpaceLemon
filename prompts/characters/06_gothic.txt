@@ -2,7 +2,7 @@
 # Name, job | look
 
 --- CHARACTERS ---
-Carmilla Vantreaux | (breasts), blue hair, curtained hair, hair over one eye, red eyes, pale skin, fangs, thick thighs
+Carmilla Vantreaux | (breasts:1.1), blue hair, curtained hair, hair over one eye, red eyes, pale skin, fangs, thick thighs
 Lenore Blackwood | (huge breasts:1.2), aqua hair, undercut, streaked hair, purple eyes, pale skin, curvy
 Ophelia Mournvale | (huge breasts:1.2), brown hair, sidecut, long hair, aqua eyes, pale skin, wide hips
 Ravenna Sable | (huge breasts:1.2), light brown hair, folded ponytail, curly hair, yellow eyes, thick thighs
@@ -15,7 +15,7 @@ Agatha Thornfield | gigantic breasts, purple hair, side ponytail, curly hair, pu
 Cassia Marchand | (huge breasts:1.2), grey hair, single braid, blunt bangs, grey eyes, fangs, pale skin, curvy
 Lavinia Thorngate | (huge breasts:1.2), white hair, spiked hair, short hair, orange eyes, tan, wide hips
 Marietta Clearbrook | gigantic breasts, red hair, braided ponytail, wavy hair, aqua eyes, fangs, pale skin, thick thighs
-Sybil Vasile | (breasts), blonde hair, messy hair, blunt bangs, aqua eyes, mole under eye, curvy
+Sybil Vasile | (breasts:1.1), blonde hair, messy hair, blunt bangs, aqua eyes, mole under eye, curvy
 Leanne Selmore | (huge breasts:1.2), brown hair, curly hair, crossed bangs, pink eyes, tan, wide hips
 Ramona Wintercombe | (huge breasts:1.2), black hair, half up braid, curly hair, green eyes, scar on nose, thick thighs
 Theodosia Barnard | (huge breasts:1.2), aqua hair, half updo, sidelocks, red eyes, dark skin, glasses, curvy
@@ -28,7 +28,7 @@ Carmina Moreno | (huge breasts:1.2), blonde hair, low-braided long hair, asymmet
 Oriel Hazelridge | (huge breasts:1.2), orange hair, short hair, parted bangs, brown eyes, glasses, wide hips
 Solange Vanebrook | (huge breasts:1.2), brown hair, short ponytail, crossed bangs, yellow eyes, dark skin, thick thighs
 Octavia Vasile | gigantic breasts, purple hair, braided bun, asymmetrical bangs, grey eyes, leg tattoo, curvy
-Miranda Vanegrove | (breasts), black hair, long hair, diagonal bangs, purple eyes, pale skin, mole under eye, wide hips
+Miranda Vanegrove | (breasts:1.1), black hair, long hair, diagonal bangs, purple eyes, pale skin, mole under eye, wide hips
 Drusilla Pembroke | (huge breasts:1.2), white hair, hair slicked back, streaked hair, yellow eyes, tan, thick thighs
 Adrienne Kovar | (huge breasts:1.2), grey hair, crown braid, wavy hair, brown eyes, heterochromia, curvy
 Hildegard Dungate | (huge breasts:1.2), brown hair, single side bun, curly hair, orange eyes, dark skin, wide hips
@@ -41,10 +41,10 @@ Amelia Lockshaw | (huge breasts:1.2), pink hair, very long hair, hair intakes, b
 Mallory Langmore | (huge breasts:1.2), grey hair, wolf cut, crossed bangs, orange eyes, demon horns, red skin, thick thighs
 Elissa Sorrento | (huge breasts:1.2), orange hair, pixie cut, streaked hair, pink eyes, freckles, curvy
 Salome Selward | gigantic breasts, white hair, wavy hair, asymmetrical bangs, orange eyes, glasses, wide hips
-Emmeline Lockcroft | (breasts), purple hair, blunt bangs, orange eyes, scar on cheek, thick thighs
+Emmeline Lockcroft | (breasts:1.1), purple hair, blunt bangs, orange eyes, scar on cheek, thick thighs
 Corisande Bellamy | (huge breasts:1.2), red hair, low-tied long hair, streaked hair, brown eyes, freckles, curvy
 Glenda Pemberton | gigantic breasts, light brown hair, drill hair, sidelocks, green eyes, shoulder tattoo, wide hips
-Isadora Ravenbourne | (breasts), green hair, asymmetrical hair, streaked hair, yellow eyes, tan, thick thighs
+Isadora Ravenbourne | (breasts:1.1), green hair, asymmetrical hair, streaked hair, yellow eyes, tan, thick thighs
 Honora Verdant | (huge breasts:1.2), purple hair, pompadour, streaked hair, green eyes, pale skin, curvy
 Susannah Winterham | (huge breasts:1.2), black hair, mohawk, streaked hair, red eyes, scar on cheek, wide hips
 Iris Mossthorpe | (huge breasts:1.2), brown hair, curtained hair, colored inner hair, aqua eyes, freckles, thick thighs

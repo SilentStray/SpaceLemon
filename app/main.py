@@ -4,6 +4,7 @@ import base64
 import ctypes
 import io
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -16,21 +17,31 @@ from aiohttp import web  # noqa: E402
 from PIL import Image, ImageOps  # noqa: E402
 
 import animate  # noqa: E402
+import care  # noqa: E402
+import clips  # noqa: E402
 import detail  # noqa: E402
 import edit  # noqa: E402
 import engine as eng  # noqa: E402
 import export as export_  # noqa: E402
 import face  # noqa: E402
 import find  # noqa: E402
+import gaps  # noqa: E402
 import heads  # noqa: E402
 import loras  # noqa: E402
 import mix
 import packs  # noqa: E402
 import parts  # noqa: E402
+import pick
 import pose  # noqa: E402
+import read  # noqa: E402
+import rename as rename_  # noqa: E402
+import renew  # noqa: E402
+import rules  # noqa: E402
 import sheets  # noqa: E402
 import store  # noqa: E402
+import upgrade  # noqa: E402
 import wall  # noqa: E402
+import wardrobe  # noqa: E402
 import wear  # noqa: E402
 
 PORT = int(os.environ.get("STUDIO_PORT") or 8170)  # another one only for trying things out
@@ -43,11 +54,16 @@ async def work(fn, *a):
     return await asyncio.get_running_loop().run_in_executor(None, partial(fn, *a))
 
 
+THERE = lambda: True  # is the window still open?
+
+
 @web.middleware
 async def guard(request, handler):
     """Only this app's own window may use the app, no web page. Problems come back as plain text."""
     if request.host not in HOSTS or "Origin" in request.headers:
         return web.Response(status=403)
+    if not THERE():  # the window was closed: a new one must not hold on to a server that is about to stop
+        return web.Response(status=503)
     if request.method != "GET" and request.headers.get("X-Studio") != "1":
         return web.Response(status=403)
     try:
@@ -96,6 +112,14 @@ async def make_head(f):
         print("headshot", f, e)
 
 
+async def upgrades():
+    """Older libraries get the new way of keeping prompts, in the background."""
+    try:
+        await work(upgrade.everything, lambda: CLOSING)
+    except Exception as e:  # the app works without it, and the next start tries again
+        print("upgrade", type(e).__name__, e)
+
+
 async def all_heads():
     """Makes the headshots that are still missing, quietly, when nothing is being drawn."""
     await asyncio.sleep(4)
@@ -133,11 +157,12 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "prompt", "common", "negative", "model", "face_of", "w", "h")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "light", "shot", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
-    return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"],
-                              "jobs": [{**{k: j.get(k) for k in show}, "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
+    return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"],
+                              "paused": E.paused, "until": E.until or 0, "left": sum(E.left(j) for j in E.live()), "saved": SAVED[-20:],
+                              "jobs": [{**{k: j.get(k) for k in show}, "whole": bool(j.get("whole")), "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "left": E.left(j), "place": E.place(j), "redo": E.may_redo(j), "better": E.may_follow(j), "redoing": (j.get("redo") or {}).get("part", 0), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
 
 
 @routes.get("/api/models")
@@ -246,10 +271,21 @@ async def option(request):
     if r.get("key") == "face" and (r.get("value") in face.LEVELS or r.get("value") == face.OFF):
         await work(partial(store.save_settings, face=r["value"]))
         return web.json_response({})
-    if r.get("key") not in ("review", "preview", "crop", "clothes", "play"):
+    if r.get("key") not in ("review", "preview", "crop", "clothes", "play", "notify", "updates"):
         raise store.Problem("Unknown setting.")
     store.save_settings(**{r["key"]: bool(r.get("value"))})
     return web.json_response({})
+
+
+@routes.get("/api/negative")
+async def get_negative(request):
+    return web.json_response({"text": await work(store.negative), "standard": store.NEGATIVE})
+
+
+@routes.post("/api/negative")
+async def set_negative(request):
+    await work(store.save_negative, (await request.json()).get("text"))
+    return web.json_response({"text": await work(store.negative), "standard": store.NEGATIVE})
 
 
 @routes.get("/api/setup")
@@ -315,7 +351,10 @@ async def libraries(request):
 @routes.post("/api/libraries")
 async def add_library(request):
     r = await request.json()
-    return web.json_response({"id": await work(store.add_library, r.get("name"), r.get("path") or "", r.get("people") or "")})
+    i = await work(store.add_library, r.get("name"), r.get("path") or "", r.get("people") or "")
+    if r.get("path"):  # a folder that was there already may have older pictures
+        LATER.append(asyncio.create_task(upgrades()))
+    return web.json_response({"id": i})
 
 
 @routes.post("/api/libraries/open")
@@ -391,12 +430,108 @@ async def people(request):
     return web.json_response([{k: p[k] for k in ("name", "theme", "job", "man")} for p in (await work(lambda: store.people_of(store.current()))).values()])
 
 
+@routes.post("/api/people/rename")
+async def rename_person(request):
+    """Another name for a character, in every library."""
+    r = await request.json()
+    old = str(r.get("name") or "")
+    if E.preparing or any(store._plain(str(j.get("title") or "")) == store._plain(old) or j.get("kind") == "wall" for j in E.live()):
+        raise store.Problem(f"Pictures of {old} are being made right now. Change the name when they are ready.")
+    name, places, made = await work(rename_.rename, old, r.get("new"))
+    for j in E.jobs.values():
+        if rename_.draft(j, old, name, places, made):
+            E.keep_note(j)
+    here = places.get(store.current()["id"], {})
+    return web.json_response({"name": name, "moved": [{"f": a, "now": b} for a, b in here.items() if a != b]})
+
+
+# ---------------------------------------------------------------- the prompt editor: the rules of themes and ratings, and how characters look
+@routes.get("/api/rules")
+async def all_rules(request):
+    return web.json_response(await work(rules.listing))
+
+
+@routes.get("/api/rules/one")
+async def one_rules(request):
+    q = request.query
+    return web.json_response(await work(rules.look, q.get("kind", ""), q.get("name", ""), q.get("man") == "1"))
+
+
+@routes.get("/api/rules/shares")
+async def rule_shares(request):
+    """In how many of 100 pictures each word of a theme and rating is."""
+    q = request.query
+    return web.json_response({"shares": await work(rules.shares, q.get("theme", ""), q.get("rating", ""), q.get("man") == "1")})
+
+
+@routes.post("/api/rules/{what}")
+async def change_rules(request):
+    r, what = await request.json(), request.match_info["what"]
+    kind, name, man = str(r.get("kind") or ""), str(r.get("name") or ""), bool(r.get("man"))
+    if what == "save":
+        await work(rules.save, kind, name, man, r.get("groups"))
+    elif what == "shared":
+        await work(rules.save_shared, name, r.get("prompt"))
+    elif what == "reset":
+        await work(rules.reset, kind, name, man)
+    elif what == "new":
+        name = await work(rules.new, kind, name, str(r.get("like") or ""))
+    elif what == "remove":
+        await work(rules.remove, kind, name)
+    else:
+        raise web.HTTPNotFound()
+    return web.json_response({"name": name})
+
+
+@routes.post("/api/pieces")
+async def pieces(request):
+    """A whole prompt in pieces: look, clothes, pose, actions and special."""
+    r = await request.json()
+    worn = (await work(wardrobe.find, r["garment"]))["words"] if r.get("garment") else ""
+    return web.json_response(await work(pick.cut, r.get("text"), r.get("theme") or "", r.get("rating") or "", worn, str(r.get("name") or "")))
+
+
+@routes.post("/api/pieces/random")
+async def random_piece(request):
+    """Tags for one piece at random, that fit the theme and rating."""
+    r = await request.json()
+    return web.json_response({"names": await work(pick.draw, r.get("part"), r.get("theme") or "", r.get("rating") or "", bool(r.get("man")), r.get("now") or "", r.get("others") or "")})
+
+
+@routes.get("/api/choices")
+async def choices(request):
+    """The tags to choose from, in groups, for every piece."""
+    q = request.query
+    return web.json_response(await work(pick.groups, q.get("theme", ""), q.get("rating", ""), q.get("man") == "1"))
+
+
+@routes.get("/api/choices/find")
+async def find_choice(request):
+    return web.json_response(await work(pick.find, request.query.get("part", ""), request.query.get("q", "")))
+
+
+@routes.get("/api/random-look")
+async def random_look(request):
+    """A random look for a new character: hair, eyes, skin and build. No clothes."""
+    return web.json_response({"look": store.choose(store.LOOK_MAN if request.query.get("man") == "1" else store.LOOK)})
+
+
+@routes.post("/api/look-of")
+async def look_of(request):
+    return web.json_response({"look": await work(mix.look_of, (await request.json()).get("text"))})
+
+
 @routes.get("/api/mix")
 async def mixed(request):
     """The prompt of a character in a theme and a rating."""
     q = request.query
     out = await work(mix.mix, q.get("name", ""), q.get("theme", ""), q.get("rating", "sfw"), q.get("outfit", ""), q.get("text", ""), q.get("whole") == "1")
+    out["locked"] = bool(q.get("name")) and await work(pick.locked, q["name"])
     who = q.get("name") or q.get("called") or ""
+    if q.get("garment"):
+        words = (await work(wardrobe.find, q["garment"]))["words"]
+        out.update(prompt=wardrobe.put_on(out["prompt"], words), scene=wardrobe.put_on(out["scene"], words))
+        return web.json_response(out)
     got = await work(E.guide, who, q.get("theme", "")) if who and store.settings()["clothes"] else []
     if got:  # the clothes of the first picture; the rest of the outfit gives expression and pose
         g = got[0]
@@ -451,6 +586,61 @@ async def set_rating(request):
     return web.json_response({"moved": moved, "left": left})
 
 
+# ---------------------------------------------------------------- clothes by themselves, and reference pictures
+@routes.get("/api/wardrobe")
+async def clothes_kept(request):
+    return web.json_response(await work(wardrobe.rows))
+
+
+@routes.get("/api/wardrobe/invent")
+async def clothes_invent(request):
+    q = request.query
+    return web.json_response({"words": await work(wardrobe.invent, q.get("theme", ""), q.get("man") == "1", q.get("seed", "1")[:20])})
+
+
+@routes.post("/api/wardrobe/wear")
+async def wear_garment(request):
+    """A prompt in a saved outfit. was: the outfit it had."""
+    r = await request.json()
+    was = next((x["words"] for x in await work(wardrobe.rows) if x["id"] == r.get("was")), "")
+    return web.json_response({"words": wardrobe.put_on(str(r.get("text") or ""), (await work(wardrobe.find, r.get("id")))["words"], was)})
+
+
+@routes.post("/api/wardrobe/{what:make|change|remove}")
+async def clothes_do(request):
+    r, what = await request.json(), request.match_info["what"]
+    if what == "make":
+        return web.json_response({"jobs": await E.make_clothes(r)})
+    if what == "change":
+        return web.json_response(await work(wardrobe.change, r.get("id"), r.get("name"), r.get("words")))
+    await work(wardrobe.remove, r.get("id"))
+    return web.json_response({})
+
+
+@routes.post("/api/reference")
+async def reference(request):
+    return web.json_response(await work(wardrobe.take, await request.json()))
+
+
+@routes.post("/api/reference/tags")
+async def reference_tags(request):
+    """What is in a reference picture, as tags for the form. ready false: the model that reads pictures is not there yet."""
+    r = await request.json()
+    path = wardrobe.seen(r.get("id"))
+    if not os.path.isfile(path):
+        raise store.Problem("The reference picture is not there any more. Choose it again.")
+    got = await work(read.tags, path, str(r.get("f") or ""), str(r.get("rating") or ""))
+    return web.json_response({"ready": got is not None, **(got or {})})
+
+
+@routes.get("/img/{what:wardrobe|reference}/{id}")
+async def clothes_picture(request):
+    f = (wardrobe.path if request.match_info["what"] == "wardrobe" else wardrobe.seen)(request.match_info["id"])
+    if not os.path.isfile(f):
+        raise web.HTTPNotFound()
+    return web.FileResponse(f, headers={"Cache-Control": "no-cache"})
+
+
 @routes.post("/api/clothes")
 async def choose_clothes(request):
     return web.json_response({"on": await work(wear.choose, (await request.json()).get("f"))})
@@ -465,11 +655,124 @@ async def remove(request):
     return web.json_response({"kept": await work(store.remove, f)})
 
 
+# ---------------------------------------------------------------- removed pictures, collections, backup, storage, new versions
+@routes.get("/api/removed")
+async def removed(request):
+    return web.json_response(await work(care.removed))
+
+
+@routes.get("/img/removed")
+async def removed_picture(request):
+    p = await work(care.removed_path, request.query["f"])
+    if p.lower().endswith(".webp"):
+        return picture(await work(_still, p))
+    return picture(await work(_thumb, p, os.path.getmtime(p), 240)) if request.query.get("small") else web.FileResponse(p)
+
+
+def _still(p):
+    with Image.open(p) as im:
+        im = im.convert("RGBA")
+    im.thumbnail((240, 240), Image.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
+@routes.post("/api/removed/back")
+async def removed_back(request):
+    return web.json_response({"files": await work(care.put_back, (await request.json()).get("files") or [])})
+
+
+@routes.post("/api/removed/wipe")
+async def removed_wipe(request):
+    return web.json_response({"n": await work(care.wipe, (await request.json()).get("files") or [])})
+
+
+@routes.get("/api/collections")
+async def collections(request):
+    return web.json_response([{"name": k, "files": v} for k, v in (await work(care.collections)).items()])
+
+
+@routes.post("/api/collections")
+async def collect(request):
+    """r: name, and files to put in or (on = false) take out; or rename; or drop."""
+    r = await request.json()
+    if r.get("drop"):
+        await work(care.drop_collection, r.get("name"))
+        return web.json_response({"name": ""})
+    if r.get("rename"):
+        return web.json_response({"name": await work(care.rename_collection, r.get("name"), r["rename"])})
+    return web.json_response({"name": await work(care.collect, r.get("name"), r.get("files") or [], r.get("on") is not False)})
+
+
+@routes.get("/api/backup")
+async def backup_state(request):
+    s = await work(store.settings)
+    return web.json_response({**care.NOW, "folder": s["backup"], "at": s["backup_at"]})
+
+
+@routes.post("/api/backup")
+async def backup(request):
+    """r: folder, what = look, back (what is missing here) or nothing (a backup); small = also prompts, sheets and settings."""
+    r = await request.json()
+    if r.get("what") == "look":
+        return web.json_response(await work(care.look, r.get("folder")))
+    await work(care._place, r.get("folder"))  # a wrong folder is said at once
+    if care.NOW["busy"]:
+        raise store.Problem("A backup is already running.")
+    asyncio.create_task(work(care.bring_back, r.get("folder"), bool(r.get("small"))) if r.get("what") == "back" else work(care.backup, r.get("folder")))
+    await asyncio.sleep(.2)
+    return web.json_response({})
+
+
+@routes.get("/api/storage")
+async def storage(request):
+    return web.json_response(await work(care.storage))
+
+
+@routes.post("/api/storage/clear")
+async def storage_clear(request):
+    return web.json_response({"freed": await work(care.clear, str((await request.json()).get("id") or ""))})
+
+
+@routes.get("/api/update")
+async def update_look(request):
+    return web.json_response(renew.NOW if request.query.get("now") else await work(renew.newest))
+
+
+@routes.post("/api/update")
+async def update(request):
+    if E.live() or care.NOW["busy"] or parts.NOW["busy"]:
+        raise store.Problem("Wait until everything is finished, then update.")
+    return web.json_response({"version": await work(renew.update)})
+
+
+@routes.post("/api/queue")
+async def queue(request):
+    """r: order (ids), paused, until (seconds since 1970: goes on by itself then)"""
+    r = await request.json()
+    if "order" in r or "paused" in r:
+        await E.arrange([str(x) for x in r.get("order") or []], bool(r["paused"]) if "paused" in r else None)
+    if E.paused:
+        E.until = float(r["until"]) if r.get("until") else None
+    return web.json_response({})
+
+
 @routes.post("/api/restore")
 async def restore(request):
     r = await request.json()
     await work(store.restore, r["kept"], r["f"])
     return web.json_response({})
+
+
+@routes.post("/api/library/undo")
+async def undo_overwrite(request):
+    """The old picture takes its place again, and the one that took it goes to the removed pictures."""
+    r = await request.json()
+    await work(store.restore, r["kept"], r["old"])
+    await work(sheets.swap_all, r["f"], r["old"])
+    await work(store.moved, r["f"], r["old"])
+    return web.json_response({"kept": await work(store.remove, r["f"])})
 
 
 # ---------------------------------------------------------------- making stickers
@@ -517,6 +820,34 @@ async def animate_remove(request):
     return web.json_response({"kept": await work(animate.drop, (await request.json()).get("f"))})
 
 
+@routes.post("/api/jobs/{id}/redo")
+async def redo(request):
+    """One movement of an animation again."""
+    await E.redo(job(request), await request.json())
+    return web.json_response({})
+
+
+@routes.post("/api/jobs/{id}/better")
+async def better(request):
+    return web.json_response({"jobs": [await E.better(job(request), (await request.json()).get("quality"))]})
+
+
+@routes.post("/api/clip")
+async def clip(request):
+    """An animation as MP4 or GIF. r: f (a picture of the library) or job, and what clips.run() needs."""
+    r = await request.json()
+    if r.get("job"):
+        j = E.jobs.get(r["job"])
+        if not j or j["status"] != "done":
+            raise store.Problem("That animation is no longer waiting here.")
+        p, name = E.draft(j), j["title"]
+    else:
+        p, name = animate.beside(store.sticker_path(r.get("f") or "")), next((x["name"] for x in await work(store.library) if x["f"] == r.get("f")), "animation")
+    if not os.path.isfile(p):
+        raise store.Problem("This picture has no animation.")
+    return web.json_response({"folder": await work(clips.run, p, name, r)})
+
+
 @routes.get("/api/strip")
 async def strip(request):
     """Where the drawings of an animation are: of a picture (f), or one that was just made (job)."""
@@ -529,7 +860,7 @@ async def strip(request):
         p = animate.beside(store.sticker_path(q["f"]))
     if not os.path.isfile(p):
         raise store.Problem("This picture has no animation.")
-    return web.json_response(await work(animate.strip, p, "head" if q.get("h") == "head" else min(1100, max(80, int(q.get("h") or 200)))))
+    return web.json_response(await work(animate.strip, p, "head" if q.get("h") == "head" else min(1600, max(80, int(q.get("h") or 200)))))
 
 
 @routes.get("/img/strip/{key}")
@@ -553,6 +884,10 @@ async def finish(request):
 @routes.post("/api/jobs/{id}/again")
 async def again(request):
     r = await request.json()
+    if job(request)["status"] == "done":  # the finished picture goes, and what was made from it with it
+        for x in [x for x in E.jobs.values() if x.get("old") == "job:" + job(request)["id"]]:
+            await E.cancel(x)
+            await work(E.forget, x)
     await (E.new_face(job(request)) if r.get("face") else E.again(job(request), r.get("prompt")))
     return web.json_response({})
 
@@ -567,6 +902,13 @@ async def restart(request):
 async def cancel(request):
     await E.cancel(job(request))
     return web.json_response({})
+
+
+@routes.get("/api/jobs/{id}/rivals")
+async def rivals(request):
+    """Other pictures of the same new character with another look: finishing this one throws them away."""
+    j = job(request)
+    return web.json_response({"ids": await work(pick.rivals, j, list(E.jobs.values()))})
 
 
 @routes.post("/api/jobs/{id}/discard")
@@ -589,6 +931,12 @@ async def keep(request):
 
 
 async def keep_job(j, r):
+    if j.get("kind") == "wear":
+        if j["status"] != "review":
+            raise store.Problem("This outfit is not finished yet.")
+        x = await work(wardrobe.keep, j, E.draft(j))
+        await work(E.forget, j)
+        return {"f": x["id"], "note": ""}
     if j["status"] != "done":
         raise store.Problem("This character is not finished yet.")
     if (j["old"] or j["sheet"]) and j.get("library", "") != store.current()["id"]:
@@ -607,12 +955,17 @@ async def keep_job(j, r):
         await work(E.forget, j)
         return {"f": f, "note": ""}
     meta = {k: j[k] for k in ("prompt", "common", "negative", "seed", "model", "mode", *store.APPEARANCE_OPTIONS) if k in j}
+    if j.get("negative_how"):
+        meta.update(negative_how=j["negative_how"], negative_own=j["negative_own"])
     if j.get("pose"):
         meta["pose"] = j["pose"]
     if j.get("shape"):
         meta["shape"] = j["shape"]
     if j.get("scene"):
-        meta["scene"] = j["scene"]
+        meta.update(scene=j["scene"], light=j.get("light") or "", shot=j.get("shot") or "full")
+    if wear.borrowed(j):
+        meta["borrowed"] = True
+    other = not j["old"] and await work(store.stranger, j["title"])
     new = await work(store.add_to_library, E.draft(j), j["stem"], j["theme"], j["rating"], meta)
     if j.get("save_appearance") or j.get("save_skin"):
         await work(store.save_character_appearance, j["title"], {key: j[key] for key in store.APPEARANCE_OPTIONS if key in j})
@@ -624,11 +977,39 @@ async def keep_job(j, r):
     await work(face.remember, j, eng.INPUT)
     if not j["old"]:  # a new character can be mixed with other themes and ratings from now on
         job_ = j["stem"].partition(f"_{store.slug(j['rating'])}_{j['theme']}")[2].replace("_", " ").strip()
-        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_)
+        if other:
+            await work(mix.drop, j["title"])
+        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_, j.get("look") or "")
         await work(store.add_person, j["title"], out["learned"])
     E.moved(j, new)
     await work(E.forget, j)
     return out
+
+
+SAVED = []  # what went into the library by itself, for the window
+
+
+async def auto_keep(j):
+    """A picture that was drawn again from the library: saved as a new version, or in the place of the old one. The old one goes to the removed pictures."""
+    how, old = j.pop("auto"), j["old"]
+    try:
+        out = await keep_job(j, {})
+        new, kept = out["f"], ""
+        if how == "replace":
+            await work(sheets.swap_all, old, new)
+            await work(store.moved, old, new)
+            for x in E.jobs.values():  # others that were made from the old one
+                if x.get("old") == old and x.get("kind") != "anim":
+                    x["old"] = new
+            kept = await work(store.remove, old)
+        SAVED.append({"n": (SAVED[-1]["n"] if SAVED else 0) + 1, "f": new, "old": old, "how": how, "title": j["title"], "kept": kept})
+    except (store.Problem, OSError) as e:  # it waits in Create
+        if j["id"] in E.jobs:
+            j["warn"] = str(e)
+            j["rev"] = (j.get("rev") or 0) + 1
+
+
+E.kept = auto_keep
 
 
 async def settle(new, old, sheet, remove_old):
@@ -638,11 +1019,11 @@ async def settle(new, old, sheet, remove_old):
         try:
             await work(sheets.swap, sheet, old, new)
         except store.Problem as e:
-            out["note"] = f"Saved in the library, but not put on the sheet: {e}"
+            out["note"] = f"Saved in Characters, but not put on the sheet: {e}"
     if remove_old and old:
         used = await work(sheets.users_of, old)
         if used:
-            out["note"] = "The old one stays in the library, because it is still on: " + ", ".join(used[:3])
+            out["note"] = "The old one stays in Characters, because it is still on: " + ", ".join(used[:3])
         else:
             await work(store.remove, old)
     return out
@@ -657,6 +1038,11 @@ async def edit_redraw(request):
 async def edit_clear(request):
     """Removes the background inside the marked area."""
     r = await request.json()
+    if r.get("hair"):  # the whole picture: white between the strands
+        new = await work(lambda: gaps.clean(edit.picture(r.get("image"))))
+        if not new:
+            raise store.Problem("No white was found between the hair. Use the magic wand for what you still see.")
+        return web.json_response({"image": await work(edit.png, new)})
     im, marked = await work(edit.picture, r.get("image")), await work(edit.picture, r.get("mask"))
     return web.json_response({"image": await work(lambda: edit.png(edit.unback(im, marked, max(5, min(120, float(r.get("amount") or 30))), bool(r.get("solid")))))})
 
@@ -684,7 +1070,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "seed", "model", "pose", "shape", "scene", *store.APPEARANCE_OPTIONS) if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", *store.APPEARANCE_OPTIONS) if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)
@@ -753,6 +1139,17 @@ async def open_prompts(request):
 @routes.post("/api/packs/look")
 async def look_pack(request):
     return web.json_response(await work(packs.look, (await request.json()).get("paths")))
+
+
+@routes.get("/api/packs/extra")
+async def extra_pack(request):
+    return web.json_response(await work(packs.extra))
+
+
+@routes.post("/api/packs/extra")
+async def get_extra_pack(request):
+    got = await work(packs.get_extra, (await request.json()).get("agreed"))
+    return web.json_response(got)
 
 
 @routes.post("/api/packs/import")
@@ -882,19 +1279,35 @@ def watch(pid):
     return lambda: bool(h) and k.WaitForSingleObject(ctypes.c_void_p(h), 0) == 258
 
 
+CLOSING, LATER = False, []
+
+
 async def main():
-    there = watch(int(sys.argv[sys.argv.index("--for") + 1])) if "--for" in sys.argv else lambda: True
+    global CLOSING
+    store.start_empty()
+    global THERE
+    if "--for" in sys.argv:
+        THERE = watch(int(sys.argv[sys.argv.index("--for") + 1]))
+    there = THERE
+    for _ in range(40):  # opened again right after closing: the old one needs a moment to stop
+        with socket.socket() as s:
+            if s.connect_ex(("127.0.0.1", PORT)):
+                break
+        await asyncio.sleep(.5)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "127.0.0.1", PORT).start()
+    await work(renew.tidy)
     task = asyncio.create_task(E.run())
     quiet = asyncio.create_task(all_heads())
+    LATER.append(asyncio.create_task(upgrades()))
     try:
         while there() and not task.done():
             await asyncio.sleep(1)
         if task.done():
             task.result()
     finally:
+        CLOSING = True
         quiet.cancel()
         E.stop()
 

@@ -52,7 +52,7 @@ def parts(prompt):
     """(clothes, everything else)"""
     worn, rest = [], []
     for x in mix.tags(store.booru(prompt)):
-        (worn if is_wear(x) or ALSO.match(x) else rest).append(x)
+        (worn if is_wear(mix.bare(x)) or ALSO.match(mix.bare(x)) else rest).append(x)
     return worn, rest
 
 
@@ -89,7 +89,7 @@ def choose(rel):
     """This picture is the guide for the clothes of this character in this theme. Again: back to the first one."""
     x = next((x for x in store.library() if x["f"] == rel), None)
     if not x:
-        raise store.Problem("This picture is not in the library any more.")
+        raise store.Problem("This picture is not in Characters any more.")
     if not parts(store.prompt_of(rel)["prompt"])[0] or store.prompt_of(rel)["source"] not in ("picture", "list"):
         raise store.Problem("The app does not know which clothes these are: this picture has no saved prompt with clothes in it.")
     saved, k = store.read_json(store.own(CHOSEN), {}), key(x["name"], x["theme"])
@@ -102,6 +102,11 @@ def choose(rel):
     return on
 
 
+def borrowed(j):
+    """Wears a saved outfit, or the one of a reference picture: that says nothing about the automatic outfit of the theme."""
+    return bool(j.get("garment") or (j.get("ref") or {}).get("use") in ("clothes", "both"))
+
+
 def guides(name, theme, jobs, draft):
     """Pictures of this character in this theme, the first one in front: [{clothes, rating, path, f or job}]"""
     k, out = key(name, theme), []
@@ -109,11 +114,11 @@ def guides(name, theme, jobs, draft):
     mine = sorted((x for x in store.library() if x["theme"] == theme and x["name"].lower() == k.split("|")[0]), key=lambda x: (x["f"] != chosen, x["t"]))
     for x in mine:
         p = store.prompt_of(x["f"])
-        clothes = parts(p["prompt"])[0] if p["source"] in ("picture", "list") else []
+        clothes = parts(p["prompt"])[0] if p["source"] in ("picture", "list") and (x["f"] == chosen or not p.get("borrowed")) else []
         if clothes:
             out.append({"clothes": clothes, "rating": x["rating"], "path": store.sticker_path(x["f"]), "f": x["f"], "job": "", "chosen": x["f"] == chosen})
     for j in sorted(jobs, key=lambda j: j["made"]):
-        if j.get("kind") not in ("edit", "anim") and j.get("theme") == theme and (j.get("title") or "").lower() == k.split("|")[0] and j["status"] in ("review", "done") and os.path.isfile(draft(j)):
+        if j.get("kind") not in ("edit", "anim", "wear") and not borrowed(j) and j.get("theme") == theme and (j.get("title") or "").lower() == k.split("|")[0] and j["status"] in ("review", "done") and os.path.isfile(draft(j)):
             clothes = parts(j["prompt"])[0]
             if clothes:
                 out.append({"clothes": clothes, "rating": j["rating"], "path": draft(j), "f": "", "job": j["id"], "chosen": False})
@@ -158,7 +163,7 @@ def file(j, folder):
 
 def put(g, j, folder):
     """Adds the clothes to the first drawing, after the face."""
-    if "13" not in g or not j.get("wear") or not os.path.isfile(file(j, folder)) or not face.ready(j["model"]) or not alike(j["prompt"], j["wear"]):
+    if "13" not in g or not j.get("wear") or not os.path.isfile(file(j, folder)) or not face.ready(j["model"]) or not (j.get("garment") or alike(j["prompt"], j["wear"])):
         return
     g.setdefault("201", {"class_type": "IPAdapterModelLoader", "inputs": {"ipadapter_file": face.MODEL}})
     g.setdefault("202", {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": face.READER}})

@@ -13,23 +13,25 @@ public class Pack { public List<PackRow> ratings; public int left; public List<s
 public class Packed { public List<string> ratings; public int files, prompts, left; }
 public class AnimRow { public string name, prompt; public List<string> ratings; }
 public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; }
-public class StripInfo { public string key; public int n, cols, w, h; public double fps; }
+public class StripInfo { public string key; public int n, cols, w, h; public double fps; public int[] order; }
 public class LibItem { public string f, name, rating, theme; public double t, anim; public bool head, face, fav, favp; public double When => Math.Max(t, anim); }
 public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative, model, shape, scene;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, look; public RefPick @ref;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
-    public Pose pose; public bool own_face, held, retry; public bool Live => status == "waiting" || status == "working";
+    public string quality, auto; public double? seconds; public double left; public int place, redoing; public bool redo, better;
+    public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
-public class State { public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public string prompt, common, negative, source, model, shape, scene, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
+public class State { public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
+public class PromptInfo { public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
-public class MixInfo { public string clothes, clothes_f, clothes_job; public string prompt, common, negative, outfit, scene, label, skin_tone, undertone, bust_size; public bool own, lent; public List<Person> outfits; }
+public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label, skin_tone, undertone, bust_size; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
+public class Rated2 { public string name; public List<Moved> moved; }
 public class Rated { public List<Moved> moved; public List<string> left; }
 public class Halted { public int stopped; }
 public class Given { public string folder; public int pictures, people; }
@@ -40,7 +42,8 @@ public class Kept { public string kept; }
 public class Started { public List<string> jobs; }
 public class LibRow { public string id, name, path; public int pictures, people; }
 public class LibList { public string open; public List<LibRow> items; }
-public class Named { public string name; public List<string> ratings, names; public string template; }
+public class NegativeInfo { public string text, standard; }
+public class Named { public string name, look; public List<string> ratings, names; public string template; }
 public class TagRow { public string tag; public long n; }
 public class FolderRow { public string name, path, about; public int files; }
 public class ExportFile { public string file; public double w, h; }
@@ -101,14 +104,21 @@ static class Glyph
         Tell("Redo", "Does the change again that you took back");
         Tell("Use this", "Puts this version into the picture");
         Tell("Try again", "Makes it again, with another seed");
-        Tell("Discard", "Throws this one away. The library stays as it is");
+        Tell("Discard", "Throws this one away. Your characters stay as they are");
         Tell("Remove background", "Takes away the background in the marked part. Undo brings it back");
         Tell("Redraw", "Redraws only the marked part");
+        Tell("Undo removal", "Brings back what Remove background or Clean the hair took away");
+        Tell("Erase marked", "Makes the marked part transparent. Key: Delete"); Tell("Paint marked", "Fills the marked part with the paint colour");
+        Tell("Save all", "Saves every finished picture and animation here to Characters, and clears them from this page"); Tell("Close saved", "Takes the saved pictures off this page. They stay in Characters"); Tell("Close", "Takes it off this page. It stays in Characters");
+        Tell("Regenerate selected", "Draws the selected pictures again at once, with their own prompt and a new seed. The old ones stay until you replace them");
+        Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
+        Add("E70F", "Edit theme"); Add("E7B3", "Edit rating"); Add("E8C8", "Duplicate"); Add("E8D2", "Prompts"); Add("E74D", "Remove theme", "Remove rating"); Add("E777", "Start again");
+        Add("E790", "Paint marked"); Add("E75C", "Erase marked"); Add("E7A7", "Undo removal"); Add("E78C", "Save all"); Add("E711", "Close", "Close saved"); Add("E72C", "Regenerate selected"); Add("E91B", "Make wallpapers"); Add("E740", "Other size"); Add("F272", "Magic wand");
         Tell("Clear marks", "Takes your marks away. The picture stays as it is");
         Tell("Save the draft", "Puts the edited picture back in its draft, ready to finish");
         Tell("Save the picture", "Puts the edited picture back with the new characters in Create");
-        Tell("Save and put on the sheet", "Saves a new version in the library and puts it on the sheet");
-        Tell("Save to the library only", "Saves a new version in the library. The sheet stays as it is");
+        Tell("Save and put on the sheet", "Saves a new version in Characters and puts it on the sheet");
+        Tell("Save to Characters only", "Saves a new version in Characters. The sheet stays as it is");
         Tell("Save as a new version", "Saves it beside the old picture. You keep both");
         Tell("OK", "Goes on");
         Tell("This character", "Takes the pose of the character you are working on");
@@ -119,7 +129,7 @@ static class Glyph
         Tell("Put on a character sheet", "Puts the selected pictures on a new sheet or one you already have");
         Tell("Select all shown", "Selects every picture that the filters show");
         Tell("Clear selection", "Nothing is selected any more. The pictures stay");
-        Tell("Remove from library", "Moves this picture to the folder data\\removed. Nothing is deleted for good");
+        Tell("Remove from Characters", "Moves this picture to Removed pictures. Nothing is deleted for good");
         Tell("All of these", "Ticks all characters in this list");
         Tell("None of these", "Unticks all characters in this list");
         Tell("All", "Ticks everything");
@@ -130,20 +140,20 @@ static class Glyph
         Tell("Finish ticked", "Adds detail to the ticked drafts, enlarges them and removes the background");
         Tell("Finish", "Adds detail, enlarges it and removes the background");
         Tell("Discard ticked", "Throws the ticked drafts away");
-        Tell("Save to library", "Keeps this character in the library that is open");
-        Tell("Save and remove old", "Saves the new one and moves the old picture to the folder data\\removed");
+        Tell("Save to Characters", "Keeps this character. You find it in Characters");
+        Tell("Save and remove old", "Saves the new one and moves the old picture to Removed pictures");
         Tell("Continue", "Puts the pictures on this sheet");
         Tell("Make sheet", "Makes the sheet and fills it with these characters");
         Tell("New sheet", "Makes a character sheet, for printing or for stickers");
         Tell("Export for Cricut", "Makes print and cut files for Cricut Design Space");
         Tell("Export", "Saves the files in a folder");
-        Tell("Remove page", "Takes this page off the sheet. The characters stay in the library");
+        Tell("Remove page", "Takes this page off the sheet. Your characters are kept");
         Tell("Add page", "Adds an empty page at the end");
-        Tell("Delete sheet", "Deletes this sheet. The characters stay in the library");
+        Tell("Delete sheet", "Deletes this sheet. Your characters are kept");
         Tell("Back", "Back to the character on this place");
-        Tell("Use another character", "Puts another character from the library on this place");
+        Tell("Use another character", "Puts another saved character on this place");
         Tell("Put the logo here", "Puts your shop logo on this place");
-        Tell("Empty this place", "Takes the character off this place. It stays in the library");
+        Tell("Empty this place", "Takes the character off this place. It stays in Characters");
         Tell("Open", "Opens this library");
         Tell("Is open", "This library is open now");
         Tell("Rename", "Gives this library another name. Its folder stays the same");
@@ -153,29 +163,32 @@ static class Glyph
         Tell("Retry", "Does the preview look wrong? Stops this one and starts it again at once, with a new seed");
         Tell("Animate", "Brings the character to life: a short animation");
         Tell("Engine is starting", "The engine that draws is starting. This takes about half a minute");
-        Tell("Save animation", "Keeps the animation beside its picture, so it plays in the library");
-        Tell("Load my template", "Replaces the text with the template you saved");
+        Tell("Save animation", "Keeps the animation beside its picture, so it plays in Characters");
+        Tell("Load my template", "Fills in the look you saved as your template");
         Tell("Load standard template", "Replaces the text with the template that came with the app");
         Tell("Create theme", "Makes the theme, ready for new characters");
         Tell("Keep only the old one", "Throws the new versions away");
-        Tell("Use the new one", "The old one stays in the library");
+        Tell("Use the new one", "The old one stays in Characters");
         Tell("Generate", "Draws the characters");
         Tell("Generate new version", "Draws this character again with this prompt");
         Tell("Show old", "Hold it down to see the old picture");
         Add("E734", "Add to favourites"); Add("E735", "Remove from favourites");
-        Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from library", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
+        Add("E8AC", "Rename character"); Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from Characters", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
         Add("E711", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
         Add("E8B1", "Another", "Random", "Random names", "Pick at random"); Add("E838", "Open folder", "Show folder", "Prompts folder", "Folders"); Add("E713", "Manage libraries"); Add("E710", "Add", "New library", "New sheet", "Add page", "Add detailer", "Create new version");
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");
         Add("E7C3", "Put on a character sheet", "Make sheet"); Add("E7A7", "Undo"); Add("E7A6", "Redo"); Add("E749", "Print", "Test print"); Add("E7AD", "Portrait", "Landscape"); Add("E8C8", "Fill"); Add("E8AB", "Use another character", "Mirror"); Add("E734", "Put the logo here");
-        Add("E74E", "Save as my template", "Save to library", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
-        Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E714", "Live preview");
-        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E771", "Paint", "Create"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Library"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
+        Add("E74E", "Save as my template", "Save to Characters", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
+        Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E7F4", "Live preview");
+        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E8EC", "Change tags"); Add("E9E9", "Movements and quality"); Add("E76E", "New face"); Add("E8AB", "Save and remove old"); Add("E8DA", "Show in folder"); Add("E771", "Paint", "Create"); Add("EB9F", "Scene"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look", "Random pose", "Random action", "Random special attributes"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E8EC", "Read the tags"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");
+        Tell("Put back", "They go back to where they were"); Tell("Delete for good", "Deletes the ticked pictures from this computer. It asks first");
+        Add("E74E", "Backup and storage"); Add("E777", "Removed pictures"); Add("E8B7", "Collections"); Add("E89A", "Compare"); Add("E768", "Go on"); Add("E769", "Pause"); Add("E74A", "Move up"); Add("E74B", "Move down"); Add("E898", "Move to the top"); Add("E71D", "Animations last"); Add("E714", "Export as video"); Add("E74D", "Delete for good", "Delete collection", "Clear space", "Clear file"); Add("E72C", "Make this movement again"); Add("E710", "New collection"); Add("E738", "Take out of the collection"); Add("E74D", "Remove variation"); Add("E896", "Update");
     }
     public static bool Has(string text) => text != null && all.ContainsKey(text.StartsWith("Fill ") ? "Fill" : text);
     /// Only the icon
-    public static TextBlock Of(string text, double size = 15) => new TextBlock { Text = all[text.StartsWith("Fill ") ? "Fill" : text], FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size, Height = 19, LineHeight = 19, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    public static TextBlock Of(string text, double size = 15) { var t = Plain(text, size); TextOptions.SetTextRenderingMode(t, TextRenderingMode.Grayscale); return t; } // otherwise thin lines get coloured edges
+    static TextBlock Plain(string text, double size) => new TextBlock { Text = all[text.StartsWith("Fill ") ? "Fill" : text], FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size, Height = 19, LineHeight = 19, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     /// The icon with its text
     public static StackPanel With(string text, Brush colour = null)
     {
@@ -246,7 +259,7 @@ static class Pics
             if (!im.IsLoaded) { RoutedEventHandler again = null; again = (s, e) => { im.Loaded -= again; if (im.Source == null && (string)im.Tag == key) Fill(im, url, width); }; im.Loaded += again; return; }
             var p = Cached(key) ?? await Task.Run(async () => Decode(await Api.Bytes(url), width));
             Keep(key, p);
-            if ((string)im.Tag == key) im.Source = p;
+            if ((string)im.Tag == key) { bool first = im.Source == null; im.Source = p; if (first) Glide.Fade(im); }
         }
         catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is NotSupportedException || e is IOException || e is FileFormatException) { im.ToolTip = "The picture could not be loaded."; }
         finally { gate.Release(); }
@@ -306,7 +319,7 @@ static class Film
                         {
                             var all = Pics.Decode(await Api.Bytes("/img/strip/" + s.key), 0); var pics = new BitmapSource[s.n];
                             for (int i = 0; i < s.n; i++) { pics[i] = new CroppedBitmap(all, new Int32Rect(i % s.cols * s.w, i / s.cols * s.h, s.w, s.h)); pics[i].Freeze(); }
-                            return new Reel { pics = pics, fps = s.fps };
+                            return new Reel { pics = s.order == null ? pics : s.order.Select(i => pics[i]).ToArray(), fps = s.fps };
                         });
                         have[which] = reel; order.Add(which); if (order.Count > 40) { have.Remove(order[0]); order.RemoveAt(0); }
                     }
@@ -346,7 +359,12 @@ static class U
             else if (k is IEnumerable list) foreach (var x in Flat(list.Cast<object>().ToArray())) yield return x;
     }
     public static TextBlock T(string text, string colour = "text", double size = 14, bool bold = false) => new TextBlock { Text = text, Foreground = Brush(colour), FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-    public static TextBlock H2(string t) => T(t, "text", 16, true);
+    /// The letters of the window: those of Windows 11, or the ones before. Titles have their own cut
+    public static readonly FontFamily Face = new FontFamily("Segoe UI Variable Text, Segoe UI"), Title = new FontFamily("Segoe UI Variable Display, Segoe UI");
+    /// Prompts: a little larger, with room between the lines
+    public const double PromptSize = 15, PromptLine = 23;
+    public static TextBlock Prompt(string t, string colour = "text") { var e = T(t, colour, PromptSize); e.LineHeight = PromptLine; return e; }
+    public static TextBlock H2(string t) { var e = T(t, "text", 18, true); e.FontFamily = Title; e.MinHeight = 33; e.Padding = new Thickness(0, 4, 0, 4); e.VerticalAlignment = VerticalAlignment.Top; return e; }
     public static TextBlock H3(string t) { var e = T(t, "text", 14, true); e.Margin = new Thickness(0, 8, 0, 0); return e; }
     public static TextBlock Soft(string t) => T(t, "soft", 13);
     public static Border Note(object inside, string colour = "text") => new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9, 12, 9), Child = inside is string s ? T(s, colour) : (UIElement)inside };
@@ -368,8 +386,8 @@ static class U
     /// Columns of equal width
     public static Grid Row(params object[] kids)
     {
-        var g = new Grid(); int i = 0;
-        foreach (var e in Flat(kids)) { g.ColumnDefinitions.Add(new ColumnDefinition()); if (i > 0 && e is FrameworkElement f) f.Margin = new Thickness(8, 0, 0, 0); Grid.SetColumn(e, i++); g.Children.Add(e); }
+        var g = new Grid(); var all = Flat(kids).ToList(); int n = all.Count; // the gaps are shared out, so all are equally wide
+        for (int i = 0; i < n; i++) { g.ColumnDefinitions.Add(new ColumnDefinition()); if (n > 1 && all[i] is FrameworkElement f) f.Margin = new Thickness(8.0 * i / n, 0, 8.0 * (n - 1 - i) / n, 0); Grid.SetColumn(all[i], i); g.Children.Add(all[i]); }
         return g;
     }
     /// The first takes the room that is left
@@ -439,12 +457,12 @@ static class U
         t.KeyDown += (s, e) => { if (e.Key == Key.Enter) done(); };
         return t;
     }
-    public static TextBox Area(string value, int rows, Action<string> changed, string hint = "")
+    public static TextBox Area(string value, int rows, Action<string> changed, string hint = "", bool tags = true)
     {
         var t = Box(value, changed, hint);
         t.AcceptsReturn = true; t.TextWrapping = TextWrapping.Wrap; t.VerticalContentAlignment = VerticalAlignment.Top; t.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
-        t.MinHeight = rows * 19 + 14; t.MaxHeight = Math.Max(260, t.MinHeight);
-        TagHelp.Attach(t);
+        t.FontSize = PromptSize; TextBlock.SetLineHeight(t, PromptLine); t.Padding = new Thickness(9, 7, 9, 7); t.MinHeight = rows * PromptLine + 18; t.MaxHeight = Math.Max(PromptLine * 16 + 18, t.MinHeight); // grows with the text
+        if (tags) TagHelp.Attach(t); // suggests booru tags while typing
         return t;
     }
     /// A round headshot. url: null = no picture yet, then the first letter of the name
@@ -459,10 +477,10 @@ static class U
     {
         var t = T(name); t.VerticalAlignment = VerticalAlignment.Center; var h = Head(url, name, 30); h.Margin = new Thickness(0, 0, 7, 0); var c = Tick(new DockPanel { Children = { h, t } }, value, changed); c.VerticalContentAlignment = VerticalAlignment.Center; AutomationProperties.SetName(c, name); return c;
     }
-    /// A tick box with an icon
+    /// An icon that is on or off: lemon with a line under it when it is on
     public static CheckBox IconTick(string text, string tip, Action<bool> changed)
     {
-        var i = Glyph.Of(text, 17); i.Foreground = Brush("soft"); var c = Tick(i, false, changed); c.ToolTip = Glyph.Tip(text, tip); ToolTipService.SetInitialShowDelay(c, 250); AutomationProperties.SetName(c, text); return c;
+        var c = Tick(Glyph.Of(text, 16), false, changed); c.Style = (Style)Application.Current.Resources["switch"]; c.ToolTip = Glyph.Tip(text, tip); ToolTipService.SetInitialShowDelay(c, 250); AutomationProperties.SetName(c, text); return c;
     }
     public static CheckBox Tick(object text, bool value, Action<bool> changed, string tip = null)
     {
@@ -481,7 +499,9 @@ static class U
         c.PreviewMouseWheel += (s, e) => { if (c.IsDropDownOpen) return; e.Handled = true; (VisualTreeHelper.GetParent(c) as UIElement)?.RaiseEvent(new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta) { RoutedEvent = UIElement.MouseWheelEvent }); };  // the wheel scrolls the panel, it does not change the choice
         return c;
     }
-    public static IEnumerable<(string, string)> Same(IEnumerable<string> list) => list.Select(x => (x, x));
+    /// The name of a rating for people. Folders and files keep the short one
+    public static string Rated(string r) => r == "sfw" ? "PG" : r == "nsfw" ? "PG13" : r == "nsfw+" ? "R" : r == "nsfw++" ? "18+" : r ?? "";
+    public static IEnumerable<(string, string)> Same(IEnumerable<string> list) => list.Select(x => (x, Rated(x)));
     public static ScrollViewer Scroll(UIElement inside, double pad = 14) => new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Visible, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = new Border { Padding = new Thickness(pad), Child = inside, Background = Brushes.Transparent } };
     public static IEnumerable<DependencyObject> Under(DependencyObject e)
     {
@@ -544,7 +564,7 @@ class Dialog : Window
     {
         Title = title; Owner = Studio.Me; Width = width; SizeToContent = SizeToContent.Height; MaxHeight = Math.Max(400, Studio.Me.ActualHeight * .92); WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Background = U.Brush("panel"); FontFamily = Studio.Me.FontFamily; FontSize = 14; UseLayoutRounding = true;
-        Content = U.Scroll(inside(this), 18);
+        var all = U.Scroll(inside(this), 18); Content = all; Loaded += (s, e) => Glide.In((FrameworkElement)all.Content, 0, 10, 180);
         SourceInitialized += (s, e) => Program.DarkTitle(this);
         PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
     }

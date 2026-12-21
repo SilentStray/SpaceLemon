@@ -18,7 +18,13 @@ DATA = os.environ.get("STUDIO_DATA") or os.path.join(HOME, "data")  # another fo
 EXPORTS = os.path.join(DATA if os.environ.get("STUDIO_DATA") else HOME, "Cricut sheets")
 ENGINE = os.path.join(HOME, "engine", "ComfyUI")
 RATINGS = ("sfw", "nsfw", "nsfw+", "nsfw++")
+SHOWN = dict(zip(RATINGS, ("PG", "PG13", "R", "18+")))  # what people read. Folders, files and lists keep the short names
 DEFAULT_MODEL = "waiIllustriousSDXL_v160.safetensors"
+# the one negative prompt of everything that is drawn. Another text can be written in Advanced
+NEGATIVE = ("ai-generated, worst quality, worst aesthetic, bad quality, normal quality, average quality, oldest, old, early, very displeasing, displeasing, adversarial noise, what, off-topic, text, artist name, signature, username, logo, "
+            "watermark, copyright name, copyright symbol, low quality, lowres, jpeg artifacts, compression artifacts, blurry, artistic error, bad anatomy, bad hands, bad feet, disfigured, deformed, extra digits, fewer digits, missing fingers, "
+            "censored, unfinished, bad proportions, bad perspective, monochrome, sketch, concept art, unclear, 2koma, 4koma, letterboxed, speech bubble, cropped, [doesnotexist], wet, sweat, futa, long legs, out of proportion, bad proportions, "
+            "child like, loli")
 AGE_NEGATIVE = "(child, loli, shota, teen, aged down, childlike:1.4)"
 YOUNG = re.compile(r"\b(child|children|childlike|kid|kids|loli|lolicon|shota|teen|teenage|teenager|toddler|baby|"
                    r"schoolgirl|school uniform|aged[ -]down|underage|young girl|little girl|preteen|tween|toddlercon|lolidom|shotacon|"
@@ -29,13 +35,13 @@ TEMPLATE = "{name}, black hair, long hair, green eyes, smile, red jacket, white 
 
 # the parts in [ ] are there to be replaced; a part that is left as it is does not go into the theme
 # the look of a new character nobody described: {a|b} picks one at random for each of them
-LOOK = ("adult woman, mature female, {black|blonde|brown|red|white|silver|blue|pink|purple|green|orange} hair, {long hair|medium hair|short hair}, "
-        "{ponytail|twin braids|side braid|bob cut|wavy hair|straight hair|hair bun|messy hair|hime cut}, {blunt bangs|swept bangs|parted bangs|hair between eyes}, "
-        "{green|blue|brown|amber|purple|red|grey} eyes, {pale skin|fair skin|tan|dark skin}, {slim|athletic|curvy|tall}, {freckles|mole under eye|glasses|earrings|hair ribbon|hairclip}")
+LOOK = ("adult woman, mature female, {black|blonde|brown|red|white|grey|blue|pink|purple|green|orange} hair, {long hair|medium hair|short hair}, "
+        "{ponytail|twintails|twin braids|side braid|bob cut|wavy hair|straight hair|hair bun|messy hair|hime cut}, {blunt bangs|swept bangs|parted bangs|hair between eyes}, "
+        "{green|blue|brown|yellow|purple|red|grey} eyes, {pale skin|tan|dark skin}, {toned|curvy|tall female|narrow waist}, {freckles|mole under eye|glasses|long eyelashes|thick eyebrows}")
 # the same for men
 TEMPLATE_MAN = "{name}, adult man, male focus, brown hair, short hair, blue eyes, stubble, athletic, light smile, red jacket, white shirt, belt, long trousers, boots, crossed arms, standing, looking at viewer"
-LOOK_MAN = ("adult man, male focus, {black|blonde|brown|red|white|silver|blue|dark green|grey} hair, {short hair|medium hair|long hair}, {messy hair|hair slicked back|undercut|low ponytail|curly hair|swept bangs}, "
-            "{green|blue|brown|amber|grey|red} eyes, {pale skin|fair skin|tan|dark skin}, {slim|athletic|muscular male|tall male, broad shoulders}, {stubble|beard|goatee|mustache|clean-shaven|clean-shaven}, {scar on cheek|glasses|freckles|stud earrings|thick eyebrows}")
+LOOK_MAN = ("adult man, male focus, {black|blonde|brown|red|white|grey|blue|green} hair, {short hair|medium hair|long hair}, {messy hair|hair slicked back|undercut|low ponytail|curly hair|swept bangs}, "
+            "{green|blue|brown|yellow|grey|red} eyes, {pale skin|tan|dark skin}, {toned male|muscular male|broad shoulders}, {stubble|beard|goatee|mustache|sideburns}, {scar on cheek|glasses|freckles|mole under eye|thick eyebrows}")
 THEME_TEMPLATE = "[outfit, for example kimono], [second piece, for example obi], [headwear], [jewellery or accessories], [something to hold], [main colours], [pattern or material], [small decoration, for example petals], [mood or lighting]"
 MARK = "{prompt}"  # where the character's own prompt goes in the shared prompt; the lists on disk call it {sticker}
 COMMON = ("1girl, solo, adult woman, (full body, wide shot:1.2), (white background, simple background:1.2), {sticker}, "
@@ -64,14 +70,30 @@ def write_json(path, value):
 
 def settings():
     s = {"library": os.path.join(HOME, "library"), "prompts": os.path.join(HOME, "prompts"), "wallpapers": os.path.join(HOME, "wallpapers"),
-         "model_folders": [], "own_model": "", "loras": [],
-         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
+         "model_folders": [], "own_model": "", "negative": "", "loras": [],
+         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
     s.update(read_json(os.path.join(DATA, "settings.json"), {}))
     for k, own in (("library", os.path.join(HOME, "library")), ("prompts", os.path.join(HOME, "prompts"))):  # folder is gone: use the app's own
         if not os.path.isdir(s[k]):
             s[k] = own
             os.makedirs(s[k], exist_ok=True)
     return s
+
+
+def negative(how="", own=""):
+    """The negative prompt: the one for everything, with words added ('add'), or other words in its place ('replace')."""
+    all_, own = settings()["negative"] or NEGATIVE, " ".join(str(own or "").split()).strip(" ,")[:6000]
+    if how == "replace":
+        if not own:
+            raise Problem("Write the negative prompt for this picture, or choose the standard one.")
+        return own
+    return f"{all_}, {own}" if how == "add" and own else all_
+
+
+def save_negative(text):
+    """'' is the one that came with the app."""
+    text = " ".join(str(text or "").split()).strip(" ,")[:6000]
+    save_settings(negative="" if text == NEGATIVE else text)
 
 
 def model():
@@ -133,8 +155,8 @@ def own(*parts):
 
 
 # Who is in a library: the names in its characters.json, and everybody with a picture in it. Their looks and outfits are
-# in the prompts folder, which all libraries share. Without names in that file it has everybody, like the first library,
-# which only leaves out those who were made in another one.
+# in the prompts folder, which all libraries share. Without names in that file it has everybody; the first library then
+# leaves out those who were made in another one. A new install starts with nobody: see start_empty.
 def _people_file(i):
     return os.path.join(DATA, *(["libraries", i] if i else []), "characters.json")
 
@@ -189,7 +211,7 @@ def people_of(x):
     """{name: character} of one library."""
     import mix
     everybody, own_ = mix.data().people, read_json(_people_file(x["id"]), {})
-    if x["id"]:
+    if x["id"] or own_.get("names") is not None:
         if own_.get("names") is None:
             return everybody
         keep = {_plain(n) for n in own_["names"]} | _pictured(x["path"])
@@ -202,12 +224,26 @@ def people_of(x):
     return {n: p for n, p in everybody.items() if _plain(n) not in away}
 
 
+def start_empty():
+    """The first start of a new install: the ready-made characters are there for their words, but nobody is in the libraries yet.
+    Whoever used the app before keeps what they had."""
+    if any(os.path.exists(os.path.join(DATA, x)) for x in ("settings.json", "heads", "sheets", "characters.json")) or _pictured(settings()["library"]):
+        return False
+    for x in libraries():
+        write_json(_people_file(x["id"]), {"names": []})
+    return True
+
+
+def stranger(name):
+    """Is this the name of a ready-made character who is not in the open library? Then a new one with that name is somebody else."""
+    import mix
+    return name in mix.data().people and name not in people_of(current())
+
+
 def set_people(i, source):
     """source: '' = nobody, '*' = everybody, or 'of:' and the id of the library to copy the names from."""
     with lock:
         x = library_of(i)
-        if not i:
-            raise Problem("The first library always has all its characters.")
         names = None if source == "*" else list(people_of(library_of(source[3:]))) if source.startswith("of:") else []
         f = _people_file(x["id"])
         write_json(f, {**read_json(f, {}), "names": names})
@@ -216,16 +252,21 @@ def set_people(i, source):
 def add_person(name, born):
     """A character that was saved belongs to the open library. born: there was nobody with this name yet."""
     i = current()["id"]
-    if not i:
-        return
     with lock:
         f = _people_file(i)
         s = read_json(f, {})
+        if not i and s.get("names") is None:  # it has everybody
+            return
         if s.get("names") is not None and name not in s["names"]:
             s["names"].append(name)
         if born:
             s["born"] = [*(s.get("born") or []), name]
         write_json(f, {"names": None, **s})
+
+
+def pictured(name):
+    """Has this character a saved picture, in any library?"""
+    return any(_plain(name) in _pictured(x["path"]) for x in libraries() if os.path.isdir(x["path"]))
 
 
 def library_list():
@@ -308,8 +349,17 @@ def forget_library(i):
 def ratings():
     """The rating folders: exactly the folders inside the prompts folder."""
     root = settings()["prompts"]
-    found = [d.name for d in os.scandir(root) if d.is_dir() and re.fullmatch(r"[^\W_][\w+ -]{0,39}", d.name) and d.name.lower() not in ("characters", "themes") and not YOUNG.search(re.sub(r"[_-]", " ", d.name))]
+    found = [d.name for d in os.scandir(root) if d.is_dir() and re.fullmatch(r"[^\W_][\w+ -]{0,39}", d.name) and d.name.lower() not in ("characters", "themes", "rules") and not YOUNG.search(re.sub(r"[_-]", " ", d.name))]
     return [r for r in RATINGS if r in found] + sorted((r for r in found if r not in RATINGS), key=str.lower) or ["sfw"]
+
+
+def shown(rating):
+    return SHOWN.get(rating, rating)
+
+
+def inner(name):
+    """The folder name of a rating, also when somebody wrote the name that people read."""
+    return next((k for k, v in SHOWN.items() if v.lower() == name.lower().replace("-", "")), name)
 
 
 def known():
@@ -360,19 +410,26 @@ def models():
     return sorted(found, key=str.lower)
 
 
-def inside(root, rel):
-    """Full path of a picture, only when it really is inside root."""
+def within(root, rel):
+    """Full path of a file, only when it really is inside root."""
     p = os.path.realpath(os.path.join(root, *str(rel).replace("\\", "/").split("/")))
-    ok = os.path.normcase(p).startswith(os.path.normcase(os.path.realpath(root)) + os.sep)
-    if not ok or not p.lower().endswith((".png", ".webp", ".jpg", ".jpeg")):
-        raise Problem("That picture is not in the library.")
+    if not os.path.normcase(p).startswith(os.path.normcase(os.path.realpath(root)) + os.sep):
+        raise Problem("That file is outside its folder.")
+    return p
+
+
+def inside(root, rel):
+    """The same for a picture."""
+    p = within(root, rel)
+    if not p.lower().endswith((".png", ".webp", ".jpg", ".jpeg")):
+        raise Problem("That picture is not in Characters.")
     return p
 
 
 def sticker_path(rel):
     p = inside(settings()["library"], rel)
     if not os.path.isfile(p):
-        raise Problem("That character is no longer in the library.")
+        raise Problem("That character is no longer in Characters.")
     return p
 
 
@@ -495,7 +552,7 @@ def set_rating(rel, rating):
     source = meta.pop("source", "")
     if meta.get("prompt"):  # the shared part belongs to the rating, unless the person wrote their own
         if source != "picture" or meta.get("common") == mix.shared(theme, was)[0]:
-            meta["common"], meta["negative"] = mix.shared(theme, rating)
+            meta["common"] = mix.shared(theme, rating)[0]
     if rating not in RATINGS and rating not in settings().get("ratings", []):
         save_settings(ratings=[*settings().get("ratings", []), rating])
     d = os.path.join(settings()["library"], theme, name, rating)
@@ -527,6 +584,13 @@ def set_rating(rel, rating):
             if os.path.normcase(x) != os.path.normcase(os.path.join(settings()["library"], theme)) and not os.listdir(x):
                 os.rmdir(x)
         new = f"{theme}/{name}/{rating}/{os.path.basename(p)}"
+        moved(rel, new)
+    return new
+
+
+def moved(rel, new):
+    """A picture has another place now, or another one takes its place: chosen faces and clothes, favourites and collections follow."""
+    with lock:
         for saved in (own("faces.json"), own("clothes.json")):
             rows = read_json(saved, {})
             if rel in rows.values():
@@ -534,7 +598,9 @@ def set_rating(rel, rating):
         fav = read_json(own("favourites.json"), {})
         if rel in fav.get("pictures", []):
             write_json(own("favourites.json"), {**fav, "pictures": [new if v == rel else v for v in fav["pictures"]]})
-    return new
+        rows = read_json(own("collections.json"), {})
+        if any(rel in v for v in rows.values()):
+            write_json(own("collections.json"), {k: [new if x == rel else x for x in v] for k, v in rows.items()})
 
 
 def remove(rel):
@@ -602,17 +668,21 @@ def save_theme(name, prompt, new):
 
 def prompt_of(rel):
     p = _prompt_of(rel)
-    return {**p, **character_appearance(os.path.basename(os.path.dirname(rel))), "common": str(p.get("common") or "").replace("{sticker}", MARK)}
+    how, own = p.get("negative_how") or "", p.get("negative_own") or ""  # older pictures had a negative of their rating: they get the one for everything now
+    return {**p, **character_appearance(os.path.basename(os.path.dirname(rel))), "negative": negative(how, own), "negative_how": how, "negative_own": own, "common": str(p.get("common") or "").replace("{sticker}", MARK)}
 
 
 def _prompt_of(rel):
+    return prompt_at(sticker_path(rel), rel)
+
+
+def prompt_at(path, rel):
     """The prompt a sticker was made with: from the picture itself when this app made it, otherwise from the lists."""
-    path = sticker_path(rel)
     with Image.open(path) as im:
         raw = im.info.get("spacelemon")
     if raw:
         try:
-            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative", "seed", "model", "pose", "shape", "scene", *APPEARANCE_OPTIONS)}}
+            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", *APPEARANCE_OPTIONS)}}
         except ValueError:
             pass
     m = FILE.match(os.path.splitext(os.path.basename(path))[0])
@@ -744,7 +814,8 @@ def whole(prompt, negative):
     """The same prompts, with the emphasis on the whole body and nothing that asks for less."""
     tags = [x.strip() for x in _unframed(prompt).split(",")]
     at = next((i + 1 for i, x in enumerate(tags) if x.lower() in ("adult woman", "adult man")), 0)
-    return ", ".join([*tags[:at], WHOLE, *tags[at:]]), f"{NOT_CUT}, {_unframed(negative)}"
+    kept = ["cropped"] if re.search(r"(?:^|,)\s*cropped\s*(?:,|$)", negative) else []  # this one the person asks for
+    return ", ".join([*tags[:at], WHOLE, *tags[at:]]), ", ".join(x for x in (NOT_CUT, _unframed(negative), *kept) if x)
 
 
 SKIN_TAG = re.compile(
