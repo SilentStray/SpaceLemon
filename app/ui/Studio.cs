@@ -291,7 +291,7 @@ partial class Studio : Window
 
     // ------------------------------------------------------------ shared by the screens
     public LibList Libs = new LibList { open = "", items = new List<LibRow>() }; public string LibName => Libs.items.FirstOrDefault(x => x.id == Libs.open)?.name ?? "My library";
-    async Task LoadLibs() { Libs = await Api.Get<LibList>("/api/libraries"); Title = "SpaceLemon Studio - " + LibName; libCentre = null; }
+    async Task LoadLibs() { Libs = await Api.Get<LibList>("/api/libraries"); libCentre = null; }
     /// Everything that was read from the library that was open is forgotten
     public async Task OpenLibrary(string id)
     {
