@@ -40,7 +40,7 @@ partial class Studio
     void MakeNav()
     {
         navLine.Background = Brush("lemon"); navBox.Children.Add(nav); navBox.Children.Add(navLine);
-        foreach (var (k, t, tip) in new[] { ("create", "Create", "Make characters, alone on a white page, and check what is ready"), ("scene", "Scene", "Draw your characters in a place, with a background"), ("edit", "Edit", "Redraw a part, crop, erase or paint"), ("library", "Characters", "Every character you saved"), ("wear", "Outfits", "Make outfits, and dress characters in them"), ("sheets", "Sheets", "Put characters on a page, to print or cut"), ("wall", "Wallpaper", "Characters with a background, in the size of a screen"), ("rules", "Prompts", "The words of themes, ratings and characters, and how often they are used"), ("detailers", "Detailers", "What improves faces, eyes, hands and more"), ("advanced", "Advanced", "Another model, and LoRAs") })
+        foreach (var (k, t, tip) in new[] { ("create", "Create", "Make characters, alone on a white page, and check what is ready"), ("scene", "Scene", "Draw your characters in a place, with a background"), ("edit", "Edit", "Redraw a part, crop, erase or paint"), ("library", "Characters", "Every character you saved"), ("wear", "Outfits", "Make outfits, and dress characters in them"), ("sheets", "Sheets", "Put characters on a page, to print or cut"), ("wall", "Wallpaper", "Characters with a background, in the size of a screen"), ("story", "Story", "Short anime films with your characters, up to 30 seconds"), ("rules", "Prompts", "The words of themes, ratings and characters, and how often they are used"), ("detailers", "Detailers", "What improves faces, eyes, hands and more"), ("advanced", "Advanced", "Another model, and LoRAs") })
         {
             if (k == "rules") nav.Children.Add(new Border { Width = 1, Background = Brush("line"), Margin = new Thickness(8, 8, 10, 10) }); // making on the left, settings on the right
             var text = Glyph.With(t); var number = new TextBlock { Foreground = Brush("dark"), FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -54,7 +54,7 @@ partial class Studio
     {
         foreach (var t in tabs.Where(x => x.text.Children.Count > 1))
         {
-            double from = t.key == "detailers" || t.key == "advanced" ? 1560 : t.key == "rules" || t.key == "wall" || t.key == "sheets" ? 1440 : 0; t.text.Children[1].Visibility = ActualWidth > 0 && ActualWidth < from ? Visibility.Collapsed : Visibility.Visible;
+            double from = t.key == "detailers" || t.key == "advanced" ? 1640 : t.key == "rules" || t.key == "wall" || t.key == "sheets" || t.key == "story" ? 1440 : 0; t.text.Children[1].Visibility = ActualWidth > 0 && ActualWidth < from ? Visibility.Collapsed : Visibility.Visible;
         }
     }
     string lined;

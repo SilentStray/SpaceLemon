@@ -197,6 +197,31 @@ class StudioFilm:
         return {"ui": {"film": [name]}, "result": (begin,)}
 
 
+class StudioShot:
+    """The drawings of one shot of a story, enlarged, with their background."""
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"images": ("IMAGE",), "upscale_model": ("UPSCALE_MODEL",), "folder": ("STRING", {"default": ""}), "pace": ("STRING", {"default": ""})}}
+
+    RETURN_TYPES, FUNCTION, OUTPUT_NODE, CATEGORY = (), "save", True, "studio"
+
+    def save(self, images, upscale_model, folder, pace):
+        to = os.path.join(folder_paths.get_output_directory(), folder, "shot")
+        shutil.rmtree(to, ignore_errors=True)
+        os.makedirs(to)
+        keep = own("timing").pick([(x.cpu().numpy() * 255).round().clip(0, 255).astype(np.uint8) for x in images], pace)
+        bar = comfy.utils.ProgressBar(len(keep))
+        mm.free_memory(7 * 1024 ** 3, mm.get_torch_device())
+        mm.soft_empty_cache()
+        mm.load_models_gpu([upscale_model.patcher], memory_required=512 * 512 * 3 * 4 * upscale_model.scale * 384, force_full_load=True)
+        h, w = images.shape[1] * 2, images.shape[2] * 2
+        for done, i in enumerate(keep, 1):
+            big = cv2.resize(enlarge(upscale_model, images[i]), (w, h), interpolation=cv2.INTER_AREA)
+            Image.fromarray((big * 255).round().clip(0, 255).astype(np.uint8)).save(os.path.join(to, f"{i:04}.jpg"), quality=95, subsampling=0)
+            bar.update_absolute(done)
+        return {"ui": {"shot": [folder]}}
+
+
 class StudioFollow:
     """The drawings of a smaller version, laid on the larger page: the movement to follow."""
     @classmethod
@@ -219,4 +244,4 @@ class StudioFollow:
         return (torch.from_numpy(np.stack(out)),)
 
 
-NODE_CLASS_MAPPINGS = {"StudioFollow": StudioFollow, "StudioFaces": StudioFaces, "StudioFilm": StudioFilm}
+NODE_CLASS_MAPPINGS = {"StudioShot": StudioShot, "StudioFollow": StudioFollow, "StudioFaces": StudioFaces, "StudioFilm": StudioFilm}

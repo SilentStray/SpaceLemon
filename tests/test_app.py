@@ -38,6 +38,7 @@ import renew  # noqa: E402
 import around  # noqa: E402
 import detail  # noqa: E402
 import face  # noqa: E402
+import film  # noqa: E402
 import gaps  # noqa: E402
 import main  # noqa: E402
 import mix  # noqa: E402
@@ -46,6 +47,7 @@ import pick  # noqa: E402
 import parts  # noqa: E402
 import rules  # noqa: E402
 import store  # noqa: E402
+import story  # noqa: E402
 import style  # noqa: E402
 import timing  # noqa: E402
 import upgrade  # noqa: E402
@@ -1345,6 +1347,205 @@ class Looks(unittest.TestCase):
 
     def test_look_of_a_whole_prompt(self):
         self.assertEqual(mix.look_of("{name}, black hair, green eyes, smile, red jacket, boots, standing"), "black hair, green eyes")
+
+
+class Stories(unittest.TestCase):
+    """Short films: what a computer can do, the shots, and the film itself."""
+    LIB = [{"f": "western/Ada_sfw_western.png", "name": "Ada", "theme": "western", "rating": "sfw"}, {"f": "western/Ben_sfw_western.png", "name": "Ben", "theme": "western", "rating": "sfw"},
+           {"f": "western/Cleo_nsfw_western.png", "name": "Cleo", "theme": "western", "rating": "nsfw"}]
+    SAID = {LIB[0]["f"]: "adult woman, long hair, red hair, green eyes, brown boots, blue jacket, jeans, standing, smile", LIB[1]["f"]: "adult man, male focus, short hair, black hair, white shirt, brown pants",
+            LIB[2]["f"]: "adult woman, short hair, blonde hair, bikini"}
+
+    def setUp(self):
+        for a, k, v in ((store, "library", lambda: self.LIB), (store, "prompt_of", lambda f: {"prompt": self.SAID[f], "common": "1girl, solo, {prompt}, best quality"}), (story, "can", lambda: story.able(16, 64, True))):
+            m = mock.patch.object(a, k, v)
+            m.start()
+            self.addCleanup(m.stop)
+        self.addCleanup(story.ALL.clear)
+
+    def new(self, **r):
+        return story.begin({"cast": [{"f": x["f"]} for x in self.LIB[:2]], "rating": "sfw", "template": "Rivals", "place": "desert, day", **r})
+
+    def test_what_a_computer_can_do(self):
+        none, small, short, mid, big = (story.able(*x) for x in ((0, 64, True), (8, 64, True), (16, 16, True), (12, 32, True), (24, 64, True)))
+        for x in (none, small, short):
+            self.assertFalse(x["move"] or x["get"] or x["sizes"])
+            self.assertTrue(x["why"])
+        self.assertIn("8 GB", small["why"])
+        self.assertIn("16 GB", short["why"])
+        self.assertEqual(([x["id"] for x in mid["sizes"]], mid["size"], mid["why"]), (["small", "medium"], "small", ""))
+        self.assertEqual((len(big["sizes"]), big["size"]), (4, "large"))
+        files = story.able(16, 32, False)
+        self.assertTrue(files["get"] and not files["move"] and "Set up models" in files["why"])
+
+    def test_templates(self):
+        for name, people, _, shots in story.READY:
+            s = self.new(template=name, cast=[{"f": x["f"]} for x in self.LIB[:people]])
+            self.assertEqual(len(s["shots"]), len(shots))
+            self.assertLessEqual(sum(x["seconds"] for x in s["shots"]), story.LONGEST)
+            for x, (act, who, *_) in zip(s["shots"], shots):
+                self.assertEqual((x["act"], len(x["who"])), (act, 2 if who == 2 else 1))
+                self.assertNotIn("{", x["caption"] + story.told(s, x))
+        with self.assertRaises(store.Problem):
+            self.new(cast=[{"f": self.LIB[0]["f"]}])
+
+    def test_checks(self):
+        s = self.new()
+        rows = [dict(x) for x in s["shots"]]
+        for bad in ({"shots": []}, {"shots": [{**x, "seconds": 5} for x in rows]}, {"title": "a child"}, {"shots": [{**rows[0], "caption": "the toddler"}]}, {"shots": [{**rows[0], "act": "own", "tags": "loli"}]},
+                    {"cast": [{"f": self.LIB[0]["f"]}] * 2}, {"cast": [{"f": "gone.png"}]}):
+            with self.assertRaises(store.Problem, msg=str(bad)):
+                story.change({**s, **bad}, s)
+        self.assertEqual([x["act"] for x in s["shots"]], [x["act"] for x in rows])  # nothing changed
+        s["making"] = True
+        with self.assertRaises(store.Problem):
+            story.change(dict(s), s)
+
+    def test_a_shot_keeps_what_was_drawn(self):
+        s = self.new()
+        first, second = s["shots"][:2]
+        first.update(still="abc", ready=True, still_of=story.still_of(s, first))
+        story.change({**s, "shots": [dict(second), {"id": first["id"], **{k: first[k] for k in ("act", "who", "distance", "camera", "seconds")}, "caption": "New words"}]}, s)
+        self.assertIs(s["shots"][1], first)
+        self.assertEqual((first["still"], first["caption"], story.stale(s, first)), ("abc", "New words", False))  # words are laid over the picture
+        story.change({**s, "place": "beach"}, s)
+        self.assertTrue(story.stale(s, first))
+        first["still_of"] = story.still_of(s, first)
+        self.LIB[0]["f"], was = "western/Eve_sfw_western.png", self.LIB[0]["f"]
+        self.addCleanup(self.LIB[0].update, f=was)
+        story.moved(was, "western/Eve_sfw_western.png", "Eve")
+        self.assertEqual((s["cast"][0]["name"], story.stale(s, first)), ("Eve", False))
+
+    def test_one_character_less(self):
+        s = self.new()
+        story.change({**s, "cast": s["cast"][:1]}, s)
+        self.assertTrue(all(x["who"] == [0] and x["act"] in story.ONE for x in s["shots"]))
+
+    def test_order(self):
+        s = self.new()
+        face_, both = s["shots"][1], next(x for x in s["shots"] if len(x["who"]) > 1)
+        r = story.order(s, face_)
+        self.assertTrue("black hair" in r["prompt"] and "white shirt" in r["prompt"] and "pants" not in r["prompt"] and r["old"] == self.LIB[1]["f"])  # a close-up has no legs
+        r = story.order(s, both)
+        self.assertTrue(r["duo"]["f"] == self.LIB[1]["f"] and r["shape"] == "film" and "jeans" in r["prompt"])
+        s = self.new(cast=[{"f": self.LIB[2]["f"]}], template="A brave start")
+        self.assertNotIn("bikini", story.order(s, s["shots"][3])["prompt"])  # a PG story of a picture that is not
+
+    def test_told(self):
+        s = self.new()
+        both = next(x for x in s["shots"] if len(x["who"]) > 1)
+        t = story.told(s, both)
+        self.assertTrue("the adult woman with long red hair on the left" in t.lower() and "the adult man with short black hair on the right" in t.lower())
+        both.update(act="own", motion="They bow")
+        self.assertIn("They bow.", story.told(s, both))
+        self.assertIn("his ", story.told(s, s["shots"][1]))
+
+    def test_graph(self):
+        s = self.new()
+        os.makedirs(story.place(s), exist_ok=True)
+        x = s["shots"][0]
+        Image.new("RGB", (1344, 768), "red").save(story.place(s, x["id"] + ".jpg"))
+        with tempfile.TemporaryDirectory() as d:
+            g, steps = story.graph({**story.clip_job(s, x), "id": "j", "seed": 1, "loras": []}, d, "up.pth")
+            self.assertEqual(Image.open(os.path.join(d, "j_anim.png")).size, (832, 480))
+        self.assertEqual((g["12"]["inputs"]["length"] - 1) % 4, 0)
+        self.assertGreaterEqual(g["12"]["inputs"]["length"], x["seconds"] * 16)
+        self.assertEqual(set(steps), set(g))
+
+    def test_the_camera_stays_in_the_picture(self):
+        for size in ((1344, 768), (2688, 1536), (900, 1300)):
+            for c in story.CAMERAS:
+                for t in (0, .3, 1):
+                    a, b, x, y = film.view(c, t, size)
+                    self.assertTrue(a >= -1e-6 and b >= -1e-6 and x <= size[0] + 1e-6 and y <= size[1] + 1e-6)
+                    self.assertAlmostEqual((x - a) / (y - b), 16 / 9, 3)
+
+    def test_film(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(film, "OUT", (320, 180)):
+            Image.new("RGB", (640, 360), "red").save(d + "/a.png")
+            os.makedirs(d + "/m")
+            for i, c in ((0, "blue"), (16, "lime")):
+                Image.new("RGB", (640, 360), c).save(f"{d}/m/{i:04}.jpg")
+            row = lambda **k: {"seconds": 2, "camera": "in", "caption": "", "fade": False, "folder": "", "picture": d + "/a.png", **k}
+            pics = [im.resize((1, 1), Image.BOX).getpixel((0, 0)) for im in film.pictures({"title": "", "shots": [row(fade=True), row(folder=d + "/m")]})]
+            self.assertEqual(len(pics), 4 * film.RATE - 12)  # they overlap in the fade
+            self.assertTrue(max(pics[0]) < 60 and pics[24][0] > 240 and 40 < pics[42][0] < 220 and pics[42][2] > 40)
+            self.assertTrue(pics[50][2] > 230 and pics[70][1] > 230 and max(pics[-1]) < 60)
+
+    def test_a_backup_has_the_stories(self):
+        s = self.new()
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(care, "_libraries", lambda: []), mock.patch.object(care, "_work", lambda fn: fn()), mock.patch.object(story, "TO", os.path.join(t, "films here")):
+            care.backup(t)
+            shutil.rmtree(story.place(s))
+            story.ALL.clear()
+            self.assertEqual(care.look(t)["missing"], 1)
+            care.bring_back(t)
+            self.assertEqual(story.find(s["id"])["title"], s["title"])
+
+    def test_names_of_films(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(story, "TO", d):
+            a = story.free_name('What? "Yes": 1/2')
+            open(a, "w").close()
+            self.assertTrue(a.endswith(".mp4") and story.free_name('What? "Yes": 1/2').endswith("(2).mp4"))
+
+    def test_work_goes_on_step_by_step(self):
+        s = self.new(cast=[{"f": self.LIB[0]["f"]}], template="")
+        x, pic = s["shots"][0], os.path.join(TMP.name, "p.png")
+        Image.new("RGB", (64, 36), "red").save(pic)
+
+        class E:
+            jobs, frames, asked = {}, {}, []
+            need_ready = staticmethod(lambda: None)
+            left = staticmethod(lambda j: 5)
+            usual = staticmethod(lambda k: 10)
+            whole = staticmethod(lambda j: .5)
+            draft = staticmethod(lambda j: pic)
+
+            def put(self, i, **k):
+                self.jobs[i] = {"id": i, "status": "waiting", "phase": "draft", "clip_of": "", **k}
+                self.asked.append(i)
+                return self.jobs[i]
+
+            async def generate(self, r):
+                return [self.put("d1", draft="p.png")["id"]]
+
+            async def finish(self, j):
+                j.update(phase="finish", status="working")
+
+            async def shoot(self, s_, x_):
+                return self.put("c1", phase="film", clip_of=story.clip_of(s_, x_))
+
+            async def cancel(self, j):
+                j["status"] = "failed"
+
+            def forget(self, j):
+                self.jobs.pop(j["id"], None)
+        e = E()
+
+        async def go():
+            off = asyncio.get_running_loop().run_in_executor
+            await story.make(e, s)
+            e.jobs["d1"]["status"] = "review"
+            await story.advance(e, off)
+            self.assertEqual(e.jobs["d1"]["phase"], "finish")
+            e.jobs["d1"]["status"] = "done"
+            await story.advance(e, off)
+            self.assertTrue(x["ready"] and "c1" in e.jobs and "d1" not in e.jobs)
+            self.assertGreater(story.show(s, e)["left"], 0)
+            e.jobs["c1"].update(status="done")
+            with mock.patch.object(story, "_take_clip"), mock.patch.object(film, "make", lambda p, to, *a: open(to, "w").close()), mock.patch.object(story, "TO", os.path.join(TMP.name, "films")):
+                await story.advance(e, off)
+            self.assertFalse(s["making"])
+            self.assertTrue(os.path.isfile(s["film"]) and not s["error"])
+            shown = story.show(s, e)
+            self.assertEqual((shown["left"], shown["shots"][0]["moved"], shown["shots"][0]["state"]), (0, True, "ready"))
+            await story.make(e, s)
+            self.assertEqual(e.asked, ["d1", "c1"])  # nothing is drawn twice
+            await story.stop(e, s)
+            self.assertFalse(s["making"])
+            await story.remove(e, s)
+            self.assertFalse(os.path.exists(story.place(s)))
+        asyncio.run(go())
 
 
 class Creating(unittest.TestCase):

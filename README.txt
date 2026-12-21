@@ -210,6 +210,11 @@ Wallpaper  Draws a saved character with a complete background, in the size of a 
          background is made wider or taller. "Other size" under a saved wallpaper does that too.
          prompts\backgrounds.txt has the list. Name [themes] | tags. The themes between the brackets
          decide for which characters it is offered, here and in Create.
+Story      A short anime film of up to 30 seconds with one or two of your characters, without sound. Choose who is in it and
+         a ready-made story, change the shots, press Draw the pictures, then Make the film. It is saved as an MP4 in the
+         folder Stories. For characters that move you need an NVIDIA card with 12 GB or more, 32 GB of normal memory, and
+         the animation files (Advanced, Set up models). Otherwise the camera glides over the drawn pictures.
+         Redo one picture or one movement at any time; what did not change is used again.
 Detailers  The close-up repairs done when a character is finished. Switch them on or off, change their order and strength,
          or add your own with a YOLO detection model (.pt). Only add files from a source you trust.
 Advanced  Another model instead of WAI Illustrious v16.0, which the app is designed for, Set up models, and LoRAs: switch them on, set the strength, the

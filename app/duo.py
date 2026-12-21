@@ -14,7 +14,7 @@ import wall
 import wardrobe
 import wear
 
-PAGE = {"": (1216, 896), "landscape": (1344, 896), "portrait": (896, 1344)}
+PAGE = {"": (1216, 896), "landscape": (1344, 896), "portrait": (896, 1344), "film": (1344, 768)}
 DO = (("Side by side", "standing side by side, smile, looking at viewer"), ("Best friends", "friends, arm around another's shoulder, smile, looking at viewer"), ("High five", "high five, smile, looking at another"),
       ("Back to back", "back-to-back, crossed arms, confident, looking at viewer"), ("Rivals", "rivalry, facing another, glaring, clenched hands, looking at another"), ("Holding hands", "holding hands, smile, looking at another"),
       ("Hug", "hug, happy, smile"), ("Couple", "couple, standing close together, holding hands, blush, smile, looking at another"), ("Dancing", "dancing, holding hands, smile, looking at another"),
