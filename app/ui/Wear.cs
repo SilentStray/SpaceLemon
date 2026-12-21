@@ -35,21 +35,20 @@ partial class Studio
     void DrawWear()
     {
         var mine = Jobs.Where(j => j.kind == "wear").Reverse().ToList(); var loose = mine.Where(j => !j.Live).ToList(); async Task after() { await Poll(); DrawWear(); }
-        Border card(params object[] inside) => new Border { Width = 264, Margin = new Thickness(0, 0, 12, 12), VerticalAlignment = VerticalAlignment.Top, Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Child = Col(6, inside) };
         async Task keep(Job j) { await Act(j.id, "keep", new { }); await LoadGarments(); await after(); Toast($"{j.title} is saved. You can choose it in Create, under Outfit."); }
         var now = new WrapPanel();
         foreach (var j in mine)
-            now.Children.Add(card(T(j.title, "text", 14, true), j.Live ? Progress(j) : j.status == "failed" ? Col(T(j.error ?? "", "bad"), Bar(B("Try again", async () => { await Redraw(j); await after(); }), B("Discard", async () => { await Act(j.id, "discard"); await after(); })))
-                : Col(Look(Draft(j), j.title), new Expander { Header = "Change the words", IsExpanded = redo.ContainsKey(j.id), Content = Area(redo.TryGetValue(j.id, out var t) ? t : j.prompt, 4, v => redo[j.id] = v, "", false) },
-                    Bar(B("Save outfit", () => keep(j), "main", "Keeps it, so you can dress characters in it"), B("Regenerate", async () => { await Redraw(j); await after(); }, "", "Draws it again"), B("Discard", async () => { if (!SureDrop(j)) return; await Act(j.id, "discard"); await after(); })))));
+            now.Children.Add(Tile(j.id, One(j.title, "text", 14, true), j.Live ? "Being drawn" : j.Done || j.Draft ? "New, not saved yet" : "Not made", j.Live ? (StackPanel)Progress(j) : j.status == "failed" ? Failed(j, TilePic, B("Try again", async () => { await Redraw(j); await after(); }, "main"), B("Discard", async () => { await Act(j.id, "discard"); await after(); }))
+                : Inside(Look(Draft(j), j.title), TilePic, Warned(j, j.prompt), B("Save outfit", () => keep(j), "main", "Keeps it, so you can dress characters in it"),
+                    Icons(B("Regenerate", async () => { await Redraw(j); await after(); }, "", "Draws it again"), null, null, TagsButton(j), null, B("Discard", async () => { if (!SureDrop(j)) return; await Act(j.id, "discard"); await after(); })))));
         var old = new WrapPanel(); void fill()
         {
             old.Children.Clear(); var rows = garments.Where(x => (x.name + " " + x.words).IndexOf(gFind.Trim(), StringComparison.OrdinalIgnoreCase) >= 0).ToList(); if (rows.Count == 0) old.Children.Add(Soft(garments.Count == 0 ? "Nothing saved yet." : "No outfit fits that search."));
             foreach (var y in rows)
             {
-                var x = y; var name = T(x.name, "text", 14, true); name.ToolTip = x.words;
-                old.Children.Add(card(name, Look(GarmentUrl(x.id), x.name), Bar(B("Use in Create", () => { Into("create"); gWear = x.id; mSuits.Clear(); mSuits.Add(x.id); Go("create"); Toast($"Choose a character, and they wear {x.name}."); }, "main", "Opens Create with this outfit chosen"), B("Change", () => ChangeGarment(x), "", "Another name, or other words"),
-                    B("Remove outfit", async () => { if (!Dialog.Sure($"Remove {x.name}? Pictures you made with them stay.", "Remove")) return; await Api.Do("/api/wardrobe/remove", new { x.id }); await LoadGarments(); DrawWear(); Toast("The outfit is removed."); }, "", "Moves it to the folder data\\removed. Nothing is deleted for good"))));
+                var x = y;
+                old.Children.Add(Tile(x.id, One(x.name, "text", 14, true), "Saved outfit", Inside(Look(GarmentUrl(x.id), x.name), TilePic, Lines(3, x.words), B("Use in Create", () => { Into("create"); gWear = x.id; mSuits.Clear(); mSuits.Add(x.id); Go("create"); Toast($"Choose a character, and they wear {x.name}."); }, "main", "Opens Create with this outfit chosen"), Icons(B("Change", () => ChangeGarment(x), "", "Another name, or other words"), null, null, null, null,
+                    B("Remove outfit", async () => { if (!Dialog.Sure($"Remove {x.name}? Pictures you made with them stay.", "Remove")) return; await Api.Do("/api/wardrobe/remove", new { x.id }); await LoadGarments(); DrawWear(); Toast("The outfit is removed."); }, "", "Moves it to the folder data\\removed. Nothing is deleted for good")))));
             }
         }
         fill(); var find = Box(gFind, v => { gFind = v; fill(); }, "Search outfits"); find.Width = 220;

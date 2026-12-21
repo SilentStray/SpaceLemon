@@ -99,24 +99,24 @@ partial class Studio
         var mine = Jobs.Where(j => j.kind == "wall").Reverse().ToList(); var drafts = mine.Where(j => j.Draft).ToList(); var live = mine.Where(j => j.Live).ToList(); var loose = mine.Where(j => !j.Live).ToList();
         async Task each(List<Job> list, string what) { try { foreach (var j in list) await Act(j.id, what); } finally { await Poll(); DrawWalls(); } }
         async Task after() { await Poll(); DrawWalls(); }
-        Border card(params object[] inside) => new Border { Width = 344, Margin = new Thickness(0, 0, 12, 12), VerticalAlignment = VerticalAlignment.Top, Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Child = Col(6, inside) };
         var now = new WrapPanel();
         foreach (var j in mine)
         {
-            object body = j.Live ? Progress(j) : j.status == "failed" ? Col(T(j.error ?? "", "bad"), Bar(B("Try again", async () => { await Redraw(j); await after(); }), B("Discard", async () => { await Act(j.id, "discard"); await after(); })))
-                : j.Done ? Col(Look(Draft(j), j.title, 190), Soft("Finished. Save it to keep it."), Bar(B("Retry", async () => { await Again(j); DrawWalls(); }, "", "Not good enough? Throws this wallpaper away and draws it again, with a new seed"), B("Save wallpaper", async () => { await Api.Post<Saved>($"/api/jobs/{j.id}/keep", new { }); walls = null; await LoadWalls(); await after(); Toast("Saved with your wallpapers."); }, "main"), B("Discard", async () => { if (!SureDrop(j)) return; await Act(j.id, "discard"); await after(); })))
-                : Col(Look(Draft(j), j.title + " (draft)", 190), Soft($"Quick draft. Finish adds detail and makes it {j.w} x {j.h}."), string.IsNullOrEmpty(j.error) ? null : Note(j.error, "bad"),
-                    !j.whole ? DraftPieces(j) : new Expander { Header = "Change the background in words", IsExpanded = redo.ContainsKey(j.id), Content = Area(redo.TryGetValue(j.id, out var t) ? t : j.prompt, 4, v => redo[j.id] = v) },
-                    Bar(B("Finish", async () => { await Act(j.id, "finish"); await after(); }, "main", "Adds detail, improves face, eyes and hands, and makes it the size you chose"), B("Regenerate", async () => { await Redraw(j); await after(); }, "", "Draws another draft with the same background in words"), B("Discard", async () => { if (!SureDrop(j)) return; await Act(j.id, "discard"); await after(); })));
-            now.Children.Add(card(T(j.title, "text", 14, true), Soft($"{j.theme}, {Rated(j.rating)}, {j.w} x {j.h}"), body));
+            Button away(string text) => B(text, async () => { if (j.status != "failed" && !SureDrop(j)) return; await Act(j.id, "discard"); await after(); });
+            var body = j.Live ? (StackPanel)Progress(j, WallPic) : j.status == "failed" ? Failed(j, WallPic, B("Try again", async () => { await Redraw(j); await after(); }, "main"), away("Discard"))
+                : j.Done ? Inside(Look(Draft(j), j.title, 190), WallPic, Warned(j, "Finished. Save it to keep it."), B("Save wallpaper", async () => { await Api.Post<Saved>($"/api/jobs/{j.id}/keep", new { }); walls = null; await LoadWalls(); await after(); Toast("Saved with your wallpapers."); }, "main"),
+                    Icons(B("Retry", async () => { await Again(j); DrawWalls(); }, "", "Not good enough? Throws this wallpaper away and draws it again, with a new seed"), null, null, null, null, away("Discard")))
+                : Inside(Look(Draft(j), j.title + " (draft)", 190), WallPic, Warned(j, $"Quick draft. Finish adds detail and makes it {j.w} x {j.h}."), B("Finish", async () => { await Act(j.id, "finish"); await after(); }, "main", "Adds detail, improves face, eyes and hands, and makes it the size you chose"),
+                    Icons(B("Regenerate", async () => { await Redraw(j); await after(); }, "", "Draws another draft with the same words"), null, null, TagsButton(j), null, away("Discard")));
+            now.Children.Add(Tile(j.id, One(j.title, "text", 14, true), $"{j.theme}, {Rated(j.rating)}, {j.w} x {j.h}", body, WallWide));
         }
         var old = new WrapPanel();
         foreach (var x in walls.saved.Take(wShown))
-            old.Children.Add(card(LookSmall(x), T(x.name, "text", 14, true), Soft($"{x.theme}, {Rated(x.rating)}, {x.w} x {x.h}"), Bar(B("Show in folder", () => Api.Do("/api/wallpapers/show", new { x.f }), "", "Opens the folder in Windows with this wallpaper selected"), B("Other size", () => { wOn.Clear(); wOn.Add("wall:" + x.f); wHow = "whole"; wScene = ""; Render(); Toast("Choose the new shape and size on the left, and press Generate."); }), B("Remove wallpaper", async () =>
+            old.Children.Add(new Border { Width = WallWide, Margin = new Thickness(0, 0, 12, 12), Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(10), Child = Col(6, LookSmall(x), One(x.name, "text", 14, true), One($"{x.theme}, {Rated(x.rating)}, {x.w} x {x.h}", "soft", 13), Icons(B("Show in folder", () => Api.Do("/api/wallpapers/show", new { x.f }), "", "Opens the folder in Windows with this wallpaper selected"), B("Other size", () => { wOn.Clear(); wOn.Add("wall:" + x.f); wHow = "whole"; wScene = ""; Render(); Toast("Choose the new shape and size on the left, and press Generate."); }), null, null, null, B("Remove wallpaper", async () =>
             {
                 if (!Dialog.Sure($"Remove this wallpaper of {x.name}? It moves to the folder data\\removed.", "Remove")) return;
                 await Api.Do("/api/wallpapers/remove", new { x.f }); await LoadWalls(); DrawWalls(); Toast("The wallpaper is removed.");
-            }, "", "Moves it to the folder data\\removed. Nothing is deleted for good"))));
+            }, "", "Moves it to the folder data\\removed. Nothing is deleted for good"))) });
         async Task keepAll()
         {
             var list = mine.Where(j => j.Done).ToList(); int n = 0;

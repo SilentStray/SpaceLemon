@@ -71,7 +71,7 @@ partial class Studio
     /// The chosen tags of one piece, with a button that opens the lists. fixed_: they can only be read
     FrameworkElement TagField(string part, string name, List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, string empty, bool fixed_ = false, object[] more = null, Func<bool> many = null)
     {
-        var chips = new WrapPanel(); var box = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 2, 2), MinHeight = 46, Child = chips }; AutomationProperties.SetName(box, name);
+        var chips = new WrapPanel(); var box = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 0, 2), Height = 118, Child = TagLines(chips) }; AutomationProperties.SetName(box, name);
         TextBox type = null; // the last thing in the box, and it stays when the tags are drawn again, so typing goes on
         void draw()
         {
@@ -79,11 +79,11 @@ partial class Studio
             if (have.Count == 0) { var t = Soft(empty); t.Margin = new Thickness(2, 4, 6, 8); chips.Children.Insert(at++, t); }
             foreach (var x in have.ToList()) chips.Children.Insert(at++, TagChip(x, have, () => { draw(); changed(); }, fixed_));
         }
-        draw(); if (fixed_) return box;
+        draw(); if (fixed_) return box; void end() => Dispatcher.BeginInvoke(new Action(() => type.BringIntoView()), System.Windows.Threading.DispatcherPriority.Background);
         async Task add() // what was typed becomes tags at once; the ones that belong in another box are taken back
         {
             var now = Words(type.Text); type.Text = ""; now = now.Where(x => !have.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); if (now.Count == 0) return;
-            have.AddRange(now); draw(); changed();
+            have.AddRange(now); draw(); changed(); end();
             var looks = (await Api.Post<Cut>("/api/pieces", new { text = string.Join(", ", now), theme = "", rating = "", garment = "" })).look;
             var wrong = now.Where(x => looks.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase)) != (part == "look")).ToList();
             foreach (var x in wrong) have.Remove(x);
@@ -103,8 +103,8 @@ partial class Studio
     /// One chosen tag. A click sets its influence, the cross takes it away
     FrameworkElement TagChip(string tag, List<string> have, Action changed, bool fixed_)
     {
-        double force = Force(tag); var text = new StackPanel { Orientation = Orientation.Horizontal, Children = { T(TagText(tag), force < 1 ? "soft" : "text", 13, force > 1) } };
-        if (force != 1) { var n = T(force.ToString("0.0#", CultureInfo.InvariantCulture), "lemon", 11); n.Margin = new Thickness(6, 1, 0, 0); text.Children.Add(n); }
+        double force = Force(tag); var text = new StackPanel { Orientation = Orientation.Horizontal, Children = { T(TagText(tag), force < 1 ? "soft" : "text", 13) } };
+        if (force != 1 || !fixed_) { var n = T(force.ToString("0.0", CultureInfo.InvariantCulture), force == 1 ? "soft" : "lemon", 11); n.Margin = new Thickness(6, 1, 0, 0); n.Width = 18; n.TextAlignment = TextAlignment.Center; if (force == 1) n.Opacity = .55; text.Children.Add(n); } // the number is always there, so the tag stays as wide as it is
         if (fixed_) { text.Margin = new Thickness(9, 4, 9, 5); return new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(6), Margin = new Thickness(0, 0, 6, 6), Child = text }; }
         void put(string now) { int i = have.IndexOf(tag); if (i < 0) return; if (now == null) have.RemoveAt(i); else have[i] = now; changed(); }
         var say = new Button { Content = text, Style = (Style)Application.Current.Resources["plain"], Padding = new Thickness(8, 4, 4, 5), Margin = new Thickness(0), ToolTip = Nudge + ". 1.0 is normal" }; AutomationProperties.SetName(say, "Tag " + TagText(tag));
@@ -135,7 +135,7 @@ partial class Studio
                     int i = at(); if (i >= 0) have[i] = Stronger(have[i], 1); // chosen already: more influence
                     else { if (g != null && g.one && !many) have.RemoveAll(x => g.tags.Any(y => same(x, y))); have.Add(t); }
                     after();
-                }, "", (g != null && g.one && !many ? "One of these at a time. " : "") + "Click to choose it. Once chosen: " + Nudge.ToLower()); b.Padding = new Thickness(9, 4, 9, 5); b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, TagText(t)); tiles.Add((t, b));
+                }, "", (g != null && g.one && !many ? "One of these at a time. " : "") + "Click to choose it. Once chosen: " + Nudge.ToLower()); b.Padding = new Thickness(9, 4, 9, 5); b.Margin = new Thickness(0, 0, 6, 6); AutomationProperties.SetName(b, TagText(t)); var wide = T(TagText(t) + "  0.8", "text", 13); wide.FontFamily = FontFamily; wide.Measure(new Size(999, 99)); b.Width = Math.Ceiling(wide.DesiredSize.Width) + 22; tiles.Add((t, b));
                 b.MouseRightButtonUp += (s, e) => { int i = at(); if (i < 0) return; e.Handled = true; have[i] = Stronger(have[i], -1); after(); };
                 return b;
             }
@@ -157,13 +157,13 @@ partial class Studio
     /// The prompt of a draft, in the same pieces. redo[j.id] has the new prompt
     FrameworkElement DraftPieces(Job j)
     {
-        bool saved = People.Any(p => plain(p.name) == plain(j.title)) || !string.IsNullOrEmpty(j.old) || j.kind == "wall", man = IsMan(j.prompt); var inside = new ContentControl { Focusable = false }; var e = new Expander { Header = saved ? "Change pose and actions" : "Change look and pose", Content = inside };
+        bool saved = People.Any(p => plain(p.name) == plain(j.title)) || !string.IsNullOrEmpty(j.old) || j.kind == "wall", man = IsMan(j.prompt); var inside = new ContentControl { Focusable = false, MinHeight = 420 };
         async Task fill()
         {
             if (inside.Content != null) return; var c = (await CutUp(redo.TryGetValue(j.id, out var t) ? t : j.prompt, j.theme, j.rating, j.garment ?? "")).Copy(); void put() => redo[j.id] = (man ? "adult man, male focus, " : "adult woman, ") + c.Text(); (string, string, bool) of() => (j.theme, j.rating, man);
             inside.Content = Col(8, saved ? null : Field("Look", TagField("look", "Look", c.look, put, of, "Nothing chosen")), Pieces(c, x => put(), of), Soft("Press Regenerate to draw it with these tags."));
         }
-        e.Expanded += (s, a) => Run(fill); if (redo.ContainsKey(j.id)) e.IsExpanded = true; return e;
+        Run(fill); return inside;
     }
     Cut formCut; int refit; // the tags that are in the form now
     /// Another rating: what is filled in under Pose, Actions and Special attributes becomes something that fits it. What is empty stays empty

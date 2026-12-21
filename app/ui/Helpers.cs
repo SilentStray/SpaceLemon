@@ -180,14 +180,15 @@ static class Glyph
         Add("E7C3", "Put on a character sheet", "Make sheet"); Add("E7A7", "Undo"); Add("E7A6", "Redo"); Add("E749", "Print", "Test print"); Add("E7AD", "Portrait", "Landscape"); Add("E8C8", "Fill"); Add("E8AB", "Use another character", "Mirror"); Add("E734", "Put the logo here");
         Add("E74E", "Save as my template", "Save to Characters", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
         Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E7F4", "Live preview");
-        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E771", "Paint", "Create"); Add("EB9F", "Scene"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look", "Random pose", "Random action", "Random special attributes"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E8EC", "Read the tags"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
+        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E8EC", "Change tags"); Add("E9E9", "Movements and quality"); Add("E77B", "New face"); Add("E8AB", "Save and remove old"); Add("E8DA", "Show in folder"); Add("E771", "Paint", "Create"); Add("EB9F", "Scene"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look", "Random pose", "Random action", "Random special attributes"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E8EC", "Read the tags"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");
         Tell("Put back", "They go back to where they were"); Tell("Delete for good", "Deletes the ticked pictures from this computer. It asks first");
         Add("E74E", "Backup and storage"); Add("E777", "Removed pictures"); Add("E8B7", "Collections"); Add("E89A", "Compare"); Add("E768", "Go on"); Add("E769", "Pause"); Add("E74A", "Move up"); Add("E74B", "Move down"); Add("E898", "Move to the top"); Add("E71D", "Animations last"); Add("E714", "Export as video"); Add("E74D", "Delete for good", "Delete collection", "Clear space", "Clear file"); Add("E72C", "Make this movement again"); Add("E710", "New collection"); Add("E738", "Take out of the collection"); Add("E74D", "Remove variation"); Add("E896", "Update");
     }
     public static bool Has(string text) => text != null && all.ContainsKey(text.StartsWith("Fill ") ? "Fill" : text);
     /// Only the icon
-    public static TextBlock Of(string text, double size = 15) => new TextBlock { Text = all[text.StartsWith("Fill ") ? "Fill" : text], FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size, Height = 19, LineHeight = 19, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    public static TextBlock Of(string text, double size = 15) { var t = Plain(text, size); TextOptions.SetTextRenderingMode(t, TextRenderingMode.Grayscale); return t; } // otherwise thin lines get coloured edges
+    static TextBlock Plain(string text, double size) => new TextBlock { Text = all[text.StartsWith("Fill ") ? "Fill" : text], FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = size, Height = 19, LineHeight = 19, LineStackingStrategy = LineStackingStrategy.BlockLineHeight, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     /// The icon with its text
     public static StackPanel With(string text, Brush colour = null)
     {
@@ -363,7 +364,7 @@ static class U
     /// Prompts: a little larger, with room between the lines
     public const double PromptSize = 15, PromptLine = 23;
     public static TextBlock Prompt(string t, string colour = "text") { var e = T(t, colour, PromptSize); e.LineHeight = PromptLine; return e; }
-    public static TextBlock H2(string t) { var e = T(t, "text", 18, true); e.FontFamily = Title; return e; }
+    public static TextBlock H2(string t) { var e = T(t, "text", 18, true); e.FontFamily = Title; e.MinHeight = 33; e.Padding = new Thickness(0, 4, 0, 4); e.VerticalAlignment = VerticalAlignment.Top; return e; }
     public static TextBlock H3(string t) { var e = T(t, "text", 14, true); e.Margin = new Thickness(0, 8, 0, 0); return e; }
     public static TextBlock Soft(string t) => T(t, "soft", 13);
     public static Border Note(object inside, string colour = "text") => new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(12, 9, 12, 9), Child = inside is string s ? T(s, colour) : (UIElement)inside };
@@ -385,8 +386,8 @@ static class U
     /// Columns of equal width
     public static Grid Row(params object[] kids)
     {
-        var g = new Grid(); int i = 0;
-        foreach (var e in Flat(kids)) { g.ColumnDefinitions.Add(new ColumnDefinition()); if (i > 0 && e is FrameworkElement f) f.Margin = new Thickness(8, 0, 0, 0); Grid.SetColumn(e, i++); g.Children.Add(e); }
+        var g = new Grid(); var all = Flat(kids).ToList(); int n = all.Count; // the gaps are shared out, so all are equally wide
+        for (int i = 0; i < n; i++) { g.ColumnDefinitions.Add(new ColumnDefinition()); if (n > 1 && all[i] is FrameworkElement f) f.Margin = new Thickness(8.0 * i / n, 0, 8.0 * (n - 1 - i) / n, 0); Grid.SetColumn(all[i], i); g.Children.Add(all[i]); }
         return g;
     }
     /// The first takes the room that is left
