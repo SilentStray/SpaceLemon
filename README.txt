@@ -53,7 +53,8 @@ Create   Make new characters, one or several at once. They go into Characters wh
                               "Another" makes a different one
            a saved outfit     one you made on the Outfits tab. "Wears" shows what they will wear
            The app suggests a pose. Actions and Special attributes stay empty until you add something.
-           The random button beside Choose fills in tags that fit the theme and rating.
+           The random button beside Choose fills in tags that fit the theme and rating. When you change the
+           rating, what is filled in changes to tags that fit it. What is empty stays empty.
          The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.

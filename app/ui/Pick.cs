@@ -165,6 +165,21 @@ partial class Studio
         }
         e.Expanded += (s, a) => Run(fill); if (redo.ContainsKey(j.id)) e.IsExpanded = true; return e;
     }
+    Cut formCut; int refit; // the tags that are in the form now
+    /// Another rating: what is filled in under Pose, Actions and Special attributes becomes something that fits it. What is empty stays empty
+    async Task Refit(string rating)
+    {
+        int me = ++refit; var c = formCut; if (c == null) return; bool man = mLabel == "new" ? mMan : People.Any(p => "p:" + p.name == mLabel && p.man); var now = new Dictionary<string, List<string>>();
+        foreach (var part in new[] { "actions", "pose", "special" }) // the pose after the action, so that they go together
+        {
+            var have = c.Of(part); if (have.Count == 0 || part == "pose" && mOutfit == "auto" && !mMine.ContainsKey("pose")) continue; // a pose the app suggested changes along with the outfit
+            try { now[part] = (await Api.Post<Named>("/api/pieces/random", new { part, theme = mTheme, rating, man, now = string.Join(", ", have), others = string.Join(", ", now.Values.SelectMany(x => x)) })).names; }
+            catch (Problem) { now[part] = new List<string>(); } // this theme and rating have no words for it
+        }
+        if (me != refit || c != formCut) return;
+        if (mOutfit != "auto") foreach (var part in new[] { "actions", "pose", "special" }) if (!now.ContainsKey(part)) mMine[part] = new List<string>(); // empty there, and it stays so
+        foreach (var x in now) { mMine[x.Key] = x.Value; lastDraw[x.Key] = string.Join(", ", x.Value); }
+    }
     /// Pose, actions and special attributes. from: the number of the first heading
     FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0)
     {

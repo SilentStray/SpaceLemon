@@ -588,6 +588,7 @@ partial class Studio : Window
             if (!isOld && mOutfit == "auto") { v.cut.actions.Clear(); v.cut.special.Clear(); } // these are up to the person: a theme or rating only suggests the outfit and the pose
             if (!isOld && mOutfit == "auto") foreach (var x in mMine) { var l = v.cut.Of(x.Key); l.Clear(); l.AddRange(x.Value); }
         }
+        if (!isOld) formCut = v.cut;
         Button make = null; TextBlock missing = Soft(""); (string, string, bool) of() => (at, rating ?? "", fresh ? mMan : IsMan(text));
         string lacks() // what is still needed before a new character can be drawn
         {
