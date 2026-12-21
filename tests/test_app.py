@@ -949,7 +949,7 @@ class Backgrounds(unittest.TestCase):
     P, C, N = "red hair, coat, boots", "1girl, solo, adult woman, (white background, simple background:1.2), {prompt}, masterpiece", "scenery, blurry"
 
     def test_prompt(self):
-        """The background takes the place of the white page; without one nothing changes."""
+        """The background takes the place of the white page; without one only the words for one character get stronger."""
         import store
         import wall
         full, neg = wall.behind(self.P, self.C, self.N, "beach, palm tree")
@@ -957,7 +957,10 @@ class Backgrounds(unittest.TestCase):
         self.assertIn("red hair", full)
         self.assertNotIn("white background", full)
         self.assertNotIn("scenery,", neg)
-        self.assertEqual(wall.behind(self.P, self.C, self.N, ""), store.final_prompt(self.P, self.C, self.N))
+        plain, no = store.final_prompt(self.P, self.C, self.N)
+        alone, never = wall.behind(self.P, self.C, self.N, "")
+        self.assertEqual(alone.split("), ", 1)[1], plain.replace("1girl, solo, ", "", 1))
+        self.assertTrue(never.endswith(no))
         near, _ = wall.behind(self.P, self.C, self.N, "beach", "night", "upper")
         self.assertIn("upper body", near)
         self.assertIn("moonlight", near)
@@ -969,8 +972,7 @@ class Backgrounds(unittest.TestCase):
         """Whatever the words say: no other people, no place, always solo on a white page."""
         import wall
         full, _ = wall.behind("red hair, 1boy, (2girls, coat:1.2), outdoors, city background, (blue sky:1.1), boots", "1girl, adult woman, {prompt}, masterpiece, detailed background", self.N, "")
-        tags = full.split(", ")
-        self.assertIn("solo", tags)
+        self.assertTrue(full.startswith("(1girl, solo:1."), full)
         self.assertIn("(white background, simple background:1.2)", full)
         self.assertEqual(full.count("white background"), 1)
         self.assertIn("(coat:1.2)", full)
@@ -980,6 +982,23 @@ class Backgrounds(unittest.TestCase):
         self.assertTrue("1boy" in his and "solo" in his and "white background" in his and "multiple boys" in neg)
         self.assertNotIn("multiple boys", his)
         self.assertIn("white background", wall.behind("red hair, coat", "", "", "")[0])
+
+    def test_create_stresses_one_character(self):
+        """1girl or 1boy and solo come first with weight, once, and other people weigh against it, once."""
+        import wall
+        for words, who in (("red hair, coat", "1girl"), ("adult man, male focus, red hair, coat", "1boy")):
+            full, neg = wall.behind(words, self.C, "blurry, 2girls, (multiple girls, text:1.2), multiple views", "")
+            self.assertTrue(full.startswith(f"({who}, solo:1."), full)
+            self.assertEqual((full.count(who), full.count("solo")), (1, 1))
+            self.assertTrue(neg.startswith("(multiple girls, multiple boys"), neg)
+            self.assertEqual((neg.count("2girls"), neg.count("multiple girls"), neg.count("multiple views")), (1, 1, 1))
+            self.assertIn("(text:1.2)", neg)
+            self.assertIn("childlike", neg)
+            self.assertIn("adult man" if who == "1boy" else "adult woman", full)
+            whole, never = store.whole(full, neg)  # and the words for the whole body leave it alone
+            self.assertTrue(whole.startswith(f"({who}, solo:1."), whole)
+            self.assertIn("multiple girls", never)
+        self.assertNotIn("solo:1.", wall.behind(self.P, self.C, self.N, "forest")[0])  # a scene stays as it was
 
     def test_saved_whole_and_never_cropped(self):
         import engine
