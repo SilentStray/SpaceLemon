@@ -123,6 +123,14 @@ def picture(rel, to):
     return True
 
 
+def portrait(im, to):
+    """The same from a picture in memory."""
+    out, _ = heads.crop(im, 512)
+    page = Image.new("RGBA", out.size, "white")
+    page.alpha_composite(out)
+    page.convert("RGB").save(to)
+
+
 def keep_file(j, folder):
     """The face of the picture that is followed, kept with the job. False when there is none."""
     to = file(j, folder)

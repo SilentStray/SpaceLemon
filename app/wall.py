@@ -416,15 +416,12 @@ def apart(g, j, folder, width, height):
             g[n]["inputs"]["attn_mask"] = ["620", 0]
 
 
-def graph(g, j, folder, clothes, drafts=""):
+def graph(g, j, folder, clothes):
     """g: a copy of the standard graph. The first drawing, and after the review: enlarging, more detail, face, eyes and hands, and the exact size."""
     bw, bh = base(j["w"], j["h"])
     if j.get("whole"):
-        if j.get("group"):
-            out = around.graph(g, j, folder, group.load(j, drafts), (bw, bh), .5)
-        else:
-            with Image.open(source(j["src"])) as im:
-                out = around.graph(g, j, folder, im.convert("RGBA"), (bw, bh), PLACES[j["place"]])
+        with Image.open(source(j["src"])) as im:
+            out = around.graph(g, j, folder, im.convert("RGBA"), (bw, bh), PLACES[j["place"]])
         for n in ("13", "73"):
             if n in out:
                 calm(out, n)

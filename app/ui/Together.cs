@@ -90,7 +90,7 @@ partial class Studio
     void TogetherFrom(List<string> files)
     {
         files = files.Where(f => Item(f) != null).ToList(); if (files.Count < 2) return;
-        new Dialog("Put together in one picture", d => Col(14, Faces(files, null), T($"{files.Count} pictures, together in one. Everybody stays exactly as they are, and the app draws the background around them. What should it be?"),
+        new Dialog("Put together in one picture", d => Col(14, Faces(files, null), T($"{files.Count} pictures, together in one. The app draws a scene and paints everybody into it, with their own look, clothes and pose. What should it be?"),
             Bar(B("Scene", () => { d.Close(); Into("scene"); tOn.Clear(); tOn.AddRange(files); mGen = null; mVer = null; mLabel = "group"; Go("scene"); }, "main", "Opens Scene: a picture to share or print, saved in Characters"), B(T("Wallpaper"), () => { d.Close(); WallFrom(files, true); }, "", "Opens Wallpaper: a picture in the exact size of a screen, saved with your wallpapers"), B("Cancel", () => d.Close()))), 600).ShowDialog();
     }
     /// Small pictures in a row. off: what a click does
@@ -102,10 +102,10 @@ partial class Studio
         var go = B("Generate", async () =>
         {
             await Api.Post<NewJobs>("/api/wallpapers", new { files = tOn, together = true, into = "scene", shape = Shape == "portrait" ? "portrait" : "landscape", scene = SceneText(), light = Light, shot = Shot, count = (int)Read(tMany, "How many", 1, 10), seed = tSeed }); await Poll(); DrawJobs();
-        }, "main", "Draws the background around the group", Ready && right);
+        }, "main", "Draws the scene and paints everybody into it", Ready && right);
         var people = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8), MinHeight = 104, Child = tOn.Count == 0 ? (UIElement)Soft("Nobody yet. Press Add, or select pictures in Characters and press Put together in one picture.") : Faces(tOn, f => { tOn.Remove(f); Render(); }) };
         Put(Keep(Col(10, Col(4, Join(H2("Scene"), HelpButton("scene")), Soft("Your characters in a place, drawn together with a background.")), Tabs("group", v => { if (v == "group") return; mGen = null; mVer = null; mLabel = v == "one" ? mLast : v; Render(); }, ("one", "One character", "One of your characters in a scene"), ("several", "Multi", "Many scenes in one go"), ("group", "Group", "Two to twelve of your characters together in one picture")),
-            H3("1. Choose who is in it"), Soft("Two to twelve pictures without a background. Everybody stays exactly as they are."), people, Bar(B(T("Add a character"), add, "", "Adds a picture from Characters"), B("Clear", () => { tOn.Clear(); Render(); }, "", "Takes everybody out of the group", tOn.Count > 0)),
+            H3("1. Choose who is in it"), Soft("Two to twelve pictures without a background. Everybody keeps their look, clothes and pose."), people, Bar(B(T("Add a character"), add, "", "Adds a picture from Characters"), B("Clear", () => { tOn.Clear(); Render(); }, "", "Takes everybody out of the group", tOn.Count > 0)),
             H3("2. Choose a background"), BackField(themes), H3("3. Choose the picture"), Field("Orientation", Pick(new[] { ("landscape", "Landscape (wide)"), ("portrait", "Portrait (upright)") }, Shape == "portrait" ? "portrait" : "landscape", v => Shape = v, "Orientation of the picture"), "Wide suits most groups. In an upright picture they stand in more rows."),
             Row(Field("How many", Box(tMany, v => tMany = v)), Field("Seed", Box(tSeed, v => tSeed = v, "Random"), "The same seed and words give the same picture")), Soft(right ? $"{tOn.Count} characters in one picture." : tOn.Count < 2 ? "Choose at least two characters." : "Twelve characters is the most."), Bar(go)), "scene:group"), 400, jobsBox, null, 0, true); DrawJobs();
     }

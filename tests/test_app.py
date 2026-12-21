@@ -36,6 +36,7 @@ import duo  # noqa: E402
 import rename  # noqa: E402
 import renew  # noqa: E402
 import around  # noqa: E402
+import blend  # noqa: E402
 import group  # noqa: E402
 import detail  # noqa: E402
 import face  # noqa: E402
@@ -313,6 +314,26 @@ class Content(unittest.TestCase):
                 two = store.add_to_library(src, "Ann_Reed_sfw_western", "western", "sfw", {"prompt": "red hair", "group": [{"f": one, "name": "Ann Reed"}]})
                 os.utime(os.path.join(lib, *two.split("/")), (2e9, 2e9))
                 self.assertEqual([x["f"] for x in store.library() if x.get("head")], [one])
+
+    def test_a_group_is_painted_into_the_scene(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(group.heads, "where", lambda im: ((40, 0, 140, 100), .9)), \
+                mock.patch.object(blend.face, "ready", lambda m: True), mock.patch.object(blend.face, "portrait", lambda im, to: None):
+            j = {"id": "a", "w": 1920, "h": 1080, "shot": "full", "phase": "draft", "seed": 1, "model": "m", "full": "beach", "full_negative": "x", "empty": "beach", "prompt": "beach", "rating": "sfw",
+                 "group": [{"f": str(i), "name": f"N{i}", "text": f"look{i}", "man": i == 1, "box": [0, 0, 1, 1], "pose": [[.5, .1 + .04 * k] for k in range(18)]} for i in range(3)]}
+            os.makedirs(os.path.join(t, "a"))
+            for im, p in zip(self.figures(3), group.who(j, t)):
+                im.save(p)
+            for phase in ("draft", "finish", "full"):
+                g, steps = blend.graph(copy.deepcopy(main.eng.GRAPH), {**j, "phase": phase, "draft": "draft.png"}, t, t, blend.detail.load(main.eng.GRAPH), lambda x: x)
+                for n, x in g.items():
+                    for v in x["inputs"].values():
+                        if isinstance(v, list) and len(v) == 2 and isinstance(v[1], int):
+                            self.assertIn(v[0], g, (phase, n))
+                texts = " | ".join(str(x["inputs"].get("text")) for x in g.values())
+                if phase != "finish":  # by then everybody is in the picture
+                    self.assertEqual([f"look{i}" in texts for i in range(3)], [True] * 3)
+                    self.assertEqual(sum(s[0].startswith("Drawing N") for s in steps.values()), 3)
+                    self.assertTrue(all(os.path.isfile(os.path.join(t, f"a_bones{i}.png")) for i in range(3)))
 
     def test_a_group_goes_through_the_checks(self):
         with tempfile.TemporaryDirectory() as t:

@@ -102,6 +102,16 @@ def read(im):
     return {"pose": p, "place": [round(v, 4) for v in (ox / p["w"], oy / p["h"], w * k / p["w"], h * k / p["h"])]}  # where the picture lies under the figure
 
 
+def inside(im):
+    """The points of the figure, from 0 to 1 of this very picture. None if nobody can be read."""
+    try:
+        got = read(im)
+    except store.Problem:
+        return None
+    x, y, w, h = got["place"]
+    return [None if not q else [round((q[0] - x) / w, 4), round((q[1] - y) / h, 4)] for q in got["pose"]["points"]]
+
+
 def fit(p):
     """The figure in the middle of the page shape that suits it, with room around it for hair, hands and feet. Also how it was scaled and moved."""
     q = np.array([[x[0] * p["w"], x[1] * p["h"]] for x in p["points"] if x])

@@ -17,6 +17,7 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 import animate
+import blend
 import card
 import detail
 import dress
@@ -50,7 +51,7 @@ PAGE = {"portrait": (896, 1344), "landscape": (1344, 896)}  # the shapes that ca
 STAGE = {"3": "Loading the model", "212": "Face first", "13": "Drawing", "18": "Enlarging", "25": "Face", "27": "Eyes", "29": "Hands", "72": "Adding detail", "73": "Adding detail", "76": "Enlarging", "77": "Saving", "15": "Cutting out", "37": "Saving", "70": "Saving"}
 LIVE = ("waiting", "working")
 TIMES = os.path.join(store.DATA, "times.json")  # how long things took on this computer
-USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wear draft": 8, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90}  # seconds on an RTX 5070 Ti; for a second of animation
+USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wear draft": 8, "group draft": 9, "group finish": 7, "group full": 16, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90}  # seconds on an RTX 5070 Ti; for a second of animation
 TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
 SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
 ALONE = 3         # how often a drawing with more than one person is made again
@@ -236,6 +237,8 @@ class Engine:
             return f"anim {j.get('quality') or 'quick'}" + (" follow" if j.get("follow") and not j.get("redo") else ""), max(1, many * float(j.get("seconds") or 3))
         if j.get("kind") == "edit":
             return "edit", 1
+        if j.get("group"):  # the more people, the longer
+            return "group " + ("full" if j.get("onward") or j["phase"] == "full" else j["phase"]), 3 + len(j["group"])
         return (f"{j['kind']} " if j.get("kind") in ("wall", "wear", "card") else "") + ("full" if j.get("onward") or j["phase"] == "full" else j["phase"]), 1
 
     def took(self, j):
@@ -559,8 +562,11 @@ class Engine:
         g["3"]["inputs"]["ckpt_name"] = j["model"]
         if j["phase"] == "edit":
             return edit.graph(g, j)
-        if j.get("kind") == "wall" or j.get("group"):
-            g, j["steps"] = wall.graph(g, j, INPUT, wear.put, DRAFTS)
+        if j.get("group"):
+            g, j["steps"] = blend.graph(g, j, INPUT, DRAFTS, detail.load(GRAPH), lambda t: loras.words(j, t))
+            return g
+        if j.get("kind") == "wall":
+            g, j["steps"] = wall.graph(g, j, INPUT, wear.put)
             return g
         if j.get("kind") == "wear":
             return wardrobe.graph(g, j)
@@ -1081,8 +1087,8 @@ class Engine:
                 j["wear"] = worn
                 await off(None, wear.picture, store.sticker_path(j["src"]), wear.file(j, INPUT))
             os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
-            for x, p in zip(j.get("group") or [], group.who(j, DRAFTS) if j.get("group") else []):  # its own copies: the pictures in Characters may move or change meanwhile
-                await off(None, shutil.copyfile, store.sticker_path(x["f"]), p)
+            if j.get("group"):  # its own copies: the pictures in Characters may move or change meanwhile
+                await off(None, blend.everybody, j, DRAFTS)
             if old:
                 j.update(old=old, **({"auto": r["auto"]} if r.get("auto") in ("new", "replace") else {}))
             await self.send(j, "draft" if review else "full")

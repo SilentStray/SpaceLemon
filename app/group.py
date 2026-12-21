@@ -1,5 +1,6 @@
 """Several saved pictures together in one: every figure stays exactly as it is, they stand side by side in one, two or three rows, and the scene is drawn around them (around.py)."""
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from PIL import Image
@@ -18,17 +19,18 @@ def _figure(im):
     im = im.convert("RGBA")
     box = im.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
     im = im.crop(box) if box else im
-    (x0, y0, x1, _), sure = heads.where(im)
+    (x0, y0, x1, y1), sure = heads.where(im)
     sure = sure > .3 and y0 < im.height * .7
     mass = (np.asarray(im.getchannel("A")) > 100).sum(0).cumsum()
     a, b = (int(np.searchsorted(mass, mass[-1] * q)) for q in (.04, .96))
-    return {"im": im, "head": max(1.0, x1 - x0) if sure else None, "body": im.height - max(0, y0) if sure else im.height, "a": a, "b": max(b, a + 1)}
+    return {"im": im, "head": max(1.0, x1 - x0) if sure else None, "body": im.height - max(0, y0) if sure else im.height, "a": a, "b": max(b, a + 1), "face": (x0, y0, x1, y1) if sure else None}
 
 
 class Group:
     """Stands in for one picture in around.py. """
     def __init__(self, ims):
-        self.all = [_figure(gaps.clean(x) or x) for x in ims]
+        with ThreadPoolExecutor(4) as pool:
+            self.all = list(pool.map(_figure, ims))
         tall = [f["body"] / f["head"] for f in self.all if f["head"]]
         usual = float(np.median(tall)) if tall else 1.0
         for f in self.all:  # heads of about the same size: somebody who sits is lower than somebody who stands. A wrong guess can't do much harm
@@ -60,8 +62,10 @@ class Group:
                 best = worth, rows, k
         return best[1:]
 
-    def lay(self, w, h, shot):
+    def lay(self, w, h, shot, numbered=False):
+        """The page with everybody on it, see-through where the scene goes. numbered: also who is where, 20 for the one furthest back, 40 for the next"""
         rows, k = self.plan(w, h, shot)
+        who, spot = Image.new("L", (w, h)), 0
         page, ground = Image.new("RGBA", (w, h)), h * (.975 if shot != "thigh" else 1)
         if shot == "thigh":  # the legs run off the page, when there is room for that
             top = max(f["tall"] * FAR ** i + RISE * i for i, r in enumerate(rows) for f in r) * k
@@ -83,7 +87,21 @@ class Group:
                 layer = Image.new("RGBA", (w, h))
                 layer.paste(im, (round(x), round(ground - RISE * i * k - im.height)))
                 page.alpha_composite(layer)
-        return page
+                spot += 1
+                who.paste(20 * spot, (0, 0), layer.getchannel("A").point(lambda v: 255 if v > 127 else 0))
+                f["layer"] = layer
+                f["spot"], f["box"] = spot, (round(x), round(ground - RISE * i * k - im.height), im.width, im.height)
+        return (page, who) if numbered else page
+
+    def order(self):
+        """From the one furthest back to the one in front, after lay."""
+        return sorted(range(len(self.all)), key=lambda i: self.all[i]["spot"])
+
+
+def clean(im):
+    """A picture ready for a group: without leftovers of white between the curls."""
+    im = im.convert("RGBA")
+    return gaps.clean(im) or im
 
 
 def who(j, folder):
