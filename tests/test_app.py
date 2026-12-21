@@ -31,6 +31,7 @@ from PIL import Image, ImageDraw  # noqa: E402
 import animate  # noqa: E402
 import care  # noqa: E402
 import clips  # noqa: E402
+import rename  # noqa: E402
 import renew  # noqa: E402
 import around  # noqa: E402
 import detail  # noqa: E402
@@ -44,6 +45,7 @@ import parts  # noqa: E402
 import rules  # noqa: E402
 import store  # noqa: E402
 import timing  # noqa: E402
+import upgrade  # noqa: E402
 import wall  # noqa: E402
 import wardrobe  # noqa: E402
 import wear  # noqa: E402
@@ -296,6 +298,122 @@ class Content(unittest.TestCase):
                     if f.endswith((".py", ".cs", ".txt", ".json", ".md", ".xaml", ".ps1", ".js")):
                         with open(os.path.join(d, f), encoding="utf8", errors="replace") as h:
                             self.assertIsNone(bad.search(h.read()), os.path.join(d, f))
+
+
+class Older(unittest.TestCase):
+    """Libraries of an older version, and characters that get another name."""
+
+    def setUp(self):
+        self.was, self.dir = store.settings(), tempfile.mkdtemp(dir=TMP.name)
+        self.lib, self.lists = os.path.join(self.dir, "library"), os.path.join(self.dir, "prompts")
+        for f, text in {"characters/01_beach.txt": "--- CHARACTERS ---\nAnna O'Berg, lifeguard | (freckles), red hair, green eyes\nAnna O'Bergman | black hair, blue eyes\n",
+                        "sfw/01_beach.txt": "--- OUTFITS ---\nAnna O'Berg | beach, (smile), standing, white shirt, blue shorts\nAnna O'Bergman | red dress\n", "themes/01_beach.txt": "sunny\n"}.items():
+            p = os.path.join(self.lists, f)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf8") as t:
+                t.write(text)
+        self.old = self.draw("beach/Anna_O_Berg/sfw/Anna_O_Berg_sfw_beach_lifeguard_00001_.png")
+        self.other = self.draw("beach/Anna_O_Bergman/sfw/Anna_O_Bergman_sfw_beach_00001_.png")
+        self.extra = self.draw("beach/Nobody_Known/sfw/Nobody_Known_sfw_beach_00001_.png")
+        self.before = {f: store.read_json(store.own(f), None) for f in ("faces.json", "favourites.json", "clothes.json", "characters.json", "upgrade.json")}
+        store.save_settings(library=self.lib, prompts=self.lists, wallpapers=os.path.join(self.dir, "walls"), libraries=[{"id": "", "name": "Mine", "path": self.lib}])
+        mix._looked = -9.0
+
+    def tearDown(self):
+        store.save_settings(**{k: self.was[k] for k in ("library", "prompts", "wallpapers")}, libraries=self.was.get("libraries") or [])
+        for f, x in self.before.items():
+            p = store.own(f)
+            if x is not None:
+                store.write_json(p, x)
+            elif os.path.exists(p):
+                os.remove(p)
+        p = os.path.join(store.DATA, "upgrade_lists.json")
+        if os.path.exists(p):
+            os.remove(p)
+        mix._looked = -9.0
+
+    def draw(self, rel):
+        p = os.path.join(self.lib, *rel.split("/"))
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        Image.effect_noise((40, 60), 50).convert("RGBA").save(p, dpi=(300, 300))
+        os.utime(p, (1.6e9, 1.6e9))
+        return rel
+
+    def test_an_older_library_is_upgraded_once(self):
+        p = store.sticker_path(self.old)
+        pixels = Image.open(p).tobytes()
+        self.assertGreater(upgrade.lists(), 0)
+        self.assertEqual(upgrade.lists(), 0)
+        mix._looked = -9.0
+        self.assertIn("(freckles:1.1)", mix.data().people["Anna O'Berg"]["look"])
+        self.assertTrue(os.path.isfile(os.path.join(store.DATA, "before_upgrade", "characters", "01_beach.txt")))
+        got = upgrade.library(store.libraries()[0])
+        self.assertEqual((got["written"], got["unknown"], got["failed"]), (2, 1, 0))
+        self.assertIsNone(upgrade.library(store.libraries()[0]))
+        x = store.prompt_of(self.old)
+        self.assertEqual(x["source"], "picture")
+        self.assertIn("(smile:1.1)", x["prompt"])
+        self.assertNotIn("beach", x["prompt"].split(", "))
+        with Image.open(p) as im:
+            self.assertEqual(im.tobytes(), pixels)
+            self.assertAlmostEqual(im.info["dpi"][0], 300, 0)
+        self.assertEqual(int(os.path.getmtime(p)), 1600000000)
+        self.assertEqual(store.prompt_of(self.extra)["source"], "none")
+
+    def test_the_example_library_has_its_prompts(self):
+        root = os.path.join(HOME, "libraries", "Example")
+        for d, _, fs in os.walk(root):
+            for f in fs:
+                with Image.open(os.path.join(d, f)) as im:
+                    words = json.loads(im.info["spacelemon"])["prompt"]
+                got = pick.cut(words)
+                self.assertTrue(got["look"] and got["clothes"] and got["pose"], f)
+                self.assertEqual(words, upgrade.clean(words))
+
+    def test_a_character_gets_another_name(self):
+        store.write_json(store.own("faces.json"), {"anna o berg": self.old, "anna o bergman": self.other})
+        store.write_json(store.own("favourites.json"), {"pictures": [self.old], "people": ["anna o berg"]})
+        store.write_json(store.own("clothes.json"), {"anna o berg|beach": self.old})
+        store.write_json(store.own("characters.json"), {"names": ["Anna O'Berg"], "born": ["Anna O'Berg"]})
+        name, places, made = rename.rename("Anna O Berg", " Bea  Lund ")
+        new = "beach/Bea_Lund/sfw/Bea_Lund_sfw_beach_lifeguard_00001_.png"
+        self.assertEqual((name, places[""]), ("Bea Lund", {self.old: new}))
+        self.assertTrue(os.path.isfile(store.sticker_path(new)))
+        self.assertTrue(os.path.isfile(store.sticker_path(self.other)))
+        self.assertEqual(store.read_json(store.own("faces.json"), {}), {"bea lund": new, "anna o bergman": self.other})
+        self.assertEqual(store.read_json(store.own("favourites.json"), {}), {"pictures": [new], "people": ["bea lund"]})
+        self.assertEqual(store.read_json(store.own("clothes.json"), {}), {"bea lund|beach": new})
+        self.assertEqual(store.read_json(store.own("characters.json"), {}), {"names": ["Bea Lund"], "born": ["Bea Lund"]})
+        mix._looked = -9.0
+        self.assertEqual(set(mix.data().people), {"Bea Lund", "Anna O'Bergman"})
+        self.assertEqual(mix.data().people["Bea Lund"]["job"], "lifeguard")
+        self.assertIn("Bea Lund", mix.data().scenes[("beach", "sfw")])
+        self.assertEqual(store.prompt_of(new)["source"], "list")
+        j = {"library": "", "title": "Anna O Berg", "stem": "Anna_O_Berg_sfw_beach", "old": self.old, "face_of": "made:anna_o_berg.png", "prompt": "red hair"}
+        self.assertTrue(rename.draft(j, "Anna O Berg", name, places, made))
+        self.assertEqual(j, {"library": "", "title": "Bea Lund", "stem": "Bea_Lund_sfw_beach", "old": new, "face_of": "made:bea_lund.png", "prompt": "red hair"})
+        rename.rename("Bea Lund", "BEA Lund")  # only other capitals
+        self.assertIn("BEA_Lund", os.listdir(os.path.join(self.lib, "beach")))
+
+    def test_names_that_are_refused(self):
+        for new in ("", "  ", "123", "Anna O'Bergman", "Nobody Known", "A/B", "Bea, nurse", "Schoolgirl Bea", "Anna O Berg"):
+            with self.assertRaises(store.Problem, msg=new):
+                rename.rename("Anna O Berg", new)
+        with self.assertRaises(store.Problem):
+            rename.rename("Somebody Else", "Bea Lund")
+
+    def test_a_picture_in_use_keeps_everything_as_it_was(self):
+        real = os.rename
+
+        def busy(a, b):
+            if a.endswith("_lifeguard_00001_.png"):
+                raise PermissionError(a)
+            real(a, b)
+        with mock.patch.object(rename.os, "rename", busy), mock.patch.object(rename.time, "sleep"):
+            with self.assertRaises(store.Problem):
+                rename.rename("Anna O Berg", "Bea Lund")
+        self.assertTrue(os.path.isfile(store.sticker_path(self.old)))
+        self.assertIn("Anna O'Berg", mix.data().people)
 
 
 class Models(unittest.TestCase):

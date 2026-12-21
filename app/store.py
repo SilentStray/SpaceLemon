@@ -641,8 +641,11 @@ def prompt_of(rel):
 
 
 def _prompt_of(rel):
+    return prompt_at(sticker_path(rel), rel)
+
+
+def prompt_at(path, rel):
     """The prompt a sticker was made with: from the picture itself when this app made it, otherwise from the lists."""
-    path = sticker_path(rel)
     with Image.open(path) as im:
         raw = im.info.get("spacelemon")
     if raw:

@@ -4,7 +4,7 @@
 --- CHARACTERS ---
 Nefret Amun | (huge breasts:1.2), white hair, single side bun, asymmetrical bangs, yellow eyes, dark skin, eyeliner, curvy
 Kallista Damaris | gigantic breasts, light brown hair, bob cut, streaked hair, green eyes, mole under eye, wide hips
-Valeria Corvina | (breasts), grey hair, hair bun, curly hair, orange eyes, scar on arm, thick thighs
+Valeria Corvina | (breasts:1.1), grey hair, hair bun, curly hair, orange eyes, scar on arm, thick thighs
 Enheda Shulgi | (huge breasts:1.2), orange hair, curly hair, asymmetrical bangs, dark skin, facial mark, curvy
 Livia Octavia | (huge breasts:1.2), light brown hair, updo, sidelocks, grey eyes, pale skin, wide hips
 Xiuling Bai | (huge breasts:1.2), white hair, cornrows, short hair, brown eyes, dark skin, thick thighs
@@ -17,7 +17,7 @@ Silvia Kingsmore | (huge breasts:1.2), light brown hair, braided bun, curly hair
 Lavinia Navarro | (huge breasts:1.2), white hair, side braid, asymmetrical bangs, grey eyes, pale skin, curvy
 Renata Selgate | (huge breasts:1.2), grey hair, hime cut, streaked hair, brown eyes, shoulder tattoo, wide hips
 Helvia Clearwater | gigantic breasts, orange hair, single braid, sidelocks, yellow eyes, freckles, thick thighs
-Fabiola Valentini | (breasts), white hair, low-tied long hair, blunt bangs, blue eyes, glasses, curvy
+Fabiola Valentini | (breasts:1.1), white hair, low-tied long hair, blunt bangs, blue eyes, glasses, curvy
 Pallas Whitford | (huge breasts:1.2), black hair, wavy hair, streaked hair, yellow eyes, tan, wide hips
 Gisela Rookwood | (huge breasts:1.2), brown hair, messy hair, parted bangs, aqua eyes, pale skin, thick thighs
 Terentia Rossi | (huge breasts:1.2), blonde hair, sidecut, medium hair, purple eyes, arm tattoo, curvy
@@ -30,10 +30,10 @@ Galatea Verdi | (huge breasts:1.2), white hair, crown braid, sidelocks, blue eye
 Soline Faraday | (huge breasts:1.2), blonde hair, side ponytail, asymmetrical bangs, pink eyes, tan, wide hips
 Miranda Westgate | (huge breasts:1.2), black hair, ponytail, blunt bangs, brown eyes, pale skin, mole under eye, thick thighs
 Zelda Delarue | gigantic breasts, brown hair, pompadour, long hair, green eyes, tan, curvy
-Lucina Mosshurst | (breasts), red hair, folded ponytail, curly hair, aqua eyes, freckles, wide hips
+Lucina Mosshurst | (breasts:1.1), red hair, folded ponytail, curly hair, aqua eyes, freckles, wide hips
 Corinna Elmshaw | (huge breasts:1.2), red hair, big hair, parted bangs, orange eyes, facial mark, thick thighs
 Glenna Marisco | gigantic breasts, black hair, short hair, parted bangs, orange eyes, arm tattoo, curvy
-Serena Selstone | (breasts), blonde hair, medium hair, blunt bangs, red eyes, tan, wide hips
+Serena Selstone | (breasts:1.1), blonde hair, medium hair, blunt bangs, red eyes, tan, wide hips
 Vibia Rowvale | (huge breasts:1.2), brown hair, undercut, medium hair, red eyes, freckles, thick thighs
 Trevina Navarre | (huge breasts:1.2), light brown hair, curly hair, hair over one eye, brown eyes, mole under eye, curvy
 Lena Drayton | (huge breasts:1.2), black hair, afro, short hair, pink eyes, facial mark, wide hips
@@ -46,7 +46,7 @@ Elvina Heath | (huge breasts:1.2), brown hair, drill hair, sidelocks, orange eye
 Sabina Hazelwood | (huge breasts:1.2), grey hair, bob cut, hair over one eye, purple eyes, dark skin, thick thighs
 Talia Navarin | (huge breasts:1.2), orange hair, flipped hair, parted bangs, brown eyes, leg tattoo, curvy
 Flora Beckett | gigantic breasts, blonde hair, hair slicked back, streaked hair, yellow eyes, dark skin, glasses, wide hips
-Amelia Ironton | (breasts), brown hair, mohawk, short hair, yellow eyes, scar on cheek, thick thighs
+Amelia Ironton | (breasts:1.1), brown hair, mohawk, short hair, yellow eyes, scar on cheek, thick thighs
 Edith Baldwin | (huge breasts:1.2), black hair, diagonal bangs, pink eyes, freckles, curvy
 Olympia Hartdale | (huge breasts:1.2), red hair, pixie cut, hair over one eye, brown eyes, shoulder tattoo, wide hips
 Helena Brackford | (huge breasts:1.2), blonde hair, wavy hair, hair over one eye, yellow eyes, tan, thick thighs

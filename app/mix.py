@@ -56,7 +56,7 @@ WEIGHT = re.compile(r"^\((.+):(\d*\.?\d+)\)$")
 def bare(x):
     """A tag without its influence: (red hair:1.2) -> red hair"""
     x = x.strip()
-    while m := WEIGHT.match(x):
+    while m := WEIGHT.match(x) or re.match(r"^\(([^():]+)\)$", x):
         x = m[1].strip()
     return x
 

@@ -33,10 +33,12 @@ import packs  # noqa: E402
 import parts  # noqa: E402
 import pick
 import pose  # noqa: E402
+import rename as rename_  # noqa: E402
 import renew  # noqa: E402
 import rules  # noqa: E402
 import sheets  # noqa: E402
 import store  # noqa: E402
+import upgrade  # noqa: E402
 import wall  # noqa: E402
 import wardrobe  # noqa: E402
 import wear  # noqa: E402
@@ -107,6 +109,14 @@ async def make_head(f):
         await work(heads.head, f)
     except (store.Problem, OSError, ValueError) as e:
         print("headshot", f, e)
+
+
+async def upgrades():
+    """Older libraries get the new way of keeping prompts, in the background."""
+    try:
+        await work(upgrade.everything, lambda: CLOSING)
+    except Exception as e:  # the app works without it, and the next start tries again
+        print("upgrade", type(e).__name__, e)
 
 
 async def all_heads():
@@ -340,7 +350,10 @@ async def libraries(request):
 @routes.post("/api/libraries")
 async def add_library(request):
     r = await request.json()
-    return web.json_response({"id": await work(store.add_library, r.get("name"), r.get("path") or "", r.get("people") or "")})
+    i = await work(store.add_library, r.get("name"), r.get("path") or "", r.get("people") or "")
+    if r.get("path"):  # a folder that was there already may have older pictures
+        LATER.append(asyncio.create_task(upgrades()))
+    return web.json_response({"id": i})
 
 
 @routes.post("/api/libraries/open")
@@ -414,6 +427,21 @@ async def save_theme(request):
 @routes.get("/api/people")
 async def people(request):
     return web.json_response([{k: p[k] for k in ("name", "theme", "job", "man")} for p in (await work(lambda: store.people_of(store.current()))).values()])
+
+
+@routes.post("/api/people/rename")
+async def rename_person(request):
+    """Another name for a character, in every library."""
+    r = await request.json()
+    old = str(r.get("name") or "")
+    if E.preparing or any(store._plain(str(j.get("title") or "")) == store._plain(old) or j.get("kind") == "wall" for j in E.live()):
+        raise store.Problem(f"Pictures of {old} are being made right now. Change the name when they are ready.")
+    name, places, made = await work(rename_.rename, old, r.get("new"))
+    for j in E.jobs.values():
+        if rename_.draft(j, old, name, places, made):
+            E.keep_note(j)
+    here = places.get(store.current()["id"], {})
+    return web.json_response({"name": name, "moved": [{"f": a, "now": b} for a, b in here.items() if a != b]})
 
 
 # ---------------------------------------------------------------- the prompt editor: the rules of themes and ratings, and how characters look
@@ -1252,7 +1280,11 @@ def watch(pid):
     return lambda: bool(h) and k.WaitForSingleObject(ctypes.c_void_p(h), 0) == 258
 
 
+CLOSING, LATER = False, []
+
+
 async def main():
+    global CLOSING
     store.start_empty()
     global THERE
     if "--for" in sys.argv:
@@ -1269,12 +1301,14 @@ async def main():
     await work(renew.tidy)
     task = asyncio.create_task(E.run())
     quiet = asyncio.create_task(all_heads())
+    LATER.append(asyncio.create_task(upgrades()))
     try:
         while there() and not task.done():
             await asyncio.sleep(1)
         if task.done():
             task.result()
     finally:
+        CLOSING = True
         quiet.cancel()
         E.stop()
 

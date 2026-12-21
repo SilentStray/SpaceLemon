@@ -31,6 +31,7 @@ public class PromptInfo { public string prompt, common, negative_how, negative_o
 public class Person { public string name, theme, job; public bool man; }
 public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
+public class Rated2 { public string name; public List<Moved> moved; }
 public class Rated { public List<Moved> moved; public List<string> left; }
 public class Halted { public int stopped; }
 public class Given { public string folder; public int pictures, people; }
@@ -172,7 +173,7 @@ static class Glyph
         Tell("Generate new version", "Draws this character again with this prompt");
         Tell("Show old", "Hold it down to see the old picture");
         Add("E734", "Add to favourites"); Add("E735", "Remove from favourites");
-        Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from Characters", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
+        Add("E8AC", "Rename character"); Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from Characters", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
         Add("E711", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
         Add("E8B1", "Another", "Random", "Random names", "Pick at random"); Add("E838", "Open folder", "Show folder", "Prompts folder", "Folders"); Add("E713", "Manage libraries"); Add("E710", "Add", "New library", "New sheet", "Add page", "Add detailer", "Create new version");
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");

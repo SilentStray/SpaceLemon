@@ -496,6 +496,30 @@ partial class Studio : Window
             Bar(B("Export", async () => { Toast("Exporting"); var r = await Api.Post<Given>("/api/export-characters", new { files, ratings = on.ToList(), prompts, zip }); d.Close(); Toast($"{Many(r.pictures, "picture")} exported.", "Open folder", () => Api.Do("/api/open-export", new { r.folder })); }, "main"), B("Cancel", () => d.Close())))).ShowDialog();
     }
     /// Pictures in the library get another rating: they move to that folder
+    /// Another name for a character, everywhere
+    void RenameWho(string old)
+    {
+        string v = old; new Dialog("Rename " + old, d =>
+        {
+            var say = T("", "bad"); say.Visibility = Visibility.Collapsed; var box = Box(old, x => v = x, "First and last name", 60);
+            var ok = B("Rename", async () =>
+            {
+                var name = string.Join(" ", v.Split((char[])null, StringSplitOptions.RemoveEmptyEntries)); if (name == "" || name == old) return;
+                try { await Renamed(old, name); d.Close(); } catch (Exception e) when (!(e is NullReferenceException)) { say.Text = e.Message; say.Visibility = Visibility.Visible; }
+            }, "main", "Changes the name everywhere"); ok.IsDefault = true; box.Loaded += (s, e) => { box.Focus(); box.SelectAll(); };
+            return Col(14, Field("New name", box), Soft("The name changes in every library: in the pictures and their files, the drafts, the sheets and the prompt lists. How they look stays the same."), say, Bar(ok, B("Cancel", () => d.Close())));
+        }, 480).ShowDialog();
+    }
+    async Task Renamed(string old, string name, bool undo = false)
+    {
+        var r = await Api.Post<Rated2>("/api/people/rename", new { name = old, @new = name });
+        var to = r.moved.ToDictionary(m => m.f, m => m.now); string at(string f) => f != null && to.TryGetValue(f, out var n) ? n : f;
+        foreach (var f in to.Keys) { prompts.Remove(f); forms.Remove(f); }
+        open = at(open); mVer = at(mVer); if (pick != null) pick = at(pick); var ticked = picked.Select(at).ToList(); picked.Clear(); foreach (var f in ticked) picked.Add(f);
+        if (fName == old) fName = r.name; if (mLabel == old) mLabel = r.name; if (mName == old) mName = r.name; if (mMany.Remove(old)) mMany.Add(r.name);
+        await LoadFolders(); await Task.WhenAll(LoadLib(), LoadSheets(), LoadCollections()); if (Sheet != null) Sheet = Sheets.FirstOrDefault(s => s.id == Sheet.id) ?? Sheet; await Poll(); libCentre = null; Render();
+        Toast($"{old} is now called {r.name}.", undo ? null : "Undo", async () => await Renamed(r.name, old, true));
+    }
     async Task Rate(List<string> files, string rating, bool undo = false)
     {
         var was = files.Select(f => (f, r: Item(f)?.rating)).ToList(); var r = await Api.Post<Rated>("/api/rating", new { files, rating });
@@ -649,7 +673,7 @@ partial class Studio : Window
         return () =>
         {
             var mine = sheet == null ? new List<Job>() : Jobs.Where(j => j.old == f && j.sheet == sheet.id).ToList(); var done = mine.Where(j => j.Done).ToList(); var drafts = mine.Where(j => j.Draft).ToList();
-            return Col(10, Col(2, H2(NameOf(f)), Soft(f.Split('/')[0] + (string.IsNullOrEmpty(it?.rating) ? "" : ", " + Rated(it.rating)))), sheet != null || it == null ? null : Row(Field("Rating of this picture", Pick(Same(Ratings.Contains(it.rating) ? Ratings : Ratings.Concat(new[] { it.rating ?? "" })), it.rating ?? "", v => { if (v != it.rating) Run(() => Rate(new List<string> { f }, v)); }, "Rating of this picture")), Field("Collection", CollectPick(() => new List<string> { f }))), sheet != null || Collections.All(x => !x.files.Contains(f)) ? null : Soft("In: " + string.Join(", ", Collections.Where(x => x.files.Contains(f)).Select(x => x.name))),
+            return Col(10, Col(2, sheet != null || it == null ? (FrameworkElement)H2(NameOf(f)) : Join(H2(NameOf(f)), B("Rename character", () => RenameWho(it.name), "", "Gives this character another name, in all their pictures, outfits and sheets")), Soft(f.Split('/')[0] + (string.IsNullOrEmpty(it?.rating) ? "" : ", " + Rated(it.rating)))), sheet != null || it == null ? null : Row(Field("Rating of this picture", Pick(Same(Ratings.Contains(it.rating) ? Ratings : Ratings.Concat(new[] { it.rating ?? "" })), it.rating ?? "", v => { if (v != it.rating) Run(() => Rate(new List<string> { f }, v)); }, "Rating of this picture")), Field("Collection", CollectPick(() => new List<string> { f }))), sheet != null || Collections.All(x => !x.files.Contains(f)) ? null : Soft("In: " + string.Join(", ", Collections.Where(x => x.files.Contains(f)).Select(x => x.name))),
                 done.Count > 0 ? (object)Compare(done, f, sheet) : new object[] { Look(Full(f), NameOf(f), 270, FilmOf(it)), Bar(sheet != null || it == null ? null : B("Create new version", () => NewVersion(f), "main", "Opens the Create tab with this character, theme, rating and prompt filled in"), sheet != null || it == null ? null : RetryButton(f), sheet == null || it == null ? null : B(T("Open in Create"), () => NewVersion(f, sheet), "", "Opens the Create tab with everything about this character filled in: theme, rating, outfit, face and pose. What you save there takes this place on the sheet"), B("Edit this picture", () => EditFile(f, sheet?.id), "", "Redraw part of it, crop it, or fix it by hand"), it == null ? null : B("Show file", () => Api.Do("/api/show", new { f }), "", "Opens the folder in Windows with this picture selected"), sheet != null ? null : PoseButton(Full(f), NameOf(f)), it == null || sheet != null ? null : B("Animate", () => AnimateThem(new List<string> { f }), "", "Brings this character to life: a short animation that plays in Characters"), !(it?.anim > 0) || sheet != null ? null : B("Remove animation", async () => { if (!Dialog.Sure($"Remove this animation of {it.name}? It moves to Removed pictures, and the picture stays.", "Remove animation")) return; var r = await Api.Post<Kept>("/api/animate/remove", new { f }); await LoadLib(); Render(); string film = f.Substring(0, f.LastIndexOf('.')) + ".webp"; Toast("The animation is removed. The picture stays.", "Undo", async () => { await Api.Do("/api/restore", new { r.kept, f = film }); await LoadLib(); Render(); }); }, "", "Takes the animation away. The picture stays"), !(it?.anim > 0) || sheet != null ? null : B("Export as video", () => ClipDialog(f, null, it.name), "", "The animation as MP4 or GIF, with a colour or a picture as the background"), it == null || sheet != null ? null : B("Make a wallpaper", () => WallFrom(new List<string> { f }), "", "Opens the Wallpaper tab with this character chosen"), it == null || sheet != null ? null : B(it.fav ? "Remove from favourites" : "Add to favourites", () => Love(new List<string> { f }, null, !it.fav), "", "A star for this picture. In Characters, choose Favourites to see only those"), it == null || sheet != null ? null : B("Export character", () => ExportCharacters(Lib.Where(x => x.name == it.name).Select(x => x.f).ToList()), "", "Saves all pictures of this character, a headshot and a text file in a folder or zip file")) },
                 sheet != null ? null : Jobs.Where(j => j.old == f && j.kind != "anim" && j.kind != "wall" && string.IsNullOrEmpty(j.sheet)).Select(Coming),
                 sheet != null ? null : Jobs.Where(j => j.kind == "anim" && j.old == f).Select(j => Col(6, H3("Animation"), AnimCard(j))),
