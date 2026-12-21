@@ -2,11 +2,23 @@
 
 ## Download
 
-Get **SpaceLemon-Studio-1.4.2.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
+Get **SpaceLemon-Studio-1.4.3.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
 
 Do you have an older version? See [Updating](#updating) at the end.
 
-![The Create screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.2/docs/create.png)
+![The Create screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.3/docs/create.png)
+
+## New in 1.4.3
+
+- **One character, more reliably.** Create asks for a single character with more weight, and checks every new drawing. If there is a second person, it draws again by itself, up to three times. If that does not help, the picture says so. The check works best with the model part *Read tags from pictures*.
+- **Choose how many random tags you get** for the pose, actions and special attributes. Tags that work against each other, such as two poses, are left out.
+- **Clearer help:** the first steps in Create match how it works now, and there is a topic about random tags.
+- A drawn figure in place of the question mark at *Choose a character*, and a simpler list of themes.
+- A loose prop beside a character is no longer called a second figure.
+
+Do you have 1.4.2? Press *Update now* in the app, or follow [Updating](#updating). Nothing else has to be downloaded.
+
+Everything below is new since 1.3.1, for those who skipped 1.4.2.
 
 ## Highlights
 
@@ -32,7 +44,7 @@ Do you have an older version? See [Updating](#updating) at the end.
 
 - Draw a character in a place that fits the theme, in one from the list, or in your own words. Choose the light, the weather and how close we are.
 
-![The Scene screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.2/docs/scene.png)
+![The Scene screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.3/docs/scene.png)
 
 ## Outfits and reference pictures
 
@@ -82,10 +94,10 @@ Do you have an older version? See [Updating](#updating) at the end.
 
 1. Close the app. If you changed text files in the `prompts` folder, make a copy of that folder first: files with the same name are replaced.
 2. Unpack the new version over the old one.
-3. Start the app. Coming from 1.3, the drawing engine stays as it is. From an older version, it asks to download a new engine once, about 2.5 GB. Your models, characters, sheets and settings stay.
+3. Start the app. Coming from 1.3 or 1.4, the drawing engine stays as it is. From an older version, it asks to download a new engine once, about 2.5 GB. Your models, characters, sheets and settings stay.
 
 Older pictures get their prompt written into the file once, so they work with the new tags. The drawing itself does not change.
 
 To read tags from pictures, open *Advanced*, *Set up models*, and tick **Read tags from pictures**.
 
-**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.4.2
+**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.4.3
