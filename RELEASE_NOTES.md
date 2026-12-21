@@ -1,69 +1,91 @@
-**⚠️ 18+.** The app is for adults and contains moderate nudity as standard, in the rating *nsfw*. The rating *sfw* has clothed characters.
+**⚠️ 18+.** The app is for adults and contains moderate nudity as standard, in the rating *PG13*. The rating *PG* has clothed characters. These are the app's own names, not film ratings: everything from PG13 up is for adults only.
 
 ## Download
 
-Get **SpaceLemon-Studio-1.3.1.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
+Get **SpaceLemon-Studio-1.4.2.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
 
 Do you have an older version? See [Updating](#updating) at the end.
 
-## Fixed in 1.3.1
-
-- **Men keep a man's face when a picture is finished.** The Face, Eyes and Hands detailers were told to draw a woman, which gave men make-up, lipstick and softer faces. They now get a prompt for a man, with his own beard, stubble, eyebrows and scars.
-- Detailers you added yourself for female body parts are skipped for men.
-
-Did you finish pictures of men with 1.3.0? Make a new version of them to get the right face.
-
-Everything below was new in 1.3.0, which this version replaces.
+![The Create screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.2/docs/create.png)
 
 ## Highlights
 
-- **Male characters**, with their own looks, outfits and poses
-- **Six new themes**, which makes 40
-- **Backgrounds in Create**, and every theme has its own
-- **Find pictures by tag** in the library
-- **Better animations**, and LoRAs for them
+- **Choose tags instead of writing prompts**, for looks, pose, actions and details
+- **Scene**, a new tab that draws your characters in a place
+- **Outfits**, a new tab for clothes that any character can wear
+- **A reference picture** whose outfit or style is followed, and whose tags are filled in for you
+- **Prompts**, an editor for the words behind every theme and rating
+- **Sharper animations** with clear faces, and sequences of up to four movements
+- **Everything keeps its size.** Tiles and buttons no longer jump around
 
 ## Create
 
-- **Men.** Press *New*, then *Man*. There are also 117 ready-made men in 37 themes, each with an outfit of his own; 74 of them have a second one. The list of characters can show women, men or everybody. The outfits for men are written for *sfw*; the other ratings use the same ones.
-- **New themes:** feudal Japan, winter holiday, roaring twenties, Halloween, motorsport and desert nights, with ten women and four men each.
-- **Backgrounds.** Keep a character cut out, or have them drawn in a complete scene: one that fits the theme, one from the list, or your own words. There are 101 backgrounds, and you only see those that belong to the theme.
-- **Portrait or landscape.** Choose the shape, or let it follow the pose.
-- **Fewer characters that are cut off.** If a little is missing, the app draws the missing part onto the picture. If more is missing, it draws the character again with more room.
-- **Retry.** Does the preview look wrong? Stop the drawing and start it again with one click.
-- *Allow cropping* is now on the Create page.
+- **Tags from lists.** *How they look*, *Pose*, *Actions* and *Special attributes* each have a list to choose from, and you can also type. Click a tag again for more influence, right-click for less.
+- **Random buttons** make up a look, or a pose, actions and details that fit the theme and rating. When you choose another rating, tags you had filled in are replaced with ones that fit it.
+- **Characters stay who they are.** A new character needs a name, a hair colour and an eye colour. After the first saved picture, the look can't be changed any more.
+- **Only characters.** Create always draws one character on white and cuts it out. For backgrounds there is now Scene.
+- **Multi** gives many new characters the same look, or spreads the tags over them, such as three hair colours. You can also tick several outfits.
+- **One negative prompt** for everything, in *Advanced*. In Create you can add words to it, or use only your own.
+- **Save all**, and *Retry* on finished pictures.
 
-## Library
+## Scene
 
-- **Find by tags.** Type `red hair, glasses` to see the pictures made with both tags, or `red hair, -glasses` to leave glasses out. Suggestions appear while you type.
-- **Animations play when you point at them,** no longer all at once. A small play sign shows which characters have one.
+- Draw a character in a place that fits the theme, in one from the list, or in your own words. Choose the light, the weather and how close we are.
+
+![The Scene screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.4.2/docs/scene.png)
+
+## Outfits and reference pictures
+
+- **Outfits.** Describe an outfit or let a theme invent one. Save the drawing, and dress any character in it.
+- **Reference picture.** New pictures follow the outfit, or the style and colours, of a picture you choose. The app also reads the picture and fills in its tags. This needs one extra file (467 MB), which is part of the setup.
+
+## Prompts
+
+- See and change which words a theme or rating uses, **how often**, and with how much **impact**. Drag a word between *Always*, *Regularly*, *Normal*, *Rarely* and *Never*. The app shows in how many of 100 pictures it comes up.
+- Make your own themes and ratings, starting from a copy.
+- The ratings are now called **PG**, **PG13**, **R** and **18+**. The folders keep their old names, so your files still work.
+- The optional prompts for R and 18+ can be downloaded from inside the app, after a warning.
+
+## Characters
+
+- The library is now called **Characters**.
+- **Retry** draws a picture again at once, as a new one or in its place. You can also do this for many at once.
+- **Rename** a character everywhere, with undo.
+- Compare pictures side by side, make collections, and bring back pictures you removed.
+- Headshots now also find the face of a small figure beside something tall, such as a staff.
+
+## Edit and wallpapers
+
+- **Magic wand:** mark an area by its colour, then erase, paint or redraw it.
+- **Cleaner hair:** white left between curls and strands is taken away.
+- **Wallpapers from a saved picture:** keep it exactly as it is, and the app draws the scene around it. Existing wallpapers can be made wider or taller.
 
 ## Animations (optional)
 
-- The suggested movement is written from the picture's own prompt: looks, clothes, pose, and what the character holds. It follows the way AniSora was trained.
-- **LoRAs for animations** have their own list in *Advanced*. They must be made for Wan 2.2 I2V 14B. Two files with *high* and *low* in their names are used as one.
-- Florence is no longer needed, which saves a download of more than 3 GB.
-
-## Wallpapers
-
-- Only backgrounds that belong to the theme of your characters are offered.
-- Dark scenes no longer turn green or yellow all over.
+- Choose **Quick**, **High** or **Best**. High and Best draw larger and draw the face again up close.
+- **Sequences** of up to four movements, and new playful ones. One movement can be made again without the others.
+- The timing of hand-drawn anime, and export as **MP4 or GIF**.
 
 ## Also new
 
-- A bar at the bottom shows how busy the processor, memory, graphics card and its memory are.
-- The help in the app and the readme describe everything above.
+- **Queue:** see how long it takes, change the order, pause, or let animations run at night.
+- **Backup** to another drive, an overview of storage, and updates from inside the app.
+- A tidier window with a new font and small transitions. Tiles, buttons and tabs have fixed sizes, and every button stays in its place.
 
 ## Changed
 
-- **LoRAs are only read from the app's own folder,** `engine\ComfyUI\models\loras`. If you used LoRAs from another folder, copy them there.
+- **A new installation starts without characters.** You make your own. The library *Example* has ten to look at, and the more than 2,000 ready-made ones can be switched on in *Manage libraries*. If you already used the app, you keep all of yours.
+- Backgrounds moved from Create to Scene.
+- The page to change a character's look is gone. The look is chosen in Create.
 
 ## Updating
 
 1. Close the app. If you changed text files in the `prompts` folder, make a copy of that folder first: files with the same name are replaced.
 2. Unpack the new version over the old one.
-3. Start the app. It asks to download a new drawing engine once, about 2.5 GB. Your models, library, sheets and settings stay.
+3. Start the app. Coming from 1.3, the drawing engine stays as it is. From an older version, it asks to download a new engine once, about 2.5 GB. Your models, characters, sheets and settings stay.
 
-If you used Florence, you can delete its folder `engine\ComfyUI\models\LLM` to free space.
+Older pictures get their prompt written into the file once, so they work with the new tags. The drawing itself does not change.
 
-**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.2.0...v1.3.1
+To read tags from pictures, open *Advanced*, *Set up models*, and tick **Read tags from pictures**.
+
+**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.4.2

@@ -50,6 +50,16 @@ def where(im):
     page = Image.new("RGBA", small.size, "white")
     page.alpha_composite(small)
     got, sure = find(np.asarray(page.convert("RGB")))
+    if not got:  # a small figure, such as one beside a tall staff: look again from closer by
+        h = im.height // 2
+        near = Image.new("RGBA", im.size, "white")
+        near.alpha_composite(im)
+        near = np.asarray(near.convert("RGB"))
+        tries = [(find(near[y:y + h]), y) for y in (0, im.height // 5, im.height // 2)] if h > 200 else []
+        (got, sure), top = max(tries, key=lambda x: x[0][1] if x[0][0] else -1, default=((None, sure), 0))
+        if got:
+            k = small.width / im.width
+            got = got[0] * k, (got[1] + top) * k, got[2] * k
     if got:
         x, y, side = got
         alpha = np.asarray(small.getchannel("A")) > 100
