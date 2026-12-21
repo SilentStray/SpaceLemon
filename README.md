@@ -79,9 +79,9 @@ The **Prompts** tab is where you tell the app which words to use, how often, and
 
 Every picture is a mix of three things:
 
-- **Looks**: how the character looks, such as hair, eyes and build. No clothes.
-- **Theme**: what they wear and do, such as boots, a cape and casting a spell.
-- **Rating**: how much is shown.
+- **The character**: how somebody looks, such as hair, eyes and build. You choose this in Create.
+- **The theme**: what they wear and do, such as boots, a cape and casting a spell.
+- **The rating**: how much is shown. Themes and ratings are what you change here.
 
 Each word is in one of five columns: **Always**, **Regularly**, **Normal**, **Rarely** or **Never**. Drag a word to another column to change how often it is used. Click it for more impact, right-click for less. The small number shows in how many of 100 pictures a word comes up, and changes at once.
 

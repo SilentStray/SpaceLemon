@@ -483,21 +483,6 @@ async def change_rules(request):
     return web.json_response({"name": name})
 
 
-@routes.get("/api/look")
-async def look_of(request):
-    p = await work(mix.person, request.query.get("name", ""))
-    return web.json_response({k: p[k] for k in ("name", "theme", "job", "look", "man")} | {"locked": await work(pick.locked, p["name"])})
-
-
-@routes.post("/api/look")
-async def save_look(request):
-    r = await request.json()
-    if await work(pick.locked, str(r.get("name") or "")):
-        raise store.Problem("This character has saved pictures, so how they look can't be changed any more. Make a new character for another look.")
-    look, out = await work(mix.save_look, str(r.get("name") or ""), r.get("look"))
-    return web.json_response({"look": look, "out": out})
-
-
 @routes.post("/api/pieces")
 async def pieces(request):
     """A whole prompt in pieces: look, clothes, pose, actions and special."""

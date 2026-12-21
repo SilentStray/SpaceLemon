@@ -339,36 +339,6 @@ def look_of(text):
     return pick.look(text)
 
 
-def save_look(name, text):
-    """Changes how a character looks. Clothes and poses are left out: the theme decides those. -> (the look, what was left out)"""
-    import pick
-    p, look, out = person(name), [], []
-    for x in pick.words(text):
-        (look if pick.sort(x) == "look" else out).append(x)
-    if not look:
-        raise store.Problem("Write how the character looks, such as hair, eyes and build.")
-    if store.YOUNG.search(", ".join(look)):
-        raise store.Problem("These characters are adults only. Take out the word for a child or teenager.")
-    look = ", ".join(dict.fromkeys(look))
-    if store.man(look) != p["man"]:
-        raise store.Problem("This would turn a man into a woman, or the other way round. Make a new character for that." if not p["man"] else "Keep the words adult man and male focus, so the app knows that this is a man.")
-    with lock:
-        d = os.path.join(store.settings()["prompts"], "characters")
-        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if f.lower().endswith(".txt"):
-                q = os.path.join(d, f)
-                with open(q, encoding="utf-8-sig") as t:
-                    lines = t.read().splitlines()
-                for i, x in enumerate(lines):
-                    label, bar, _ = x.partition("|")
-                    if bar and not x.lstrip().startswith("#") and label.strip().lstrip("! ").partition(",")[0].strip() == name:
-                        lines[i] = f"{label.rstrip()} | {look}"
-                        write(q, "\n".join(lines) + "\n")
-                        return look, out
-        _add("characters", p["theme"], f"{name}{', ' + p['job'] if p['job'] else ''} | {look}", "--- CHARACTERS ---", man=p["man"])
-    return look, out
-
-
 def save_theme(theme, prompt):
     d = os.path.join(store.settings()["prompts"], "themes")
     os.makedirs(d, exist_ok=True)

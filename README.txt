@@ -57,7 +57,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
            rating, what is filled in changes to tags that fit it. What is empty stays empty.
          The Prompts tab decides which tags are used, how often (never, rarely, normal, regularly or always) and with how much
          impact: click a tag for more, right-click for less.
-         Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
+         Theme: clothes, actions, poses. Rating: how much is shown.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.
          There is one negative prompt for everything. Edit it in Advanced. Negative, in Create, adds words to it or
          uses only yours, for that picture.

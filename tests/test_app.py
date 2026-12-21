@@ -1473,14 +1473,6 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.new("rating", "R", "sfw"), "nsfw+")
         self.assertIn("nsfw+", store.ratings())
 
-    def test_look_has_no_clothes(self):
-        p = next(x for x in mix.data().people.values() if not x["man"])
-        look, out = mix.save_look(p["name"], "red hair, green eyes, (huge breasts:1.2), glasses, blue coat, sitting, smile")
-        self.assertEqual((look, out), ("red hair, green eyes, (huge breasts:1.2), glasses", ["blue coat", "sitting", "smile"]))
-        self.assertEqual(mix.person(p["name"])["look"], look)
-        with self.assertRaises(store.Problem):
-            mix.save_look(p["name"], "blue coat")
-
 
 if __name__ == "__main__":
     unittest.main()

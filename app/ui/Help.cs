@@ -78,7 +78,6 @@ partial class Studio
             ("Theme and rating together", "When the rating picks a pose, action, view or expression of its own, it takes the place of the one from the theme. A word under Never in one of them is never used, also when the other one has it. How dressed, in a rating, decides how much of the theme's clothing is worn."),
             ("Words that fit together", "The app knows from the prompt lists which words go together and which do not, and prefers combinations that fit. Words you add yourself fit everywhere."),
             ("Make your own", "New theme or New rating starts with a copy of one you have. Women and men have their own words. Changes are saved at once; Undo takes them back, and Start again puts back what came with the app."),
-            ("Looks", "Here you change how a character looks. Clothes and poses are left out, because the theme decides those."),
             ("Outfits stay the same", "The first picture of a character in a theme decides the automatic outfit for the next ones. To see a new one every time, choose \"New outfit every time\" under Options in Create."),
             ("The files", "Your changes are text files in the folder prompts\\rules. You can edit them yourself too.") }),
         ("wear", "Outfits", new[] {

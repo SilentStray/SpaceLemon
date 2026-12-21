@@ -8,38 +8,33 @@ public class RuleTerm { public string text; public int level; public double forc
 public class RuleGroup { public string key, name, tip; public bool on = true; public double rare; public List<RuleTerm> terms; }
 public class RuleSet { public List<RuleGroup> groups; public string prompt; public bool edited, own; }
 public class RuleShares { public Dictionary<string, int> shares; }
-public class LookInfo { public string name, theme, job, look; public bool man, locked; public List<string> @out; }
 
 partial class Studio
 {
     static readonly string[] Often = { "Never", "Rarely", "Normal", "Regularly", "Always" };
     static readonly string[] OftenTip = { "Is never used", "Now and then: in 3 of 100 pictures, or fewer", "In about 1 of 8 pictures", "In about half of the pictures", "In every picture" };
-    string rKind = "theme", rName = "", rGroup = "", rTheme = "", rRating = "sfw", rWho = "", rFind = "", rKey = ""; bool rMan; RuleSet rules; RuleShares shown; LookInfo rLook; RuleList ruleList;
+    string rKind = "theme", rName = "", rGroup = "", rTheme = "", rRating = "sfw", rFind = "", rKey = ""; bool rMan; RuleSet rules; RuleShares shown; RuleList ruleList;
     readonly Dictionary<string, Stack<string>> ruleUndo = new Dictionary<string, Stack<string>>(); Task ruleSaving = Task.CompletedTask; int shareTurn;
     readonly ContentControl ruleBoard = new ContentControl { Focusable = false }, ruleHead = new ContentControl { Focusable = false };
 
-    /// Opens the editor on a theme, rating or character
-    internal void OpenRules(string kind, string name) { rKind = kind; if (kind == "character") rWho = name; else rName = name; rKey = ""; Go("rules"); }
+    /// Opens the editor on a theme or rating
+    internal void OpenRules(string kind, string name) { rKind = kind; rName = name; rKey = ""; Go("rules"); }
 
     async Task<Action> RulesView()
     {
         ruleList = await Api.Get<RuleList>("/api/rules"); var rows = rKind == "rating" ? ruleList.ratings : ruleList.themes;
         if (!Themes.ContainsKey(rTheme)) rTheme = Themes.ContainsKey(mTheme ?? "") ? mTheme : Themes.Keys.FirstOrDefault() ?? ""; if (!Ratings.Contains(rRating)) rRating = Ratings.FirstOrDefault() ?? "sfw";
-        if (rKind != "character" && !rows.Any(x => x.name == rName)) rName = rKind == "rating" ? rRating : rTheme;
-        if (People.All(p => p.name != rWho) || rKind != "character" && People.First(p => p.name == rWho).man != rMan) rWho = (People.FirstOrDefault(p => p.man == rMan && Face(p.name) != "") ?? People.FirstOrDefault(p => p.man == rMan))?.name ?? "";
-        string key = $"{rKind}|{(rKind == "character" ? rWho : rName)}|{rMan}";
+        if (!rows.Any(x => x.name == rName)) rName = rKind == "rating" ? rRating : rTheme;
+        string key = $"{rKind}|{rName}|{rMan}";
         if (key != rKey)
         {
-            rules = null; rLook = null; shown = null; rFind = "";
-            if (rKind == "character") { if (rWho != "") rLook = await Api.Get<LookInfo>("/api/look?name=" + Api.Enc(rWho)); }
-            else { rules = await Api.Get<RuleSet>($"/api/rules/one?kind={rKind}&name={Api.Enc(rName)}&man={(rMan ? 1 : 0)}"); if (rules.groups.All(g => g.key != rGroup) && !(rGroup == "fixed" && rKind == "rating")) rGroup = rKind == "theme" ? "outfits" : "details"; if (rKind == "theme") rTheme = rName; else rRating = rName; }
+            rules = null; shown = null; rFind = "";
+            rules = await Api.Get<RuleSet>($"/api/rules/one?kind={rKind}&name={Api.Enc(rName)}&man={(rMan ? 1 : 0)}"); if (rules.groups.All(g => g.key != rGroup) && !(rGroup == "fixed" && rKind == "rating")) rGroup = rKind == "theme" ? "outfits" : "details"; if (rKind == "theme") rTheme = rName; else rRating = rName;
             rKey = key;
         }
         return () =>
         {
-            FrameworkElement list = rKind == "character" ? (FrameworkElement)Col(10, Chosen(rWho, rLook?.theme ?? "", () => { var n = AskCharacter(rWho); if (n == null) return; rWho = n; rMan = People.First(p => p.name == n).man; Render(); }),
-                    Soft("A character only says how somebody looks: face, hair, body. Clothes, actions and poses come from the theme. How much is shown comes from the rating."), Bar(B("New character", () => { Into("create"); mLabel = "new"; mOutfit = "auto"; mVer = null; mGen = null; Go("create"); }, "plain", "Opens Create, where you invent a new character")))
-                : Col(8, Bar(B("New " + rKind, () => NewRules(null), "plain", $"Makes a {rKind} of your own, starting from one that is here"), B("Duplicate", () => NewRules(rName), "", $"Makes a new {rKind} that starts with the words of {Rated(rName)}"),
+            FrameworkElement list = Col(8, Bar(B("New " + rKind, () => NewRules(null), "plain", $"Makes a {rKind} of your own, starting from one that is here"), B("Duplicate", () => NewRules(rName), "", $"Makes a new {rKind} that starts with the words of {Rated(rName)}"),
                         B("Remove " + rKind, RemoveRules, "", rules?.own == true ? $"Takes {rName} away. Its files go to the folder data\\removed" : $"This {rKind} came with prompt lists, so it can't be removed", rules?.own == true)),
                     rKind != "rating" ? null : Bar(B("Get R and 18+", GetExtra, "plain", "Downloads the optional prompt files for the ratings R and 18+. Adults only")),
                     Col(2, rows.Select(x =>
@@ -47,8 +42,8 @@ partial class Studio
                         string n = x.name; var dot = T(x.edited ? "edited" : "", "soft", 12); dot.VerticalAlignment = VerticalAlignment.Center; DockPanel.SetDock(dot, Dock.Right);
                         var b = B(new DockPanel { Children = { dot, T(Rated(n), n == rName ? "lemon" : "text", 14, n == rName) } }, () => { if (n == rName) return; rName = n; Render(); }, "plain", $"Shows the words of {Rated(n)}" + (x.edited ? ". You changed this one" : "")); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; b.Margin = new Thickness(0); AutomationProperties.SetName(b, Rated(n)); AutomationProperties.SetItemStatus(b, n == rName ? "on" : ""); return (object)b;
                     }).ToArray()));
-            var side = Col(12, H2("Prompts"), Tabs(rKind, k => { if (k == rKind) return; rKind = k; rName = ""; Render(); }, ("theme", "Themes", "What characters wear and do"), ("rating", "Ratings", "How much is shown"), ("character", "Looks", "How a character looks")), list);
-            Put(Keep(side, "rules:" + rKind), 290, rKind == "character" ? LookPage() : RulePage(), null, 0, true); if (shown == null && rKind != "character") Run(Shares);
+            var side = Col(12, H2("Prompts"), Tabs(rKind, k => { if (k == rKind) return; rKind = k; rName = ""; Render(); }, ("theme", "Themes", "What characters wear and do"), ("rating", "Ratings", "How much is shown")), list);
+            Put(Keep(side, "rules:" + rKind), 290, RulePage(), null, 0, true); if (shown == null) Run(Shares);
         };
     }
 
@@ -187,16 +182,6 @@ partial class Studio
         string prompt = rules.prompt; var page = Col(12, Field("In every picture of this rating", Area(prompt, 7, v => prompt = v)), Soft("{prompt} marks the place of the character, the outfit and the pose. The words of the theme follow it."), Soft("The negative prompt is the same for all ratings. You edit it in Advanced."),
             Bar(B("Save shared prompt", async () => { await Api.Do("/api/rules/shared", new { kind = "rating", name = rName, prompt }); foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); rKey = ""; Render(); Toast("Saved. New pictures with this rating use it."); }, "main", "New pictures with this rating use it")));
         page.MaxWidth = 900; page.HorizontalAlignment = HorizontalAlignment.Left; return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = page };
-    }
-
-    // ------------------------------------------------------------ how a character looks
-    FrameworkElement LookPage()
-    {
-        if (rLook == null) return new Border { Padding = new Thickness(18), Child = Soft("There are no characters in this library yet.") };
-        string who = rLook.name; var tags = LookWords(rLook.look); bool man = rLook.man, locked = rLook.locked; var page = Col(12, H2(who), Soft($"From {rLook.theme}" + (string.IsNullOrEmpty(rLook.job) ? "" : ", " + rLook.job)), Field("How they look", TagField("look", "Look", tags, () => { }, () => ("", "", man), "Nothing chosen", locked)),
-            Soft(locked ? "There is a saved picture of this character, so how they look can't be changed any more. That keeps them the same person in every picture. Make a new character for another look." : "Hair, eyes, skin, build and lasting marks. You can change this until the first picture of this character is saved."),
-            Bar(locked ? null : B("Save look", async () => { string miss = LookNeeds(tags); if (miss != "") throw new Problem($"Choose {miss} first."); await Api.Post<LookInfo>("/api/look", new { name = who, look = (man ? "adult man, male focus, " : "adult woman, ") + string.Join(", ", tags) }); foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); rKey = ""; Render(); Toast("Saved. New pictures of this character use it."); }, "main", "New pictures of this character use it"), HelpButton("rules")));
-        page.MaxWidth = 900; page.HorizontalAlignment = HorizontalAlignment.Left; return Scroll(page, 18);
     }
 
     // ------------------------------------------------------------ the small numbers: in how many of 100 pictures a word is
