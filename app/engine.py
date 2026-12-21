@@ -26,6 +26,7 @@ import pick
 import pose
 import mix
 import parts
+import people
 import store
 import timing
 import wall
@@ -47,6 +48,7 @@ TIMES = os.path.join(store.DATA, "times.json")  # how long things took on this c
 USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wear draft": 8, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90}  # seconds on an RTX 5070 Ti; for a second of animation
 TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
 SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
+ALONE = 3         # how often a drawing with more than one person is made again
 LITTLE = .2       # a figure that touches the edge over less than this part of the short side is only a little cut off: the missing strip is drawn
 MOST = 1_900_000  # pixels. On a larger page the model starts to draw people twice
 
@@ -93,7 +95,7 @@ def look_over(path, draft=False):
     sizes = sorted(np.bincount(lab.ravel())[1:], reverse=True)
     big = sum(x > sizes[0] * .25 for x in sizes) if n else 0
     return " ".join(x for x in (f"Runs off the picture at the {' and '.join(sides)}. It gets a straight edge there." if sides else "",
-                                f"There seem to be {big} separate figures in this picture." if big > 1 else "") if x)
+                                f"There are {big} separate parts in this picture." if big > 1 else "") if x)
 
 
 class Engine:
@@ -199,8 +201,8 @@ class Engine:
                                     continue
                                 j["part"] = 0
                                 j["stage"] = step[0] if step else STAGE.get(str(d["node"]), j.get("stage") or "Preparing")
-                                if j["phase"] == "draft" and str(d["node"]) == "13" and (j.get("grow") or j.get("try")):
-                                    j["stage"] = "Cut off a little, adding the rest" if j.get("grow") else f"Cut off, drawing again ({j['try']} of {self.tries(j)})"
+                                if j["phase"] == "draft" and str(d["node"]) == "13" and (j.get("grow") or j.get("try") or j.get("pairs")):
+                                    j["stage"] = "Cut off a little, adding the rest" if j.get("grow") else f"Two people, redrawing ({j['pairs']} of {ALONE})" if j.get("pair") else f"Cut off, drawing again ({j['try']} of {self.tries(j)})"
                                 j["step"] = step[1:] if step else None
                             elif j and e["type"] == "progress":
                                 if not (j["phase"] == "anim" and j.get("step") and not j["step"][0]):  # the first step is many small ones
@@ -387,8 +389,8 @@ class Engine:
                 if drawn:  # the face of a new character: the next steps and versions follow it
                     shutil.copyfile(os.path.join(DRAFTS, j["id"], drawn[0]["filename"]), face.file(j, INPUT))
                 name = files[0]["filename"]
-                if j["phase"] == "draft" and self.may_retry(j):
-                    more, name = await asyncio.get_running_loop().run_in_executor(None, self.settle, j, name)
+                if j["phase"] == "draft" and self.may_check(j):
+                    more, name = await asyncio.get_running_loop().run_in_executor(None, self.settle, j, name, self.may_retry(j))
                     if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid:  # stopped meanwhile
                         continue
                     if more or j.get("onward"):
@@ -405,6 +407,8 @@ class Engine:
                     await asyncio.get_running_loop().run_in_executor(None, self.tidy, os.path.join(DRAFTS, j["id"], name))
                 j["draft" if done == "review" else "file"] = name
                 warn = "" if j.get("kind") in ("wall", "wear") or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
+                if j.get("pair") and not j.get("kind"):
+                    warn = " ".join(x for x in ("There seems to be more than one person.", re.sub(r"There are \d+ separate parts in this picture\.", "", warn).strip()) if x)
                 self.frames.pop(j["id"], None)
                 j.update(status=done, warn=warn, error=None, took=round(time.time() - j["began"]) if j.get("began") else None)
                 self.took(j)
@@ -431,9 +435,14 @@ class Engine:
             print("hair was not cleaned:", e)
 
     @staticmethod
+    def may_check(j):
+        """New drawings of one character on white are looked at before they are finished: is there one person, and does the figure fit?"""
+        return not (j.get("kind") or j["mode"] == "redraw" or j.get("scene"))
+
+    @staticmethod
     def may_retry(j):
         """Only new drawings whose figure can fit: not when running off the picture is allowed, or when the pose itself does."""
-        if j.get("kind") or j["mode"] == "redraw" or j.get("scene") or j.get("crop", store.settings()["crop"]):
+        if not Engine.may_check(j) or j.get("crop", store.settings()["crop"]):
             return False
         return not any(q and not (0 <= q[0] <= 1 and 0 <= q[1] <= 1) for q in (j.get("pose") or {}).get("points") or [])
 
@@ -447,30 +456,36 @@ class Engine:
         return TRIES + (SHAPES if Engine.free(j) else 0)
 
     @staticmethod
-    def settle(j, name):
-        """After a drawing: (is there another step?, the best drawing so far). A figure that is cut off a little gets the missing strip;
-        otherwise, or when that did not help, it is drawn again. The drawing that is used gets the size it was asked for."""
+    def settle(j, name, fits=True):
+        """After a drawing: (is there another step?, the best drawing so far). One with several people is drawn again. A figure that is cut off a little gets the missing strip;
+        otherwise, or when that did not help, it is drawn again. fits: False when running off the picture is allowed. The drawing that is used gets the size it was asked for."""
         folder, grown = os.path.join(DRAFTS, j["id"]), j.pop("grow", None)
         with Image.open(os.path.join(folder, name)) as im:
             im.load()
         if grown:
             im = edit.even(im, INPUT, j["id"])
             im.save(os.path.join(folder, name))
-        sides = cut_sides(im)
+        else:  # the missing strip does not bring anybody else
+            j["pair"] = people.several(im)
+        sides = cut_sides(im) if fits else {}
         cut = sum(sides.values())
         j.setdefault("page", list(im.size))
-        best = j.get("best")
-        if not best or cut < best[0]:
-            best = j["best"] = [round(cut, 4), name, j["page"]]
+        best, score = j.get("best"), round(cut, 4) + 10 * j["pair"]  # one person who is cut off is better than two who are not
+        if not best or score < best[0]:
+            best = j["best"] = [score, name, j["page"]]
+        if j["pair"] and j.get("pairs", 0) < ALONE:
+            j["pairs"] = j.get("pairs", 0) + 1
+            return True, name
         touched = sum(v * (im.width if k in ("top", "bottom") else im.height) for k, v in sides.items()) / min(im.size)
-        if cut and not grown and touched < LITTLE:
+        if cut and not grown and not j["pair"] and touched < LITTLE:
             j["grow"] = edit.extend(im, sides, INPUT, j["id"])
             return True, name
-        if cut and j.get("try", 0) < Engine.tries(j):
+        if cut and not j["pair"] and j.get("try", 0) < Engine.tries(j):
             j["try"] = j.get("try", 0) + 1
             if Engine.free(j) and j["try"] <= SHAPES:
                 j["page"] = list(other_shape(*j["page"], sides))
             return True, name
+        j["pair"] = best[0] >= 10
         path = os.path.join(folder, best[1])
         with Image.open(path) as im:
             small = im.convert("RGB").resize(best[2], Image.LANCZOS) if list(im.size) != best[2] else None
@@ -569,10 +584,10 @@ class Engine:
             pose.put(g, j, INPUT)
             if j["phase"] == "draft":
                 g["13"]["inputs"]["extra_tries"] = 0  # settle() decides what happens to a figure that is cut off
-            if j["phase"] == "draft" and j.get("try"):
-                W, H = larger(*j["page"], max(0, j["try"] - (SHAPES if self.free(j) else 0)))
+            if j["phase"] == "draft" and (j.get("try") or j.get("pairs")):
+                W, H = larger(*j["page"], max(0, j.get("try", 0) - (SHAPES if self.free(j) else 0)))
                 g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
-                g["13"]["inputs"].update(seed=(j["seed"] + j["try"] * 7919) % 2 ** 48)  # the same seed always gives the same tries
+                g["13"]["inputs"].update(seed=(j["seed"] + j.get("try", 0) * 7919 + j.get("pairs", 0) * 104729) % 2 ** 48)  # the same seed always gives the same tries
             if j["phase"] != "draft":
                 wear.put(g, j, INPUT)
                 wardrobe.follow(g, j, INPUT)
@@ -631,9 +646,9 @@ class Engine:
     async def send_now(self, j, phase, again, front=False):
         """again: the next step of the same request, such as another try for a figure that was cut off. It goes before the rest of the queue. front: so does this one, from the start."""
         if not again and phase in ("draft", "full"):
-            for k in ("try", "best", "page", "onward", "grow"):
+            for k in ("try", "best", "page", "onward", "grow", "pairs", "pair"):
                 j.pop(k, None)
-            if phase == "full" and self.may_retry(j):  # the drawing is checked before it is finished
+            if phase == "full" and self.may_check(j):  # the drawing is checked before it is finished
                 j["onward"], phase = True, "draft"
         j["phase"] = phase
         extra = {"preview_method": "taesd" if store.settings()["preview"] else "none"}

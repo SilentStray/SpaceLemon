@@ -748,6 +748,52 @@ class Shapes(unittest.TestCase):
             finally:
                 engine.DRAFTS = old
 
+    def test_one_person_only(self):
+        """Two people: drawn again up to three times, with another seed. One person who is cut off is still better than two."""
+        import engine
+        import people
+        from PIL import Image, ImageDraw
+
+        def drawn(d, n, foot=0):
+            im = Image.new("RGB", (1344, 896), "white")
+            ImageDraw.Draw(im).rectangle((500, 200, 700 + foot, 896 if foot else 700), fill="navy")
+            im.save(os.path.join(d, "a", f"{n}.png"))
+            return f"{n}.png"
+        for fits, seen, feet, steps, best, pair in ((True, [1, 1, 0], [0, 0, 0], [1, 1, 0], "2.png", False), (True, [1, 1, 1, 1], [0] * 4, [1, 1, 1, 0], "0.png", True),
+                                                    (False, [1, 0], [0, 400], [1, 0], "1.png", False), (True, [0], [0], [0], "0.png", False)):
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(engine, "DRAFTS", d), mock.patch.object(people, "several", mock.Mock(side_effect=[bool(x) for x in seen])):
+                os.makedirs(os.path.join(d, "a"))
+                j = {"id": "a", "shape": "landscape"}
+                for n, foot in enumerate(feet):
+                    more, name = engine.Engine.settle(j, drawn(d, n, foot), fits)
+                    self.assertEqual(more, bool(steps[n]), (seen, n))
+                    self.assertEqual(j["page"], [1344, 896])
+                self.assertEqual((name, j["pair"], j.get("pairs", 0), j.get("try", 0)), (best, pair, sum(steps), 0))
+        new = {"mode": "new", "scene": ""}
+        self.assertTrue(engine.Engine.may_check({**new, "crop": True}))
+        for x in ({"mode": "redraw"}, {"scene": "beach"}, {"kind": "wear"}):
+            self.assertFalse(engine.Engine.may_check({**new, **x}))
+
+    def test_people_are_counted(self):
+        import numpy
+        import people
+        import pose
+        import read
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (1344, 896), "white")
+        ImageDraw.Draw(im).rectangle((200, 200, 400, 800), fill="navy")
+        ImageDraw.Draw(im).rectangle((800, 200, 1000, 800), fill="navy")
+        with mock.patch.object(read, "here", lambda: True):
+            for got, two in (({"solo": .95}, False), ({"2girls": .7, "multiple girls": .6}, True), ({"solo": .8, "multiple views": .5}, False), ({}, False)):
+                with mock.patch.object(read, "scores", lambda im: got):
+                    self.assertEqual(people.several(im), two, got)
+            with mock.patch.object(read, "scores", mock.Mock(side_effect=OSError("x"))):
+                self.assertFalse(people.several(im))
+        for sure, two in ((.8, True), (.1, False)):
+            with mock.patch.object(read, "here", lambda: False), mock.patch.object(pose, "READER", __file__), mock.patch.object(pose, "_find", lambda rgb: (numpy.zeros((133, 2)), numpy.full(133, sure))):
+                self.assertEqual(people.several(im), two)
+        self.assertEqual(people._apart(Image.new("RGB", (300, 300), "white")), 0)
+
     def test_a_little_cut_off(self):
         """Only the missing strip is drawn, once; the rest of the picture is not touched."""
         import edit
@@ -888,7 +934,7 @@ class Retry(unittest.TestCase):
             return 200, {"prompt_id": "p2"}
         E.get, E.post = get, post
         E.client = "c"
-        with mock.patch.object(E, "build", lambda j: {}), mock.patch.object(E, "may_retry", lambda j: False), mock.patch.object(engine.parts, "need", lambda: None):
+        with mock.patch.object(E, "build", lambda j: {}), mock.patch.object(E, "may_check", lambda j: False), mock.patch.object(engine.parts, "need", lambda: None):
             asyncio.run(E.restart(j))
         self.assertEqual([c[0] for c in calls], ["/interrupt", "/prompt"])
         self.assertTrue(calls[1][1]["front"])

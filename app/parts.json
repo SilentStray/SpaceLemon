@@ -123,7 +123,7 @@
   "id": "tagger",
   "name": "Read tags from pictures",
   "need": "recommended",
-  "about": "Looks at a reference picture and fills in the tags: hair, eyes, clothes, pose and what the character is doing.",
+  "about": "Looks at a reference picture and fills in the tags: hair, eyes, clothes, pose and what the character is doing. Also spots a second person in a new drawing.",
   "files": [
    {
     "to": "tagger/wd-swinv2-tagger-v3.onnx",
