@@ -21,7 +21,7 @@ partial class Studio
     public static string Span(double s) => s < 50 ? "under a minute" : s < 5400 ? $"{Math.Max(1, Math.Round(s / 60)):0} min" : $"{s / 3600:0.0} h";
 
     // ------------------------------------------------------------ the queue
-    public bool Paused, Notify = true, Updates = true; double until, left0; int savedAt = -1, storiesNow; bool wasBusy; List<StoryNow> storiesWere = new List<StoryNow>();
+    public bool Paused, Notify = true, Updates = true; double until, left0; int savedAt = -1; bool wasBusy;
     /// What the button at the top says
     string Busy1(int n) => Paused ? $"Paused, {n} waiting" : $"Making {n}, {(left0 < 50 ? "1 min" : Span(left0))}";
     IEnumerable<Job> InLine() => Jobs.Concat(Fix).Where(j => j.Live).OrderBy(j => j.place);
@@ -71,15 +71,6 @@ partial class Studio
     {
         Paused = s.paused; until = s.until; left0 = s.left; Notify = s.notify; Updates = s.updates; bool busy = s.jobs.Any(j => j.Live);
         if (wasBusy && !busy) { int ok = s.jobs.Count(j => j.Done || j.Draft), bad = s.jobs.Count(j => j.status == "failed"); Ring("Everything is finished." + (ok > 0 ? $" {Many(ok, "picture or animation", "pictures and animations")} to look at in Create." : "") + (bad > 0 ? $" {bad} did not work." : "")); } wasBusy = busy;
-        foreach (var x in storiesWere.Where(x => s.stories != null && s.stories.All(y => y.id != x.id)))
-        {
-            StoryInfo t; try { t = await Api.Get<StoryInfo>("/api/stories/" + x.id); } catch (Problem) { continue; }
-            if (!string.IsNullOrEmpty(t.error)) { Ring($"{t.title}: {t.error}"); if (View != "story") Toast($"{t.title}: {t.error}", "Show", () => ShowTale(t)); }
-            else if (t.stopped) { }
-            else if (t.newest == "preview" && t.preview != "") { Ring($"The quick preview of {t.title} is ready."); Toast($"The quick preview of {t.title} is ready.", "Play", () => Api.Do($"/api/stories/{t.id}/open", new { play = true, preview = true })); }
-            else if (t.film != "") { Ring($"The film {t.title} is ready."); Toast($"The film {t.title} is ready.", "Play", () => Api.Do($"/api/stories/{t.id}/open", new { play = true })); }
-        }
-        if (s.stories != null) storiesWere = s.stories;
         // pictures that were drawn again from the library are there by themselves
         if (s.saved == null || savedAt < 0) { savedAt = s.saved?.Select(x => x.n).DefaultIfEmpty(0).Max() ?? -1; return; }
         var news = s.saved.Where(x => x.n > savedAt).ToList(); if (news.Count == 0) return; savedAt = news.Max(x => x.n); await Task.WhenAll(LoadLib(), LoadSheets());

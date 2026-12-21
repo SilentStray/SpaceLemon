@@ -14,23 +14,22 @@ import wall
 import wardrobe
 import wear
 
-PAGE = {"": (1216, 896), "landscape": (1344, 896), "portrait": (896, 1344), "film": (1344, 768)}
+PAGE = {"": (1216, 896), "landscape": (1344, 896), "portrait": (896, 1344)}
 DO = (("Side by side", "standing side by side, smile, looking at viewer"), ("Best friends", "friends, arm around another's shoulder, smile, looking at viewer"), ("High five", "high five, smile, looking at another"),
       ("Back to back", "back-to-back, crossed arms, confident, looking at viewer"), ("Rivals", "rivalry, facing another, glaring, clenched hands, looking at another"), ("Holding hands", "holding hands, smile, looking at another"),
       ("Hug", "hug, happy, smile"), ("Couple", "couple, standing close together, holding hands, blush, smile, looking at another"), ("Dancing", "dancing, holding hands, smile, looking at another"),
       ("Having a drink", "sitting, table, holding cup, smile, looking at another"), ("Walking together", "walking, side by side, talking, smile"), ("Taking a selfie", "selfie, v, smile, looking at viewer"))
 AGAINST = "(solo, 1other, 3girls, 3boys, crowd, extra people, split screen, border, multiple views:1.2)"
 HERS, HIS = "(beard, stubble, facial hair, mustache, masculine face, muscular:1.3)", "(breasts, cleavage, makeup, lipstick, long eyelashes, feminine face:1.3)"  # what the other one has, for each half
-CLOTHES = .55  # how strongly the picture of the clothes is followed: a little less than for one character, so the pose stays free
 COUNT = re.compile(r"^(?:solo|1girl|1boy|[2-6]\+?girls|[2-6]\+?boys|multiple (?:girls|boys|views))$", re.I)
 
 
-def person(prompt, theme, rating, mild, name, outfit=None, sure=False):
-    """What is known about one of them, without a pose: look, clothes and whatever is special. outfit: the clothes, when they are decided already; sure: those in the prompt are"""
+def person(prompt, theme, rating, mild, name):
+    """What is known about one of them, without a pose: look, clothes and whatever is special."""
     c, him = pick.cut(prompt, theme, rating), store.man(prompt)
-    worn = outfit or (wardrobe.tags(wardrobe.invent(theme, him, name)) if mild else c["clothes"])
+    worn = wardrobe.tags(wardrobe.invent(theme, him, name)) if mild else c["clothes"]
     look = [x for x in c["look"] if mix.bare(x).lower() not in pick.WHO]
-    return {"man": him, "text": ", ".join(x for x in (", ".join(look), f"({', '.join(mix.bare(x) for x in worn)}:{1.2 if outfit or sure else 1.1})" if worn else "", ", ".join(c["special"])) if x)}
+    return {"man": him, "text": ", ".join(x for x in (", ".join(look), f"({', '.join(mix.bare(x) for x in worn)}:1.1)" if worn else "", ", ".join(c["special"])) if x)}
 
 
 def second(r, rating):
@@ -43,13 +42,13 @@ def second(r, rating):
     p = store.prompt_of(x["f"])
     if not p.get("prompt"):
         raise store.Problem("The prompt of the second character's picture is not known. Choose another picture.")
-    who = person(p["prompt"], x["theme"], x["rating"], not wear.may(x["rating"], rating), x["name"], r.get("worn"))
-    return {"f": x["f"], "name": x["name"], "act": ", ".join(pick.words(r.get("act"))) or DO[0][1], "fixed": bool(r.get("worn")), **who}
+    who = person(p["prompt"], x["theme"], x["rating"], not wear.may(x["rating"], rating), x["name"])
+    return {"f": x["f"], "name": x["name"], "act": ", ".join(pick.words(r.get("act"))) or DO[0][1], **who}
 
 
 def words(prompt, theme, rating, other, scene, light, shot, negative):
     """(prompt of the first, prompt of the second, negative)"""
-    one = person(prompt, theme, rating, False, "", None, other.get("fixed"))
+    one = person(prompt, theme, rating, False, "")
     men = one["man"] + other["man"]
     who = ("(2girls, multiple girls:1.2), adult women, (mature female:1.2)", "1girl, 1boy, adults", "(2boys, multiple boys:1.2), adult men, (mature male:1.2)")[men]
     back = ", ".join(x for x in (scene, wall.LIGHTS.get(light, ""), "scenery, detailed background, beautiful lighting") if x)
@@ -133,14 +132,6 @@ def graph(g, j, folder, extra, detailers):
             out["657"] = {"class_type": "ConditioningCombine", "inputs": {"conditioning_1": ["652", 0], "conditioning_2": ["655", 0]}}
             negative = ["657", 0]
         model = follow("204", "face2", follow("203", "face", ["3", 0], drawing * .85, ["620", 0]), drawing * .85, ["630", 0])
-        for n, k in (("221", False), ("223", True)):  # the clothes, each on their own half
-            if face.ready(j["model"]) and os.path.isfile(wear.file(j, folder, k)):
-                out.setdefault("201", {"class_type": "IPAdapterModelLoader", "inputs": {"ipadapter_file": face.MODEL}})
-                out.setdefault("202", {"class_type": "CLIPVisionLoader", "inputs": {"clip_name": face.READER}})
-                out[n[:2] + str(int(n[2]) - 1)] = {"class_type": "LoadImage", "inputs": {"image": os.path.basename(wear.file(j, folder, k))}}
-                out[n] = {"class_type": "IPAdapterAdvanced", "inputs": {"model": model, "ipadapter": ["201", 0], "image": [n[:2] + str(int(n[2]) - 1), 0], "clip_vision": ["202", 0], "weight": CLOTHES * style.ease(S), "weight_type": "linear",
-                                                                        "combine_embeds": "concat", "start_at": 0.0, "end_at": 1.0, "embeds_scaling": "V only", "attn_mask": ["630" if k else "620", 0]}}
-                model = [n, 0]
         if j["mode"] == "redraw":
             out["60"] = {"class_type": "LoadImage", "inputs": {"image": j["id"] + ".png"}}
             out["61"] = {"class_type": "VAEEncode", "inputs": {"pixels": ["60", 0], "vae": ["3", 2]}}

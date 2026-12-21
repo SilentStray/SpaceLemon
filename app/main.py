@@ -13,7 +13,6 @@ from functools import lru_cache, partial
 APP = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, APP)
 
-import aiohttp  # noqa: E402
 from aiohttp import web  # noqa: E402
 from PIL import Image, ImageOps  # noqa: E402
 
@@ -40,7 +39,6 @@ import renew  # noqa: E402
 import rules  # noqa: E402
 import sheets  # noqa: E402
 import store  # noqa: E402
-import story  # noqa: E402
 import card  # noqa: E402
 import duo  # noqa: E402
 import style  # noqa: E402
@@ -166,8 +164,8 @@ async def state(request):
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"], "tags": s["tags"],
-                              "paused": E.paused, "until": E.until or 0, "left": sum(E.left(j) for j in E.live()), "stories": [{"id": s["id"], "title": s["title"], "stage": s["stage"], "part": s["part"]} for s in story.ALL.values() if s["making"]], "saved": SAVED[-20:],
-                              "jobs": [{**{k: j.get(k) for k in show}, "whole": bool(j.get("whole")), "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "left": E.left(j), "place": E.place(j), "redo": E.may_redo(j), "better": E.may_follow(j), "redoing": (j.get("redo") or {}).get("part", 0), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"]) if not j.get("tale")]})
+                              "paused": E.paused, "until": E.until or 0, "left": sum(E.left(j) for j in E.live()), "saved": SAVED[-20:],
+                              "jobs": [{**{k: j.get(k) for k in show}, "whole": bool(j.get("whole")), "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "left": E.left(j), "place": E.place(j), "redo": E.may_redo(j), "better": E.may_follow(j), "redoing": (j.get("redo") or {}).get("part", 0), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
 
 
 @routes.get("/api/models")
@@ -368,7 +366,7 @@ async def add_library(request):
 
 @routes.post("/api/libraries/open")
 async def open_library(request):
-    if E.live() or E.preparing or any(s["making"] for s in story.ALL.values()):
+    if E.live() or E.preparing:
         raise store.Problem("Pictures are still being made. Open another library when they are ready, or press Stop all.")
     await work(store.open_library, (await request.json()).get("id"))
     return web.json_response({})
@@ -451,8 +449,6 @@ async def rename_person(request):
         if rename_.draft(j, old, name, places, made):
             E.keep_note(j)
     here = places.get(store.current()["id"], {})
-    for a, b in here.items():
-        await work(story.moved, a, b, name)
     return web.json_response({"name": name, "moved": [{"f": a, "now": b} for a, b in here.items() if a != b]})
 
 
@@ -588,7 +584,6 @@ async def set_rating(request):
             left.append(f"{f.split('/')[1].replace('_', ' ') if '/' in f else f} (on {used[0]})")
             continue
         new = await work(store.set_rating, f, r.get("rating"))
-        await work(story.moved, f, new)
         for j in E.jobs.values():
             for k in ("old", "face_of"):
                 if j.get(k) == f:
@@ -756,7 +751,7 @@ async def update_look(request):
 
 @routes.post("/api/update")
 async def update(request):
-    if E.live() or care.NOW["busy"] or parts.NOW["busy"] or any(s["making"] for s in story.ALL.values()):
+    if E.live() or care.NOW["busy"] or parts.NOW["busy"]:
         raise store.Problem("Wait until everything is finished, then update.")
     return web.json_response({"version": await work(renew.update)})
 
@@ -786,7 +781,6 @@ async def undo_overwrite(request):
     await work(store.restore, r["kept"], r["old"])
     await work(sheets.swap_all, r["f"], r["old"])
     await work(store.moved, r["f"], r["old"])
-    await work(story.moved, r["f"], r["old"])
     return web.json_response({"kept": await work(store.remove, r["f"])})
 
 
@@ -854,95 +848,6 @@ async def generate(request):
         return web.json_response({"jobs": await E.generate(await request.json())})
     finally:
         E.preparing -= 1
-
-
-# ---------------------------------------------------------------- stories
-def tale(request):
-    return story.find(request.match_info["id"])
-
-
-@routes.get("/api/stories")
-async def stories(request):
-    return web.json_response({**await work(story.lists), "stories": [story.few(s) for s in await work(story.here)]})
-
-
-@routes.post("/api/stories")
-async def new_story(request):
-    return web.json_response(story.show(await work(story.begin, await request.json()), E))
-
-
-@routes.get("/api/stories/{id}")
-async def one_story(request):
-    return web.json_response(await work(story.show, tale(request), E))
-
-
-@routes.post("/api/stories/{id}")
-async def change_story(request):
-    s, r = tale(request), await request.json()
-    was = list(s["shots"])
-    await work(story.change, r, s)
-    for x in was:
-        if not any(x is y for y in s["shots"]):
-            await story.drop(E, x)
-    return web.json_response(await work(story.show, s, E))
-
-
-@routes.post("/api/stories/{id}/{what:draw|preview|make|stop|move|remove}")
-async def do_story(request):
-    """draw: pictures (shots: which ones, otherwise all that are missing), move: the movement of one shot again"""
-    s, r, what = tale(request), await request.json(), request.match_info["what"]
-    if what in ("draw", "move") and s["making"]:
-        raise store.Problem("This story is being made. Stop it first, then change it.")
-    if what in ("draw", "preview", "make", "move"):
-        if s["library"] != store.current()["id"]:
-            raise store.Problem("This story belongs to another library. Open that library first.")
-        E.preparing += 1
-        try:
-            if what == "draw":
-                await story.draw(E, s, r.get("shots"))
-            elif what in ("make", "preview"):
-                await story.make(E, s, what == "preview")
-            else:
-                await story.move(E, s, next(x for x in s["shots"] if x["id"] in r["shots"]))
-        finally:
-            E.preparing -= 1
-    else:
-        await (story.stop(E, s) if what == "stop" else story.remove(E, s))
-    return web.json_response({} if what == "remove" else await work(story.show, s, E))
-
-
-@routes.post("/api/stories/{id}/open")
-async def open_story(request):
-    """Plays the film or its quick preview, or shows the film in its folder."""
-    r = await request.json()
-    p = tale(request).get("preview" if r.get("preview") else "film") or ""
-    if not os.path.isfile(p):
-        raise store.Problem("The preview is not there any more. Make it again." if r.get("preview") else "The film is not in the Stories folder any more. Make it again.")
-    if r.get("play"):
-        os.startfile(p)
-    else:
-        subprocess.Popen(["explorer", "/select,", p])
-    return web.json_response({})
-
-
-@routes.get("/img/story/{id}/{shot}")
-async def story_picture(request):
-    p = await work(story.picture, tale(request), request.match_info["shot"], E)
-    if not p:
-        return web.Response(status=404)
-    return picture(await work(_thumb, p, os.path.getmtime(p), 480)) if request.query.get("small") else web.FileResponse(p)
-
-
-async def tell():
-    """Stories go on by themselves, step by step."""
-    await work(story.load)
-    while not CLOSING:
-        try:
-            if E.ready:
-                await story.advance(E, asyncio.get_running_loop().run_in_executor)
-        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as e:
-            print("story", type(e).__name__, e)
-        await asyncio.sleep(1)
 
 
 @routes.get("/api/animations")
@@ -1164,7 +1069,6 @@ async def auto_keep(j):
         if how == "replace":
             await work(sheets.swap_all, old, new)
             await work(store.moved, old, new)
-            await work(story.moved, old, new)
             for x in E.jobs.values():  # others that were made from the old one
                 if x.get("old") == old and x.get("kind") != "anim":
                     x["old"] = new
@@ -1468,7 +1372,6 @@ async def main():
     task = asyncio.create_task(E.run())
     quiet = asyncio.create_task(all_heads())
     LATER.append(asyncio.create_task(upgrades()))
-    LATER.append(asyncio.create_task(tell()))
     try:
         while there() and not task.done():
             await asyncio.sleep(1)

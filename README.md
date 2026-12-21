@@ -32,8 +32,6 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Keep it safe.** Back up everything to another drive, and update from inside the app.
 - **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime, clear faces, and playful sequences of up to four movements. Try a quick version first, then have the same movement drawn in high quality. Export as MP4 or GIF.
 
-- **Tell a story.** Make a short anime film of up to 30 seconds with one or two of your characters. Choose a ready-made story or write the shots yourself. On a smaller graphics card the camera glides over the drawn pictures instead.
-
 ![Creating a new picture of a character](docs/create.png)
 
 ## What you need
@@ -41,7 +39,7 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 | | |
 |---|---|
 | Computer | Windows 10 or 11 |
-| Graphics card | NVIDIA GTX 16, RTX 20 or newer, with 8 GB of memory or more. For animations about 16 GB, and for moving drawings in a story 12 GB or more |
+| Graphics card | NVIDIA GTX 16, RTX 20 or newer, with 8 GB of memory or more. About 16 GB for animations |
 | Graphics driver | Version 580 or newer, from [nvidia.com](https://www.nvidia.com/drivers). The app tells you if yours is too old |
 | Free disk space | About 30 GB. Animations need about 40 GB more |
 | Internet | Only to download the parts, the first time |
@@ -92,32 +90,6 @@ For two characters, press **Add a second character** and choose what they do tog
 Open a picture in **Characters** and press **Character card**. You get one page with three views, four expressions, the colours and a short profile. It is always PG.
 
 ![A character card](docs/card.jpg)
-
-## Making a short film
-
-1. Open **Story** and choose one or two characters.
-2. Choose one of the 37 ready-made stories, from *A first date* to *First contact* and *The last slice*, or start empty, and press **Create the story**.
-3. Look through the shots. Change what happens, how close the view is, the camera, the length and the caption.
-4. Press **Draw the pictures**. Is one not right? Press the round arrow under it.
-5. Press **Quick preview** for a small, rough version of the whole film. It is ready much sooner and shows whether the story works.
-6. Press **Make the film**. You can go on working in the other tabs meanwhile, or let it run at night.
-
-![A story, shot by shot](docs/story.jpg)
-
-The film is an MP4 in 1920 x 1080, without sound, in the folder *Stories*.
-
-Everybody wears the same in every shot: the outfit of the picture you chose. Faces that are small in a wide shot are drawn once more from close by, so they stay clear while they move.
-
-What your computer can do decides how the film looks:
-
-| Your computer | The film |
-|---|---|
-| Any graphics card this app runs on | The camera glides over the drawn pictures, with captions and fades, like a moving comic |
-| NVIDIA card with 12 GB, and 32 GB of normal memory | The characters move. Small and medium sizes |
-| 16 GB | Also the large size, with clearer faces |
-| 24 GB | Also the very large size |
-
-For moving characters you also need the animation files: **Advanced**, **Set up models**, *Animations*. The app checks your computer and only offers what fits. On a card with 16 GB, plan about half an hour for a film of 28 seconds, and with 12 GB about an hour. The quick preview takes about five minutes on a 16 GB card.
 
 ## Deciding what the app draws
 

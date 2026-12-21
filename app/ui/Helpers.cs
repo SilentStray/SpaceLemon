@@ -26,7 +26,7 @@ public class Job
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
-public class State { public Dictionary<string, int> tags; public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public List<StoryNow> stories; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
+public class State { public Dictionary<string, int> tags; public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
 public class PromptInfo { public Duo duo; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
 public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
@@ -107,8 +107,6 @@ static class Glyph
         Tell("Discard", "Throws this one away. Your characters stay as they are");
         Tell("Remove background", "Takes away the background in the marked part. Undo brings it back");
         Tell("Redraw", "Redraws only the marked part");
-        Add("E8B2", "Story"); Add("E72C", "Draw this picture again"); Add("E805", "Move this shot again"); Add("E74D", "Remove shot", "Remove story"); Add("E768", "Play the film"); Add("E714", "Play the preview"); Add("E711", "Take out of the story");
-        Tell("Remove story", "Deletes the story and its pictures. Films you made stay in the folder Stories"); Tell("Take out of the story", "The story goes on with one character");
         Add("E8D4", "Character card"); Add("E8F4", "Change outfit"); Add("E8FA", "Add a second character"); Add("E8AB", "Choose somebody else"); Add("E711", "No second character"); Add("E70F", "Change the words"); Add("E74E", "Save card");
         Tell("Undo removal", "Brings back what Remove background or Clean the hair took away");
         Tell("Erase marked", "Makes the marked part transparent. Key: Delete"); Tell("Paint marked", "Fills the marked part with the paint colour");

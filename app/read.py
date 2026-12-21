@@ -43,7 +43,7 @@ def _load():
     return _model
 
 
-def scores(im, sure=SURE):
+def scores(im):
     """{tag: how sure}, only general tags: no names of characters."""
     im = im.convert("RGBA")
     side = max(im.size)
@@ -55,7 +55,7 @@ def scores(im, sure=SURE):
         n = way.shape[1]
         a = np.asarray(page.convert("RGB").resize((n, n), Image.BICUBIC), np.float32)[..., ::-1][None]
         got = model.run(None, {way.name: np.ascontiguousarray(a)})[0][0]
-    return {n.replace("_", " "): float(s) for (n, kind), s in zip(names, got) if kind == 0 and s >= sure and re.search(r"[a-z]{2}", n)}
+    return {n.replace("_", " "): float(s) for (n, kind), s in zip(names, got) if kind == 0 and s >= SURE and re.search(r"[a-z]{2}", n)}
 
 
 def _too_much(rating):

@@ -6,7 +6,6 @@ import time
 import zipfile
 
 import store
-import story
 
 
 def size_of(top):
@@ -244,19 +243,13 @@ def _work(fn):
         NOW["busy"] = False
 
 
-def _others():
-    """What is not in a library: its name in the backup, and where it is."""
-    return ("wallpapers", store.settings()["wallpapers"]), ("stories", story.FOLDER), ("films", story.TO)
-
-
 def backup(to):
     """Copies what is new or changed. Nothing in the backup is deleted, so a picture that was removed here stays there."""
     def run():
         place = _place(to)
         todo = [x for name, path in _libraries() for x in _pairs(path, os.path.join(place, "libraries", name))]
-        for name, path in _others():
-            if os.path.isdir(path):
-                todo += _pairs(path, os.path.join(place, name))
+        if os.path.isdir(store.settings()["wallpapers"]):
+            todo += _pairs(store.settings()["wallpapers"], os.path.join(place, "wallpapers"))
         todo = [(p, q) for p, q in todo if not _same(p, q)]
         os.makedirs(os.path.join(place, "libraries"), exist_ok=True)
         _copy_all(todo, place)
@@ -275,7 +268,7 @@ def _missing(to):
     """What is in the backup but not here."""
     have = dict(_libraries())
     tops = [(os.path.join(to, "libraries", n), have.get(n) or os.path.join(store.HOME, "libraries", n)) for n in os.listdir(os.path.join(to, "libraries"))]
-    return [(p, q) for a, b in [*tops, *((os.path.join(to, name), path) for name, path in _others())] for p, q in _pairs(a, b) if not os.path.exists(q)]
+    return [(p, q) for a, b in [*tops, (os.path.join(to, "wallpapers"), store.settings()["wallpapers"])] for p, q in _pairs(a, b) if not os.path.exists(q)]
 
 
 def look(to):
@@ -319,7 +312,6 @@ def bring_back(to, small=False):
             _unpack(os.path.join(place, z[0]), place)
         todo = _missing(place)
         _copy_all(todo, store.HOME)
-        story.LOADED.clear()  # stories that came back are read
         return f"{len(todo)} files are back." + (" Close the app and start it again to use the settings." if small and z else "")
     _work(run)
 
@@ -358,7 +350,6 @@ def storage():
     rows = [_row("library", "Libraries", "Your pictures and animations, in all libraries", [x["path"] for x in store.libraries()]),
             _row("models", "Models", "What draws and animates. Advanced has a button to add more", [_models()]),
             _row("wallpapers", "Wallpapers", "The wallpapers you saved", [s["wallpapers"]]),
-            _row("stories", "Stories", "Your stories with their drawings, and the finished films", [story.FOLDER, story.TO]),
             _row("exports", "Exported files", "Copies you made for other programs. You can delete them in Windows", [store.EXPORTS, os.path.join(home, "Exported characters")]),
             _row("drafts", "New pictures in Create", "What you did not save yet. Save or discard it in Create", [os.path.join(d, "drafts")]),
             _row("strips", "Animation previews", "The app makes them again when an animation plays", [os.path.join(d, "strips")], "Clear"),

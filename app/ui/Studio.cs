@@ -139,7 +139,7 @@ partial class Studio : Window
     }
     void Leave(object o, System.ComponentModel.CancelEventArgs e)
     {
-        string why = fetching >= 0 ? "Model files are still on their way. They stop when you close the app, and continue where they stopped when you press Download again." : storiesNow > 0 ? "A story is being made. The work stops when you close the app. What is ready stays, so you can go on later." : Jobs.Any(j => j.Live) ? "Pictures are still being made. They stop when you close the app." : editor?.Unsaved == true ? "Your changes in the Edit screen are not saved." : detailers?.Dirty == true ? "Your changes to the detailer are not saved." : null;
+        string why = fetching >= 0 ? "Model files are still on their way. They stop when you close the app, and continue where they stopped when you press Download again." : Jobs.Any(j => j.Live) ? "Pictures are still being made. They stop when you close the app." : editor?.Unsaved == true ? "Your changes in the Edit screen are not saved." : detailers?.Dirty == true ? "Your changes to the detailer are not saved." : null;
         if (why != null && !Dialog.Sure(why, "Close anyway")) e.Cancel = true;
     }
 
@@ -233,7 +233,7 @@ partial class Studio : Window
         try
         {
             if (View == "edit") { Put(null, 0, editor.Centre, editor.Side, 390); editor.Draw(); Arrive(); return; }
-            Action show = View == "sheets" ? await SheetsView() : View == "library" ? await LibraryView() : View == "detailers" ? await detailers.View() : View == "wall" ? await WallView() : View == "story" ? await StoryView() : View == "wear" ? await WearView() : View == "rules" ? await RulesView() : View == "setup" ? await SetupView() : View == "advanced" ? await AdvancedView() : await CreateView();
+            Action show = View == "sheets" ? await SheetsView() : View == "library" ? await LibraryView() : View == "detailers" ? await detailers.View() : View == "wall" ? await WallView() : View == "wear" ? await WearView() : View == "rules" ? await RulesView() : View == "setup" ? await SetupView() : View == "advanced" ? await AdvancedView() : await CreateView();
             if (mine == turn) { show(); Arrive(); }
         }
         catch (Problem e) { if (mine == turn) Put(null, 0, new Border { Padding = new Thickness(18), Child = T(e.Message, "bad") }, null, 0); }
@@ -249,12 +249,12 @@ partial class Studio : Window
         bool changed = Ready != s.ready; Ready = s.ready; Preview = s.preview; Review = s.review; Crop = s.crop; Play = s.play; FaceLevel = s.face ?? "normal"; SameClothes = s.clothes; if (s.tags != null) RandomTags = s.tags; Jobs = s.jobs.Where(j => j.kind != "edit").ToList(); Fix = s.jobs.Where(j => j.kind == "edit").ToList();
         string sig = string.Join(",", Jobs.Select(j => j.id + (j.Live ? "live" : j.status) + j.seed + "." + j.rev)) + Preview;
         foreach (var (k, v) in new[] { ("review", Review), ("preview", Preview) }) switches[k].IsChecked = v;
-        storiesNow = s.stories?.Count ?? 0; Paused = s.paused; left0 = s.left; until = s.until; fetching = s.fetch; int n = s.jobs.Count(j => j.Live); engineStopped = s.engine == "Stopped";
-        engineButton.Content = engineStopped ? "Restart engine" : fetching >= 0 ? $"Files: {fetching}%" : n > 0 ? Busy1(n) : storiesNow > 0 ? Paused ? "Paused" : "Making a story" : s.ready ? "Ready" : s.engine; engineButton.Foreground = Brush(Paused && n > 0 ? "lemon" : s.ready ? "good" : s.engine == "Starting" ? "text" : "bad");
+        Paused = s.paused; left0 = s.left; until = s.until; fetching = s.fetch; int n = s.jobs.Count(j => j.Live); engineStopped = s.engine == "Stopped";
+        engineButton.Content = engineStopped ? "Restart engine" : fetching >= 0 ? $"Files: {fetching}%" : n > 0 ? Busy1(n) : s.ready ? "Ready" : s.engine; engineButton.Foreground = Brush(Paused && n > 0 ? "lemon" : s.ready ? "good" : s.engine == "Starting" ? "text" : "bad");
         foreach (var a in live.ToList()) a();
         if (!Started) { lastJobs = sig; return; }
         if (View == "edit") editor.Update();
-        if (sig != lastJobs || changed) { lastJobs = sig; DrawNav(); if ((View == "create" || View == "scene") && !changed) DrawJobs(); else if (View == "wall" && !changed) DrawWalls(); else if (View == "wear" && !changed) DrawWear(); else if (View != "edit" && View != "story" && View != "rules" && View != "detailers" && View != "advanced" && View != "setup") want = true; }
+        if (sig != lastJobs || changed) { lastJobs = sig; DrawNav(); if ((View == "create" || View == "scene") && !changed) DrawJobs(); else if (View == "wall" && !changed) DrawWalls(); else if (View == "wear" && !changed) DrawWear(); else if (View != "edit" && View != "rules" && View != "detailers" && View != "advanced" && View != "setup") want = true; }
         await AfterPoll(s);
         if (want && !Busy) Render();
     }
