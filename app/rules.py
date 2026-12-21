@@ -1,8 +1,9 @@
 """The rules of themes and ratings: which words may be used in a prompt, and how often.
 
 A character says how somebody looks. A theme says what they wear and do. A rating says how much is shown.
-Every word of a theme or rating is in a group (tops, shoes, poses ...) and has a frequency: never, rarely, normal, regularly or always.
-A group has one too: how often it is used at all, and how many of its words are picked then. Words under always do not need to be picked.
+Every word of a theme or rating is in a group (tops, shoes, poses ...) and has a frequency: never, rarely, normal, regularly or always,
+and an impact: how strongly it works in the picture, as in (red boots:1.2). How many words of a group are used follows from the words
+themselves: a group with only rare words is seldom there. A character has one pair of shoes and one pose, so such words take turns.
 
 Rules that nobody edited are worked out from the prompt lists, so new lists count at once. Edited ones are text files in prompts/rules."""
 import os
@@ -20,7 +21,10 @@ import wear
 
 LEVELS = ("never", "rarely", "normal", "regularly", "always")
 WEIGHT = (0, 1, 3, 9, 0)
-CHANCE = (0, .15, .45, .75, 1)  # of a whole group
+SHARE = (0, .03, .12, .45, 1)  # in which part of the pictures a word is meant to be. Rarely can be less in a group with many rare words
+FULL = .8  # when the words of a group for one word add up to this, there is always one
+CAPS = {"extras": 4, "colours": 3, "props": 2, "world": 3, "details": 12, "clothes": 2}  # the most words at a time; the other groups have one
+CHANCE = (0, .15, .45, .75, 1)  # only for files of an older version, where a group had a frequency too
 NEVER, RARELY, NORMAL, REGULARLY, ALWAYS = range(5)
 DRESS = ("fully dressed", "partly dressed", "underwear only", "shoes and accessories only", "nothing")
 GROUPS = {
@@ -105,23 +109,76 @@ def table(rating, man):
     return _tables[k]
 
 
-def _frequency(counts, rows, least=1):
-    """{word: how often} -> {word: frequency}"""
-    counts = {k: n for k, n in counts.items() if n >= least}
-    mean = sum(counts.values()) / max(1, len(counts))
-    return {k: ALWAYS if rows >= 8 and n >= rows * .95 else REGULARLY if n >= mean * 2.5 else RARELY if n <= mean * .4 else NORMAL for k, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))}
+def _heavy(x):
+    """(red boots:1.2) -> ("red boots", 1.2)"""
+    m = re.fullmatch(r"\(([^():]+):(\d*\.?\d+)\)", x.strip())
+    return (m[1].strip(), float(m[2])) if m else (x.strip(), 1.0)
 
 
-def _group(per_row, least=1, most=9):
-    """The words of one group in every outfit -> the group"""
-    n = sorted(len(x) for x in per_row if x) or [0]
-    share = sum(bool(x) for x in per_row) / max(1, len(per_row))
-    terms = _frequency(Counter(w for x in per_row for w in dict.fromkeys(x)), len(per_row), least)
-    if most == 1:  # one at a time: then nothing is always there
-        terms = {k: min(v, REGULARLY) for k, v in terms.items()}
-    low, high = n[len(n) // 4], n[len(n) * 3 // 4]
-    free = sum(v not in (NEVER, ALWAYS) for v in terms.values())
-    return {"often": ALWAYS if share >= .9 else REGULARLY if share >= .6 else NORMAL if share >= .28 else RARELY, "min": max(1, min(low, most, free)), "max": max(1, min(high, most, free)), "terms": terms}
+def weigh(x, v):
+    return x if abs(v - 1) < .001 or not v else f"({x}:{v:g})"
+
+
+def cap(kind, key):
+    return 2 if (kind, key) == ("rating", "poses") else CAPS.get(key, 1)
+
+
+def _empty():
+    return {"on": True, "rare": SHARE[RARELY], "terms": {}, "force": {}}
+
+
+def _levels(parts, amount):
+    """{word: how often it is used compared with the others}, and how many of them there are in a picture -> (frequencies, what rarely is here)"""
+    total = sum(parts.values()) or 1
+    want = {x: min(1, amount * n / total) for x, n in parts.items()}
+    if sure := {x: ALWAYS for x, p in want.items() if p >= .85}:
+        terms, rare = _levels({x: n for x, n in parts.items() if x not in sure}, max(0, amount - sum(want[x] for x in sure)))
+        return {x: sure.get(x) or terms[x] for x in parts}, rare
+    a, b = (SHARE[RARELY] * SHARE[NORMAL]) ** .5, (SHARE[NORMAL] * SHARE[REGULARLY]) ** .5
+    terms = {x: RARELY if p < a else NORMAL if p < b else REGULARLY for x, p in want.items()}
+    # the steps are coarse: words close to the next one move, as long as the number of words in a picture gets closer to what it was
+    here = lambda t: sum(SHARE[v] for v in t.values())
+    for up in (1, -1):
+        while True:
+            can = {x: want[x] / SHARE[v] for x, v in terms.items() if RARELY <= v + up <= REGULARLY}
+            if not can:
+                break
+            far = max(can.values()) if up > 0 else min(can.values())
+            now = {**terms, **{x: terms[x] + up for x, r in can.items() if abs(r - far) < 1e-9}}
+            if abs(here(now) - amount) >= abs(here(terms) - amount) or (here(terms) - amount) * up > 0:
+                break
+            terms = now
+    few = sum(v == RARELY for v in terms.values())
+    rest = (amount - sum(SHARE[v] for v in terms.values() if v != RARELY)) / few if few else SHARE[RARELY]
+    return terms, round(min(SHARE[RARELY], max(.001, rest)), 4)
+
+
+def _group(per_row, least=1, most=1, amount=None):
+    """The words of one group in every outfit -> the group. amount: how many words there are; otherwise counted."""
+    seen = [[_heavy(w) for w in dict.fromkeys(x)] for x in per_row]
+    counts, force = Counter(w for x in seen for w, _ in x), {}
+    for w, v in {w: Counter(v for x in seen for y, v in x if y == w).most_common(1)[0][0] for w in {w for x in seen for w, v in x if v != 1}}.items():
+        if v != 1:
+            force[w] = v
+    counts = {k: n for k, n in sorted(counts.items(), key=lambda x: (-x[1], x[0])) if n >= least}
+    always = {k for k, n in counts.items() if most > 1 and len(seen) >= 8 and n >= len(seen) * .95}
+    if amount is None:
+        amount = sum(min(most, sum(w not in always for w, _ in x)) for x in seen) / max(1, len(seen))
+    terms, rare = _levels({k: n for k, n in counts.items() if k not in always}, amount)
+    return {"on": True, "rare": rare, "terms": {k: ALWAYS if k in always else terms[k] for k in counts}, "force": {k: v for k, v in force.items() if k in counts}}
+
+
+def _older(kind, key, g):
+    """A group of a file from before: it had a frequency of its own, and a number of words at a time."""
+    often, low, high = g.pop("often", NORMAL), g.pop("min", 1), g.pop("max", 1)
+    free = {x: WEIGHT[v] for x, v in g["terms"].items() if v not in (NEVER, ALWAYS)}
+    if key != "dress":
+        one = cap(kind, key) == 1
+        amount = 1 if key in ("tops", "bottoms") else CHANCE[often or NORMAL] * (1 if one else min(cap(kind, key), (low + high) / 2))
+        terms, rare = _levels(free, min(amount, len(free)))
+        g["terms"], g["rare"] = {x: terms.get(x, v) for x, v in g["terms"].items()}, rare
+    g["on"] = often != NEVER
+    return g
 
 
 def _sort(words, *kinds):
@@ -153,24 +210,24 @@ def _from_lists(kind, name, man):
         rows = rows if len(rows) > 3 else more
         common = {w for w, at in table("sfw", man).at.items() if len({every[i].theme for i in at}) > 2}  # these belong to the rating
         worn, stand = [_clothes(r) for r in rows], [_sort(r.stance) for r in more]
-        out = {k: _group([w[k] for w in worn], most=1 if k in ("outfits", "tops", "bottoms", "shoes") else 4) for k in ("outfits", "tops", "bottoms", "shoes", "extras")}
+        out = {k: _group([w[k] for w in worn], most=cap(kind, k), amount=1 if k in ("tops", "bottoms") else None) for k in ("outfits", "tops", "bottoms", "shoes", "extras")}
         dyes = [[m[1].lower() for x in r.worn if (m := invent.DYED.match(x))] for r in rows]
-        for k in ("tops", "bottoms"):  # when there is no whole outfit, there is a top and a bottom
-            out[k]["often"] = ALWAYS
-        out.update(roles=_group([[x for x in r.role if not wear.BARE.match(x) and not _look(x)] for r in rows], most=1), faces=_group([r.face for r in more], most=1), actions=_group([r.does for r in rows], most=1),
-                   poses=_group([x[0] for x in stand], most=1), arms=_group([x[1] for x in stand], most=1), views=_group([x[2] for x in stand], most=1),
+        out.update(roles=_group([[x for x in r.role if not wear.BARE.match(x) and not _look(x)] for r in rows]), faces=_group([r.face for r in more]), actions=_group([r.does for r in rows]),
+                   poses=_group([x[0] for x in stand]), arms=_group([x[1] for x in stand]), views=_group([x[2] for x in stand]),
                    props=_group([[x for x in r.rest if same(x) not in common and not _look(x)] for r in rows if r.who], most=2),
-                   colours={"often": ALWAYS, "min": 1, "max": 3, "terms": {k: REGULARLY if v == ALWAYS else v for k, v in _frequency(Counter(x for r in dyes for x in r) or dict.fromkeys(("black", "white", "brown", "blue", "red"), 1), len(rows)).items()}})
+                   colours=_group(dyes if any(dyes) else [["black", "white", "brown", "blue", "red"]], most=3, amount=2))
+        out["colours"]["terms"] = {k: min(v, REGULARLY) for k, v in out["colours"]["terms"].items()}
         return out
     rows = table(name, man).rows
     if name == "sfw" or not rows:
         most = [[x for x in r.rest if len({every[i].theme for i in table("sfw", man).at.get(same(x), ())}) > 2 and not _look(x)] for r in every]
-        none = {"often": NORMAL, "min": 1, "max": 1, "terms": {}}
-        return {"dress": {"often": ALWAYS, "min": 1, "max": 1, "terms": {**dict.fromkeys(DRESS, NEVER), DRESS[0]: ALWAYS}}, "details": _group(most, 2, 2), **{k: dict(none, terms={}) for k in ("clothes", "actions", "poses", "arms", "views", "faces")}}
+        return {"dress": {**_empty(), "terms": {**dict.fromkeys(DRESS, NEVER), DRESS[0]: ALWAYS}}, "details": _group(most, 2, 2), **{k: _empty() for k in ("clothes", "actions", "poses", "arms", "views", "faces")}}
     mild, stand, least = table("sfw", man).at, [_sort(r.stance) for r in rows], 3 if len(rows) > 99 else 1
     per = Counter(same(x) for r in rows for x in r.worn)
     own = {x for x, n in per.items() if n >= least and n / len(rows) > 3 * len(mild.get(x, ())) / max(1, len(every))}
-    return {"dress": {"often": ALWAYS, "min": 1, "max": 1, "terms": {**dict.fromkeys(DRESS, NEVER), **_frequency(Counter(r.level for r in rows), len(rows))}},
+    ways = Counter(r.level for r in rows)
+    mean = len(rows) / len(ways)
+    return {"dress": {**_empty(), "terms": {**dict.fromkeys(DRESS, NEVER), **{k: ALWAYS if len(rows) >= 8 and n >= len(rows) * .95 else REGULARLY if n >= mean * 2.5 else RARELY if n <= mean * .4 else NORMAL for k, n in ways.items()}}},
             "details": _group([[x for x in (*r.role, *r.rest) if not _look(x) and (x in r.rest or same(x) not in mild)] for r in rows], least, 12),
             "clothes": _group([[same(x) for x in r.worn if same(x) in own] for r in rows], least, 2),
             "actions": _group([[x for x in r.does if same(x) not in mild] for r in rows], least, 1), "poses": _group([x[0] for x in stand], least, 2),
@@ -184,12 +241,12 @@ def _path(kind, name, man):
 
 @lru_cache(maxsize=400)
 def _file(path, stamp):
-    out, at = {}, None
+    out, at, kind = {}, None, os.path.basename(path).partition(" ")[0]
     with open(path, encoding="utf-8-sig") as f:
         for line in f.read().splitlines():
             m = HEAD.fullmatch(line)
             if m:
-                at = out.setdefault(m[1].lower(), {"often": NORMAL, "min": 1, "max": 1, "terms": {}})
+                at = out.setdefault(m[1].lower(), _empty())
             elif at is not None and not line.lstrip().startswith("#"):
                 key, _, rest = line.partition(":")
                 key = key.strip().lower()
@@ -198,16 +255,24 @@ def _file(path, stamp):
                     at["min"], at["max"] = min(n), max(n)
                 elif key == "how often" and rest.strip().lower() in LEVELS:
                     at["often"] = LEVELS.index(rest.strip().lower())
+                elif key == "in use":
+                    at["on"] = rest.strip().lower() != "no"
+                elif key == "rarely means":
+                    n = re.search(r"\d*\.?\d+", rest)
+                    at["rare"] = round(min(SHARE[RARELY], max(.001, float(n[0]) / 100)), 4) if n else SHARE[RARELY]
                 elif key in LEVELS:
-                    at["terms"].update({x: LEVELS.index(key) for x in mix.tags(rest)})
-    return out
+                    for x, v in map(_heavy, mix.tags(rest)):
+                        at["terms"][x] = LEVELS.index(key)
+                        if v != 1:
+                            at["force"][x] = v
+    return {k: _older(kind, k, g) if "often" in g or "min" in g else g for k, g in out.items()}
 
 
 _made = {}
 
 
 def rules(kind, name, man=False):
-    """{group: {min, max, terms: {word: frequency}}}. Not to be changed by the one who asks."""
+    """{group: {on, rare, terms: {word: frequency}, force: {word: impact}}}. Not to be changed by the one who asks."""
     p = _path(kind, name, man)
     if os.path.isfile(p):
         got = _file(p, os.path.getmtime(p))
@@ -220,9 +285,11 @@ def rules(kind, name, man=False):
         if k not in _made:
             _made[k] = _from_lists(*k)
         got = _made[k]
-    out = {k: got.get(k) or {"often": NORMAL, "min": 1, "max": 1, "terms": {}} for k, _, _ in GROUPS[kind]}
+    out = {k: got.get(k) or _empty() for k, _, _ in GROUPS[kind]}
     if kind == "theme":  # the words of the theme are the ones that are always there
-        out["world"] = {**out["world"], "terms": {**{x: v for x, v in out["world"]["terms"].items() if v != ALWAYS}, **dict.fromkeys(mix.tags(mix.data().themes.get(name, "")), ALWAYS)}}
+        own = dict(map(_heavy, mix.tags(mix.data().themes.get(name, ""))))
+        out["world"] = {**out["world"], "terms": {**{x: v for x, v in out["world"]["terms"].items() if v != ALWAYS}, **dict.fromkeys(own, ALWAYS)},
+                        "force": {**{x: v for x, v in out["world"]["force"].items() if x not in own}, **{x: v for x, v in own.items() if v != 1}}}
     return out
 
 
@@ -250,17 +317,20 @@ def clean(kind, groups):
     out = {}
     for k, _, _ in GROUPS[kind]:
         g = (groups or {}).get(k) or {}
-        lo, hi = (max(1, min(20, int(g.get(x) or 1))) for x in ("min", "max"))
-        terms = {}
+        terms, force, given = {}, {}, g.get("force") or {}
         for x, v in (g.get("terms") or {}).items():
-            for w in words(x):
-                if k != "dress" or w in DRESS:
+            for w, much in map(_heavy, words(x)):
+                if w and (k != "dress" or w in DRESS):
                     terms[w] = max(0, min(4, int(v)))
+                    much = round(max(.1, min(2, float(given.get(x) or much))), 2)
+                    force.pop(w, None)
+                    if much != 1 and k != "dress":
+                        force[w] = much
         if k == "dress":
             terms = {x: terms.get(x, NEVER) for x in DRESS}
             if not any(terms.values()):
                 raise store.Problem("At least one way to be dressed has to be possible.")
-        out[k] = {"often": ALWAYS if k == "dress" else max(0, min(4, int(g.get("often", NORMAL)))), "min": min(lo, hi), "max": max(lo, hi), "terms": terms}
+        out[k] = {"on": k == "dress" or bool(g.get("on", True)), "rare": round(max(.001, min(SHARE[RARELY], float(g.get("rare") or SHARE[RARELY]))), 4), "terms": terms, "force": force}
     return out
 
 
@@ -269,21 +339,27 @@ def save(kind, name, man, groups):
     now = clean(kind, groups)
     with mix.lock:
         if kind == "theme":
-            world = [x for x, v in now["world"]["terms"].items() if v == ALWAYS]
+            world = [weigh(x, now["world"]["force"].get(x, 1)) for x, v in now["world"]["terms"].items() if v == ALWAYS]
             if world != mix.tags(mix.data().themes.get(name, "")):
                 mix.save_theme(name, ", ".join(world))
-            now["world"]["terms"] = {x: v for x, v in now["world"]["terms"].items() if v != ALWAYS}
+            now["world"] = _loose(now["world"])
         _write(kind, name, man, now)
+
+
+def _loose(g):
+    """Without the words that are always there: those are in the file of the theme."""
+    terms = {x: v for x, v in g["terms"].items() if v != ALWAYS}
+    return {**g, "terms": terms, "force": {x: v for x, v in g["force"].items() if x in terms}}
 
 
 def _write(kind, name, man, groups):
     p = _path(kind, name, man)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    lines = [f"# The rules of the {kind} {name}, for {'men' if man else 'women'}. The editor in the app writes this file.", "# How often: how often the group is used. How many: how many of its words are picked then, next to those under always."]
+    lines = [f"# The rules of the {kind} {name}, for {'men' if man else 'women'}. The editor in the app writes this file.", "# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out."]
     for k, g in groups.items():
-        lines += ["", f"--- {k.upper()} ---", f"how often: {LEVELS[g['often']]}", f"how many: {g['min']} to {g['max']}"]
+        lines += ["", f"--- {k.upper()} ---", f"in use: {'yes' if g['on'] else 'no'}", f"rarely means: {g['rare'] * 100:.2f}%"]
         for i in range(4, -1, -1):
-            row = [x for x, v in g["terms"].items() if v == i]
+            row = [weigh(x, g["force"].get(x, 1)) for x, v in g["terms"].items() if v == i]
             if row:
                 lines.append(f"{LEVELS[i]}: {', '.join(row)}")
     mix.write(p, "\n".join(lines) + "\n")
@@ -339,7 +415,7 @@ def new(kind, name, like):
         os.makedirs(os.path.join(store.settings()["prompts"], name))
         save_shared(name, both)
     for man in (False, True):
-        _write(kind, name, man, {k: g if k != "world" else {**g, "terms": {x: v for x, v in g["terms"].items() if v != ALWAYS}} for k, g in rules(kind, like, man).items()})
+        _write(kind, name, man, {k: g if k != "world" else _loose(g) for k, g in rules(kind, like, man).items()})
     return name
 
 
@@ -376,8 +452,11 @@ def fit(scene, theme, rating, man):
     out = [x for x in mix.tags(scene) if same(x) not in no]
     have = {same(x) for x in out}
     for s, kind, name in zip(sets, ("theme", "rating"), (theme, rating)):
-        if os.path.isfile(_path(kind, name, man)):  # worked out from the lists: then the lists are right as they are
-            out += [x for k, g in s.items() if k not in ("dress", "world", "colours") for x, v in g["terms"].items() if v == ALWAYS and same(x) not in have]
+        if os.path.isfile(_path(kind, name, man)):
+            much = {same(x): v for g in s.values() for x, v in g["force"].items()}
+            out = [weigh(x, much.get(same(x), 1)) if _heavy(x)[1] == 1 else x for x in out]
+            # without a file the rules come from the lists, and the lists are right as they are
+            out += [weigh(x, g["force"].get(x, 1)) for k, g in s.items() if g["on"] and k not in ("dress", "world", "colours") for x, v in g["terms"].items() if v == ALWAYS and same(x) not in have]
     return ", ".join(dict.fromkeys(out))
 
 
@@ -387,15 +466,34 @@ class Draw:
         self.table, self.have = table(rating if table(rating, man).rows else "sfw", man), []
         self.no = {same(x) for s in (self.theme, self.rating) for k, g in s.items() if k != "dress" for x, v in g["terms"].items() if v == NEVER}
 
-    def pick(self, g, most=None, want=None, keep=True):
-        """Words of one group: all that are always there, and some of the others."""
-        if not g["often"]:
+        self.force = {same(x): v for s in (self.theme, self.rating) for g in s.values() for x, v in g["force"].items()}
+
+    def heavy(self, x):
+        return weigh(x, self.force.get(same(x), 1))
+
+    @staticmethod
+    def part(g, ok):
+        """How many of these words belong in one picture, going by their frequencies."""
+        return sum((g["rare"] if v == RARELY else SHARE[v]) for v in ok.values() if v != ALWAYS)
+
+    def likely(self, g):
+        """How likely it is that this group is used."""
+        terms = {x: v for x, v in g["terms"].items() if v}
+        return 0 if not g["on"] or not terms else 1 if ALWAYS in terms.values() else min(1, self.part(g, terms))
+
+    def pick(self, g, most=1, need=False, want=None, keep=True):
+        """Words of one group: all that are always there, and as many of the others as their frequencies say. need: at least one, if there is any."""
+        if not g["on"]:
             return []
-        ok = {x: v for x, v in g["terms"].items() if v and (same(x) not in self.no) and (not want or want(x))}
-        out = [x for x, v in ok.items() if v == ALWAYS]
-        n, left = self.r.randint(g["min"], max(g["min"], g["max"])) if self.r.random() < CHANCE[g["often"]] else 0, [x for x, v in ok.items() if v != ALWAYS]
-        if most is not None:
-            n = min(n, most)
+        r, ok = self.r, {x: v for x, v in g["terms"].items() if v and (same(x) not in self.no) and (not want or want(x))}
+        out, left = [x for x, v in ok.items() if v == ALWAYS], [x for x, v in ok.items() if v != ALWAYS]
+        total = self.part(g, ok)
+        odds_of = lambda x: g["rare"] if ok[x] == RARELY else SHARE[ok[x]]
+        if most == 1:
+            n = 0 if out else int(need or total >= FULL or r.random() < total)
+        else:
+            n = min(most, sum(r.random() < odds_of(x) * min(1, most / max(total, .001)) for x in left))
+            n = max(n, int(need and not out))
         self.have += map(same, out) if keep else ()
         while n > 0 and left:
             odds = []
@@ -404,8 +502,8 @@ class Draw:
                 for y in self.have:
                     fit = self.table.fit(k, y)
                     w *= fit * fit if fit < 1 else fit
-                odds.append(WEIGHT[ok[x]] * min(2.5, max(1e-4, w)))
-            x = self.r.choices(left, odds)[0]
+                odds.append(odds_of(x) * min(2.5, max(1e-4, w)))
+            x = r.choices(left, odds)[0]
             left.remove(x)
             out.append(x)
             if keep:
@@ -413,54 +511,56 @@ class Draw:
             n -= 1
         return out
 
-    def either(self, k, **more):
-        return self.pick(self.rating[k], **more) or self.pick(self.theme[k], **more)
+    def either(self, k):
+        return self.pick(self.rating[k], cap("rating", k)) or self.pick(self.theme[k])
+
+    def dressed(self):
+        """One of the ways to be dressed."""
+        ways = {x: v for x, v in self.rating["dress"]["terms"].items() if v and x in DRESS}
+        sure = [x for x, v in ways.items() if v == ALWAYS]
+        return sure[0] if sure else self.r.choices(list(ways), [WEIGHT[v] for v in ways.values()])[0] if ways else DRESS[0]
 
     def make(self):
         r, t, g = self.r, self.theme, self.rating
-        level = (self.pick(g["dress"], keep=False) or [DRESS[0]])[0]
-        if level not in DRESS:
-            level = DRESS[0]
+        level = self.dressed()
         self.have.append("~" + level)
         out = {"roles": self.pick(t["roles"])}
         bare = lambda x: bool(wear.BARE.match(x))
         details = []
         if level == DRESS[4]:
-            naked = {**g["details"], "often": ALWAYS, "min": 1, "max": 1}
-            details = self.pick(naked, want=bare)
+            details = self.pick({**g["details"], "on": True}, need=True, want=bare)
         out["poses"], out["views"], out["faces"] = self.either("poses"), self.either("views"), self.either("faces")
         busy = any(invent.BUSY.match(x) for x in out["poses"])
-        out["actions"] = self.either("actions", most=0 if busy else None)
+        out["actions"] = [] if busy else self.either("actions")
         out["arms"] = [] if out["actions"] else self.either("arms")
-        details += self.pick(g["details"], want=lambda x: not bare(x))
+        details += self.pick(g["details"], CAPS["details"], want=lambda x: not bare(x))
         out["details"] = details
-        out["props"], out["world"] = self.pick(t["props"]), self.pick(t["world"], want=lambda x: t["world"]["terms"][x] != ALWAYS)
+        out["props"], out["world"] = self.pick(t["props"], CAPS["props"]), self.pick(t["world"], CAPS["world"], want=lambda x: t["world"]["terms"][x] != ALWAYS)
         # ---- clothes
-        own = self.pick(g["clothes"])
+        own = self.pick(g["clothes"], CAPS["clothes"])
         mine = {invent._slot(x) for x in own}
         worn = []
-        one = lambda group: self.pick(group, most=0 if ALWAYS in group["terms"].values() else 1)  # a piece that is always worn leaves no room for another
         if level in DRESS[:2]:
-            some = lambda k: t[k]["often"] and any(t[k]["terms"].values())
-            whole = some("outfits") and (r.random() < CHANCE[t["outfits"]["often"]] or ALWAYS in t["outfits"]["terms"].values() or not some("tops") and not some("bottoms"))
+            some = lambda k: t[k]["on"] and any(t[k]["terms"].values())
+            whole = some("outfits") and (r.random() < self.likely(t["outfits"]) or not some("tops") and not some("bottoms"))
             if "full" in mine or "under" in mine and level == DRESS[1]:
                 pass
             elif whole and not mine & {"top", "bottom"}:
-                worn = one({**t["outfits"], "often": ALWAYS})
+                worn = self.pick(t["outfits"], need=True)
             else:
                 need = [k for k, s in (("tops", "top"), ("bottoms", "bottom")) if s not in mine]
                 if level == DRESS[1] and len(need) == 2:
                     need = [r.choice(need)]
-                worn = [x for k in need for x in one(t[k])]
+                worn = [x for k in need for x in self.pick(t[k], need=True)]
         elif level == DRESS[2] and "under" not in mine:
-            worn = self.pick({**t["outfits"], "often": ALWAYS}, most=1, want=lambda x: invent._slot(x) == "under")
+            worn = self.pick({**t["outfits"], "on": True}, need=True, want=lambda x: invent._slot(x) == "under")
         if level not in DRESS[:2]:
             own = [x for x in own if invent._slot(x) not in ("full", "top", "bottom", *(() if level == DRESS[2] else ("under",)))]
         if level != DRESS[4]:
-            worn += ([] if "feet" in mine else one(t["shoes"])) + self.pick(t["extras"])
+            worn += ([] if "feet" in mine else self.pick(t["shoes"])) + self.pick(t["extras"], CAPS["extras"])
         worn = [x for x in dict.fromkeys([*worn, *own])]
         # ---- colours: a few that go through the whole outfit
-        dyes = self.pick(t["colours"], keep=False)
+        dyes = self.pick(t["colours"], CAPS["colours"], need=True, keep=False)
         out["dress"], out["colours"] = [level], dyes
         out["clothes"] = [f"{r.choice(dyes)} {x}" if dyes and wear.PLAIN.match(x) and not wear.TONE.search(x) else x for x in worn]
         return out
@@ -471,11 +571,12 @@ ORDER = ("roles", "faces", "actions", "poses", "arms", "views", "props", "detail
 
 def make(theme, rating, seed, man=False):
     """(whose role it is, the outfit). The same seed gives the same outfit, as long as the rules stay the same."""
-    got = Draw(theme, rating, seed, man).make()
+    d = Draw(theme, rating, seed, man)
+    got = d.make()
     role = got["roles"][:1]
-    d = mix.data()
-    who = next((r.who for r in table("sfw", man).rows if role and r.theme == theme and r.role == role and r.who in d.people), "")
-    return who, ", ".join(dict.fromkeys(x for k in ORDER for x in got[k]))
+    people = mix.data().people
+    who = next((r.who for r in table("sfw", man).rows if role and r.theme == theme and [_heavy(x)[0] for x in r.role] == role and r.who in people), "")
+    return who, ", ".join(dict.fromkeys(d.heavy(x) for k in ORDER for x in got[k]))
 
 
 def shares(theme, rating, man, n=100):
@@ -501,5 +602,5 @@ def listing():
 def look(kind, name, man):
     _check(kind, name)
     got, both = rules(kind, name, man), shared(name) if kind == "rating" else ""
-    return {"groups": [{"key": k, "name": n, "tip": tip, "often": got[k]["often"], "min": got[k]["min"], "max": got[k]["max"], "terms": [{"text": x, "level": v} for x, v in got[k]["terms"].items()]} for k, n, tip in GROUPS[kind]],
+    return {"groups": [{"key": k, "name": n, "tip": tip, "on": got[k]["on"], "rare": got[k]["rare"], "terms": [{"text": x, "level": v, "force": got[k]["force"].get(x, 1)} for x, v in got[k]["terms"].items()]} for k, n, tip in GROUPS[kind]],
             "prompt": both, "edited": os.path.isfile(_path(kind, name, man)), "own": may_remove(kind, name)}

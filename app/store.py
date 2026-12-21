@@ -650,7 +650,7 @@ def prompt_at(path, rel):
         raw = im.info.get("spacelemon")
     if raw:
         try:
-            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "borrowed")}}
+            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed")}}
         except ValueError:
             pass
     m = FILE.match(os.path.splitext(os.path.basename(path))[0])

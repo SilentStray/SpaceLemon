@@ -908,6 +908,43 @@ class Retry(unittest.TestCase):
         self.assertFalse(may({"status": "working", "phase": "edit", "kind": "edit"}))
 
 
+class ReadingTags(unittest.TestCase):
+    GOT = {"1girl": .99, "solo": .98, "red hair": .9, "brown hair": .4, "long hair": .9, "green eyes": .8, "dress": .9, "blue dress": .8, "boots": .7, "sitting": .8, "smile": .9, "holding book": .7,
+           "simple background": .9, "outdoors": .5, "english text": .8, "medium breasts": .5, "large breasts": .6, "owl": .7, "leaf": .4, "bow (weapon)": .9, "holding": .9, "brown footwear": .8}
+
+    def test_pieces(self):
+        """Each tag goes to its own piece, with one hair colour, and nothing about the page or the file."""
+        import read
+        got = read.sorted_out(self.GOT, "sfw")
+        self.assertEqual(got["look"], ["red hair", "long hair", "green eyes", "large breasts"])
+        self.assertEqual(got["clothes"], ["blue dress", "boots"])
+        self.assertEqual(set(got["pose"]), {"sitting", "smile"})
+        self.assertEqual(got["actions"], ["holding book"])
+        self.assertIn("owl", got["special"])
+        self.assertIn(r"bow \(weapon\)", sum(got.values(), []))
+        for x in ("solo", "outdoors", "english text", "leaf", "simple background"):
+            self.assertNotIn(x, sum(got.values(), []))
+
+    def test_adults_only(self):
+        import read
+        import store
+        with self.assertRaises(store.Problem):
+            read.sorted_out({**self.GOT, "child": .5})
+
+    def test_rating(self):
+        """A picture that shows more than the chosen rating only gives the words that fit it."""
+        import read
+        self.assertNotIn("nude", sum(read.sorted_out({"nude": .9, "red hair": .9}, "sfw").values(), []))
+
+    def test_without_the_model(self):
+        import read
+        old, read.FILES = read.FILES, ["nowhere.onnx"]
+        try:
+            self.assertIsNone(read.tags("x.png"))
+        finally:
+            read.FILES = old
+
+
 class Backgrounds(unittest.TestCase):
     P, C, N = "red hair, coat, boots", "1girl, solo, adult woman, (white background, simple background:1.2), {prompt}, masterpiece", "scenery, blurry"
 
@@ -921,8 +958,28 @@ class Backgrounds(unittest.TestCase):
         self.assertNotIn("white background", full)
         self.assertNotIn("scenery,", neg)
         self.assertEqual(wall.behind(self.P, self.C, self.N, ""), store.final_prompt(self.P, self.C, self.N))
+        near, _ = wall.behind(self.P, self.C, self.N, "beach", "night", "upper")
+        self.assertIn("upper body", near)
+        self.assertIn("moonlight", near)
+        self.assertNotIn("full body", near)
         with self.assertRaises(store.Problem):
             wall.behind(self.P, self.C, self.N, "teenager in a park")
+
+    def test_create_is_one_character_on_white(self):
+        """Whatever the words say: no other people, no place, always solo on a white page."""
+        import wall
+        full, _ = wall.behind("red hair, 1boy, (2girls, coat:1.2), outdoors, city background, (blue sky:1.1), boots", "1girl, adult woman, {prompt}, masterpiece, detailed background", self.N, "")
+        tags = full.split(", ")
+        self.assertIn("solo", tags)
+        self.assertIn("(white background, simple background:1.2)", full)
+        self.assertEqual(full.count("white background"), 1)
+        self.assertIn("(coat:1.2)", full)
+        for x in ("1boy", "2girls", "outdoors", "city background", "blue sky", "detailed background"):
+            self.assertNotIn(x, full)
+        his, neg = wall.behind("adult man, male focus, black hair, coat, multiple boys", self.C, self.N, "")
+        self.assertTrue("1boy" in his and "solo" in his and "white background" in his and "multiple boys" in neg)
+        self.assertNotIn("multiple boys", his)
+        self.assertIn("white background", wall.behind("red hair, coat", "", "", "")[0])
 
     def test_saved_whole_and_never_cropped(self):
         import engine
@@ -1300,21 +1357,46 @@ class Rules(unittest.TestCase):
 
     def test_frequencies(self):
         levels = {"silver crown": 4, "moon brooch": 3, "star brooch": 1, "sun brooch": 0}
-        self.change("theme", "fantasy", extras=lambda g: g.update(often=4, min=1, max=1, terms=dict(levels)))
+        self.change("theme", "fantasy", extras=lambda g: g.update(terms=dict(levels), rare=.03, force={"moon brooch": 1.3}))
         rows = self.words(200)
         n = {x: sum(x in r for r in rows) for x in levels}
         self.assertEqual((n["silver crown"], n["sun brooch"]), (200, 0))
         self.assertGreater(n["moon brooch"], 4 * n["star brooch"])
-        self.assertGreater(n["star brooch"], 3)
+        self.assertGreater(n["star brooch"], 0)
+        self.assertTrue(70 < n["moon brooch"] < 115, n)  # regularly: in about half of the pictures
+        self.assertIn("(moon brooch:1.3)", ", ".join(rules.make("fantasy", "sfw", i)[1] for i in range(20)))
         self.assertEqual(rules.shares("fantasy", "sfw", False)["silver crown"], 100)
 
     def test_group_that_is_never_used(self):
-        self.change("theme", "fantasy", shoes=lambda g: g.update(often=0))
+        self.change("theme", "fantasy", shoes=lambda g: g.update(on=False))
         shoes = set(rules.rules("theme", "fantasy")["shoes"]["terms"])
         self.assertFalse([r for r in self.words() if shoes & set(r)])
 
+    def test_a_few_rare_words_are_rare(self):
+        self.change("theme", "fantasy", outfits=lambda g: g.update(terms={"star gown": 1, "moon gown": 1}, rare=.03, force={}), props=lambda g: g.update(terms={"tiny lantern": 2}, force={}))
+        rows = self.words(300)
+        self.assertLess(sum(bool({"star gown", "moon gown"} & set(r)) for r in rows), 45)
+        self.assertTrue(15 < sum("tiny lantern" in r for r in rows) < 65)
+
+    def test_rules_of_an_older_version(self):
+        def write(kind, name, text):
+            p = rules._path(kind, name, False)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf8") as f:
+                f.write(text)
+        write("theme", "fantasy", "--- SHOES ---\nhow often: always\nhow many: 1 to 1\nregularly: boots\nrarely: sandals\nnever: heels\n\n--- OUTFITS ---\nhow often: rarely\nhow many: 1 to 1\nnormal: gown, (robe:1.2)\n\n--- PROPS ---\nhow often: never\nhow many: 1 to 2\nnormal: moss\n")
+        got = rules.rules("theme", "fantasy")
+        self.assertEqual((got["shoes"]["on"], got["props"]["on"], got["shoes"]["terms"]["heels"]), (True, False, 0))
+        self.assertGreater(got["shoes"]["terms"]["boots"], got["shoes"]["terms"]["sandals"])
+        self.assertEqual(got["outfits"]["force"], {"robe": 1.2})
+        d = rules.Draw("fantasy", "sfw", 1, False)
+        self.assertGreater(d.likely(got["shoes"]), .8)
+        self.assertLess(d.likely(got["outfits"]), .3)
+        rules.save("theme", "fantasy", False, copy.deepcopy(got))
+        self.assertEqual(rules.rules("theme", "fantasy"), got)
+
     def test_rating_goes_before_theme(self):
-        self.change("rating", "sfw", poses=lambda g: g.update(often=4, terms={"standing": 4}), dress=lambda g: g.update(terms={"shoes and accessories only": 4}))
+        self.change("rating", "sfw", poses=lambda g: g.update(terms={"standing": 4}), dress=lambda g: g.update(terms={"shoes and accessories only": 4}))
         tops = {k for g in ("tops", "bottoms", "outfits") for k in rules.rules("theme", "fantasy")[g]["terms"]}
         for r in self.words():
             self.assertIn("standing", r)

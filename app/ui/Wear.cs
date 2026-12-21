@@ -2,7 +2,8 @@
 using System; using System.Collections.Generic; using System.IO; using System.Linq; using System.Threading.Tasks; using System.Windows; using System.Windows.Automation; using System.Windows.Controls; using static U;
 
 public class Garment { public string id, name, words; public double t; }
-public class RefPick { public string id, use = "clothes", strength = "normal", words = ""; }
+public class RefPick { public string id, use = "clothes", strength = "normal", words = "", f = ""; }
+public class RefTags { public bool ready, man; public List<string> look, clothes, pose, actions, special; }
 
 partial class Studio
 {
@@ -47,7 +48,7 @@ partial class Studio
             foreach (var y in rows)
             {
                 var x = y; var name = T(x.name, "text", 14, true); name.ToolTip = x.words;
-                old.Children.Add(card(name, Look(GarmentUrl(x.id), x.name), Bar(B("Use in Create", () => { gWear = x.id; mSuits.Clear(); mSuits.Add(x.id); Go("create"); Toast($"Choose a character, and they wear {x.name}."); }, "main", "Opens Create with this outfit chosen"), B("Change", () => ChangeGarment(x), "", "Another name, or other words"),
+                old.Children.Add(card(name, Look(GarmentUrl(x.id), x.name), Bar(B("Use in Create", () => { Into("create"); gWear = x.id; mSuits.Clear(); mSuits.Add(x.id); Go("create"); Toast($"Choose a character, and they wear {x.name}."); }, "main", "Opens Create with this outfit chosen"), B("Change", () => ChangeGarment(x), "", "Another name, or other words"),
                     B("Remove outfit", async () => { if (!Dialog.Sure($"Remove {x.name}? Pictures you made with them stay.", "Remove")) return; await Api.Do("/api/wardrobe/remove", new { x.id }); await LoadGarments(); DrawWear(); Toast("The outfit is removed."); }, "", "Moves it to the folder data\\removed. Nothing is deleted for good"))));
             }
         }
@@ -89,25 +90,43 @@ partial class Studio
         return Field("Outfits", Col(8, Framed(w, 190), how, Bar(B("Make an outfit", () => Go("wear"), "", "Opens the Outfits tab"))), "Tick the outfits to use. With nothing ticked, outfits are automatic.");
     }
     /// A picture whose clothes or style the next pictures follow
+    /// What the picture shows goes into the form. Without questions where nothing was chosen; what the person chose is only replaced on a yes
+    async Task ReadReference(RefPick pic, Action draw, bool again)
+    {
+        RefTags got; reading = true; refNeeds = false; draw(); try { got = await Api.Post<RefTags>("/api/reference/tags", new { pic.id, pic.f, rating = mRating }); } finally { reading = false; draw(); }
+        if (gRef != pic) return; refNeeds = !got.ready; if (!got.ready) { draw(); return; }
+        if (got.clothes.Count > 0) pic.words = string.Join(", ", got.clothes);
+        bool batch = mLabel == "several" || mLabel == "fresh", fresh = mLabel == "new"; var parts = new[] { ("pose", got.pose), ("actions", got.actions), ("special", got.special) }.Where(x => x.Item2.Count > 0).ToList(); int n = got.clothes.Count;
+        if (!batch && formCut != null)
+        {
+            bool chosen(string part) => mMine.TryGetValue(part, out var was) && was.Count > 0 && string.Join(", ", was) != (lastDraw.TryGetValue(part, out var l) ? l : null);
+            bool look = fresh && got.look.Count > 0, own = look && !string.IsNullOrWhiteSpace(mLook) && mLook != lastLook; bool all = !own && !parts.Any(x => chosen(x.Item1)) || Dialog.Sure("Replace the tags you chose yourself with those of the picture? With Cancel, only what you did not choose yourself is filled in.", "Replace");
+            if (gRef != pic || formCut == null) return;
+            if (look && (all || !own)) { if (got.man != mMan) { mLookOther = mLook; mMan = got.man; } mLook = lastLook = string.Join(", ", got.look); n += got.look.Count; }
+            foreach (var (part, tags) in parts) if (all || !chosen(part)) { mMine[part] = tags.ToList(); lastDraw[part] = string.Join(", ", tags); var have = formCut.Of(part); have.Clear(); have.AddRange(tags); n += tags.Count; }
+        }
+        Render(); Toast(n == 0 ? "No tags were found in this picture." : $"{Many(n, "tag")} read from the picture. Change what you like." + (again || batch || fresh ? "" : " The looks of a saved character stay the same."));
+    }
+    bool reading, refNeeds;
     FrameworkElement ReferenceField()
     {
         var box = new ContentControl { Focusable = false };
-        async Task take(object body) { var got = await Api.Post<RefPick>("/api/reference", body); gRef = new RefPick { id = got.id, words = got.words ?? "", use = gRef?.use ?? "clothes", strength = gRef?.strength ?? "normal" }; draw(); }
+        async Task take(object body, string from = "") { var got = await Api.Post<RefPick>("/api/reference", body); gRef = new RefPick { id = got.id, words = got.words ?? "", use = gRef?.use ?? "clothes", strength = gRef?.strength ?? "normal", f = from }; draw(); await ReadReference(gRef, () => draw(), false); }
         async Task file()
         {
             var o = new Microsoft.Win32.OpenFileDialog { Filter = "Pictures|*.png;*.jpg;*.jpeg;*.webp;*.bmp", Title = "Choose a reference picture" }; if (o.ShowDialog(this) != true) return;
             if (new FileInfo(o.FileName).Length > 60_000_000) throw new Problem("This picture is too big. Choose one under 60 MB."); await take(new { image = Convert.ToBase64String(File.ReadAllBytes(o.FileName)) });
         }
-        async Task saved() { var f = await PickSticker("Choose a reference picture"); if (f != null) await take(new { f }); }
+        async Task saved() { var f = await PickSticker("Choose a reference picture"); if (f != null) await take(new { f }, f); }
         void draw()
         {
             Button a = B("A picture file", file, "", "Choose a picture on this computer"), b = B("From Characters", saved, "", "Choose one of your saved pictures");
             if (gRef == null) { box.Content = Join(new TextBlock { Text = "None", VerticalAlignment = VerticalAlignment.Center }, a, b); return; }
             string url = "/img/reference/" + gRef.id; var pic = B(Pics.Show(url, 240, 96, "Reference picture"), () => Whole(url, "Reference picture"), "card", "Show the whole picture"); pic.Margin = new Thickness(0, 0, 10, 0); DockPanel.SetDock(pic, Dock.Left); pic.VerticalAlignment = VerticalAlignment.Top;
             var words = Field("Its outfit in words", Area(gRef.words, 2, v => gRef.words = v, "For example: striped shirt, blue shorts"), "The app copies an outfit much better when it also has the words"); words.Visibility = gRef.use == "style" ? Visibility.Collapsed : Visibility.Visible;
-            var use = Pick(new[] { ("clothes", "Its outfit"), ("style", "Its style and colours"), ("both", "Outfit and style") }, gRef.use, v => { gRef.use = v; words.Visibility = v == "style" ? Visibility.Collapsed : Visibility.Visible; }, "Take from the reference"); var strength = Pick(new[] { ("light", "A little"), ("normal", "Clearly"), ("strong", "As much as possible") }, gRef.strength, v => gRef.strength = v, "How strongly to follow the reference");
-            box.Content = Col(8, new DockPanel { Children = { pic, Col(6, use, strength, Bar(a, b, B("No reference", () => { gRef = null; draw(); }, "", "Takes the reference picture away"))) } }, words);
+            var use = Pick(new[] { ("clothes", "Its outfit"), ("style", "Its style and colours"), ("both", "Outfit and style") }, gRef.use, v => { gRef.use = v; words.Visibility = v == "style" ? Visibility.Collapsed : Visibility.Visible; Render(); }, "Take from the reference"); var strength = Pick(new[] { ("light", "A little"), ("normal", "Clearly"), ("strong", "As much as possible") }, gRef.strength, v => gRef.strength = v, "How strongly to follow the reference");
+            box.Content = Col(8, new DockPanel { Children = { pic, Col(6, use, strength, Bar(a, b, B("No reference", () => { gRef = null; refNeeds = false; draw(); Render(); }, "", "Takes the reference picture away"), Fit(B(reading ? "Reading..." : "Read the tags", () => ReadReference(gRef, () => draw(), true), "", "Looks at the picture again and fills in the tags", !reading), "Read the tags"))) } }, refNeeds ? Note(Col(6, T("To read the tags of a picture, the app needs one more free file (467 MB)."), Bar(B(T("Get it", "dark", 14, true), () => { wants.Add("tagger"); Go("setup"); }, "main", "Shows where it comes from, and downloads it when you say yes")))) : null, words);
         }
-        draw(); return Line("Reference", box, "New pictures follow this picture. The face and hair are never taken from it: those belong to the character. To copy a pose, use Pose below. Only use pictures you are allowed to use, and no photos of real people.");
+        draw(); return Field("Reference picture (optional)", box, "New pictures follow this picture, and the app reads its tags and fills them in: outfit, pose and actions, and for a new character how they look. A saved character keeps their own face and hair. To copy a pose, use Pose below. Only use pictures you are allowed to use, and no photos of real people.");
     }
 }

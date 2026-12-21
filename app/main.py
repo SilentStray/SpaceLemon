@@ -33,6 +33,7 @@ import packs  # noqa: E402
 import parts  # noqa: E402
 import pick
 import pose  # noqa: E402
+import read  # noqa: E402
 import rename as rename_  # noqa: E402
 import renew  # noqa: E402
 import rules  # noqa: E402
@@ -156,7 +157,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "light", "shot", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"],
@@ -636,6 +637,17 @@ async def reference(request):
     return web.json_response(await work(wardrobe.take, await request.json()))
 
 
+@routes.post("/api/reference/tags")
+async def reference_tags(request):
+    """What is in a reference picture, as tags for the form. ready false: the model that reads pictures is not there yet."""
+    r = await request.json()
+    path = wardrobe.seen(r.get("id"))
+    if not os.path.isfile(path):
+        raise store.Problem("The reference picture is not there any more. Choose it again.")
+    got = await work(read.tags, path, str(r.get("f") or ""), str(r.get("rating") or ""))
+    return web.json_response({"ready": got is not None, **(got or {})})
+
+
 @routes.get("/img/{what:wardrobe|reference}/{id}")
 async def clothes_picture(request):
     f = (wardrobe.path if request.match_info["what"] == "wardrobe" else wardrobe.seen)(request.match_info["id"])
@@ -965,7 +977,7 @@ async def keep_job(j, r):
     if j.get("shape"):
         meta["shape"] = j["shape"]
     if j.get("scene"):
-        meta["scene"] = j["scene"]
+        meta.update(scene=j["scene"], light=j.get("light") or "", shot=j.get("shot") or "full")
     if wear.borrowed(j):
         meta["borrowed"] = True
     other = not j["old"] and await work(store.stranger, j["title"])
@@ -1071,7 +1083,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "borrowed") if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed") if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

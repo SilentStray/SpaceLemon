@@ -7,8 +7,8 @@ You need Windows 10 or 11 and an NVIDIA graphics card (GTX 16, RTX 20 or newer) 
 
 THE FIRST TIME
   The app draws with model files that do not come with it. The first start opens a setup screen:
-  1. Tick the parts you want. Needed: the model, the finishing tools and the detailers for face, eyes and hands (7.4 GB). Recommended: faces and clothes, poses, better
-     cut-outs (8.7 GB). Optional: animations with AniSora (37 GB).
+  1. Tick the parts you want. Needed: the model, the finishing tools and the detailers for face, eyes and hands (7.4 GB). Recommended, and ticked for you: faces and clothes, poses,
+     reading tags from pictures, better cut-outs (9.2 GB). Optional: animations with AniSora (37 GB).
   2. Press Download. You see every file, the site it comes from (civitai.com or huggingface.co) and its licence. Nothing is
      downloaded until you confirm. You can pause; it continues where it stopped.
   Or press "I will download them myself" for a list of pages, names and folders, "Use the files of a ComfyUI" if you already have
@@ -55,7 +55,8 @@ Create   Make new characters, one or several at once. They go into Characters wh
            The app suggests a pose. Actions and Special attributes stay empty until you add something.
            The random button beside Choose fills in tags that fit the theme and rating. When you change the
            rating, what is filled in changes to tags that fit it. What is empty stays empty.
-         The Prompts tab decides which words are used, and how often: never, rarely, normal, regularly or always.
+         The Prompts tab decides which tags are used, how often (never, rarely, normal, regularly or always) and with how much
+         impact: click a tag for more, right-click for less.
          Theme: clothes, actions, poses. Rating: how much is shown. Looks: the character, without clothes.
          There you also make your own themes and ratings. Changes are saved at once, and Undo takes them back.
          There is one negative prompt for everything. Edit it in Advanced. Negative, in Create, adds words to it or
@@ -98,13 +99,12 @@ Create   Make new characters, one or several at once. They go into Characters wh
          press "Close".
          "Stop all" stops everything that is being made or waiting. "Discard all" throws away the drafts and finished pictures
          you did not save. Your saved characters are not touched by either.
-         Background: "None" cuts the character out, for sheets and stickers. "Fits the theme", one from the list, or your own
-         words draws the character in a complete scene, and the picture is saved whole. The list is backgrounds.txt in the
-         prompts folder. For exact screen sizes, use Wallpaper.
+         Reference: choose a picture, and the app reads its tags and fills them in: outfit, pose, actions, and the looks of a
+         new character. It needs the part "Read tags from pictures" (467 MB, Advanced, Set up models).
+         Create always draws one character on a white page and cuts it out. For a background, use Scene.
          Allow cropping: keeps a character that runs off the picture, with a straight edge on that side. The draft says so.
          Switched off, the app adds "full body, wide shot, very wide shot" to every prompt, leaves out words that ask for less
-         (upper body, close-up, portrait), and completes or redraws a character that is still cut off. With a background it
-         is always off, and the app cannot check whether something is cut off, so look at the draft.
+         (upper body, close-up, portrait), and completes or redraws a character that is still cut off.
          Orientation: Automatic follows the pose. Portrait and Landscape make every new picture upright or wide. Landscape suits lying,
          sitting and wide poses. "Multi" has it under More options.
          A character that is cut off a little gets the missing part added, and the rest of the picture stays as it is. If more
@@ -191,6 +191,10 @@ Outfits  Make outfits by themselves: describe one, or let a theme invent it. Sav
          Reference, in Create: new pictures follow the outfit, or the style and colours, of a picture you choose. The face
          and hair are never copied. Describe the outfit in words too, that works much better.
 
+Scene    Draws your characters in a place. Choose somebody as in Create, then a background: "Fits the theme", one from the
+         list, or your own words. Light and weather, and how close we are, can be changed too. The picture is saved whole, in
+         Characters. The list is backgrounds.txt in the prompts folder. For exact screen sizes, use Wallpaper.
+
 Wallpaper  Draws a saved character with a complete background, in the size of a screen: widescreen, laptop, ultrawide,
          phone, tablet, square, or your own width and height up to 5120 pixels (32:9 too). In wide pictures you choose where the character stands. Every wallpaper shows one character, who keeps
          the looks and clothes of the saved picture and gets a new pose. Check the draft, press Finish, then save it.
@@ -223,7 +227,7 @@ Where things are
   prompts\              characters, themes and ratings, as plain text:
     characters\         Name, job | look. The file is the theme they come from
     themes\             tags for everybody in a theme
-    rules\              themes and ratings you changed in the Prompts tab: each word with how often it is used
+    rules\              themes and ratings you changed in the Prompts tab: each tag with how often it is used, and its impact
     sfw\, nsfw\ ...     one folder for each rating, with rating.txt (shared prompt) and
                         for each theme: Name | outfit, expression, pose
   data\detailers.json   the detailers

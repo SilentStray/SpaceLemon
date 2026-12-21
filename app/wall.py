@@ -37,9 +37,12 @@ LIGHTS = {"morning": "morning light, soft sunlight, light rays", "golden": "gold
 # tags of a cut-out character, which have no place in a picture with a background
 PLAIN = re.compile(r"^(?:(?:white|simple|grey|gray|plain|transparent|blank|green|two-tone|gradient) background|thick outlines?|white outline|outline|sticker|die-cut sticker|no background|isolated)$", re.I)
 SCENERY = re.compile(r"^(?:scenery|bed|pillow|couch|carpet|ground|shadow|vehicle|background|detailed background|indoors|outdoors|furniture|chair|table|floor|plant|tree)$", re.I)
+# what does not go with one character on a white page
+COMPANY = re.compile(r"^(?:[2-6]\+?(?:girls?|boys?)|multiple (?:girls|boys)|1other|couple|hetero|yuri|yaoi|group|crowd|people|everyone|faceless male)$", re.I)
+BACKDROP = re.compile(r"^(?:.*\bbackground|scenery(?: focus)?|indoors|outdoors|(?:.* )?(?:landscape|cityscape|skyline)|(?:blue|night|starry|cloudy|orange|purple|sunset|evening|gradient) sky|sky|horizon)$", re.I)
 AVOID = "(simple background, white background, border, frame, split screen, multiple views, 2girls, multiple girls, outline:1.2), (green theme, yellow theme, limited palette, high contrast, neon palette, oversaturated:1.2)"  # the second part: without it dark scenes turn green or yellow all over
 
-READY = """# The backgrounds in Create and Wallpaper, one per line:  Name [themes] | tags
+READY = """# The backgrounds in Scene and Wallpaper, one per line:  Name [themes] | tags
 # Between the brackets stand the themes a background belongs to; only those are offered for a character. Without brackets it is for themes that have none of their own.
 Beach at sunset [beach] | beach, ocean, waves, sand, palm tree, sunset, orange sky, clouds
 Tropical bay [beach] | tropical beach, turquoise water, palm tree, blue sky, cumulonimbus cloud, summer
@@ -230,11 +233,27 @@ def words(p, scene, light, shot):
     return person, common, f"(no humans:1.3), {back}, masterpiece, best quality, amazing quality", ", ".join(x for x in (drop(p["negative"], SCENERY, store.FRAMING), AVOID) if x)
 
 
-def behind(prompt, common, negative, scene):
-    """(prompt, negative) for the engine, for a picture from Create that gets a background instead of a white page."""
+def alone(prompt, common):
+    """(prompt, common) for a picture from Create: one character on a plain white page, whatever the words say."""
+    him = store.man(prompt)
+    prompt, common = (drop(x, COMPANY, BACKDROP) for x in (prompt, common.replace("{sticker}", store.MARK)))
+    if not him:
+        prompt = drop(prompt, re.compile(r"^(?:[12]boys?|solo)$", re.I))
+        common = drop(common, re.compile(r"^1boy$", re.I))
+    tags = [x.strip().lower() for x in common.split(",")]
+    first = [] if common else ["1girl"]
+    if "solo" not in tags:
+        first.append("solo")
+    common = ", ".join(x for x in (*first, common) if x)
+    a, mark, b = common.partition(store.MARK)
+    return prompt, ", ".join(x for x in (a.strip(" ,"), "(white background, simple background:1.2)", mark or store.MARK, b.strip(" ,")) if x)
+
+
+def behind(prompt, common, negative, scene, light="", shot="full"):
+    """(prompt, negative) for the engine: from Create on a white page, from Scene with a background."""
     if not scene:
-        return store.final_prompt(prompt, common, negative)
-    person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, "", "full")
+        return store.final_prompt(*alone(prompt, common), negative)
+    person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, light if light in LIGHTS else "", shot if shot in SHOTS else "full")
     return store.final_prompt(person, common, negative)
 
 

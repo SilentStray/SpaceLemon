@@ -120,6 +120,30 @@
   ]
  },
  {
+  "id": "tagger",
+  "name": "Read tags from pictures",
+  "need": "recommended",
+  "about": "Looks at a reference picture and fills in the tags: hair, eyes, clothes, pose and what the character is doing.",
+  "files": [
+   {
+    "to": "tagger/wd-swinv2-tagger-v3.onnx",
+    "url": "https://huggingface.co/SmilingWolf/wd-swinv2-tagger-v3/resolve/627aef95638667ddcaa3ac8ae625e88ea5b02f51/model.onnx",
+    "page": "https://huggingface.co/SmilingWolf/wd-swinv2-tagger-v3",
+    "licence": "Apache 2.0",
+    "size": 467460978,
+    "sha256": "e6774bff34d43bd49f75a47db4ef217dce701c9847b546523eb85ff6dbba1db1"
+   },
+   {
+    "to": "tagger/wd-swinv2-tagger-v3.csv",
+    "url": "https://huggingface.co/SmilingWolf/wd-swinv2-tagger-v3/resolve/627aef95638667ddcaa3ac8ae625e88ea5b02f51/selected_tags.csv",
+    "page": "https://huggingface.co/SmilingWolf/wd-swinv2-tagger-v3",
+    "licence": "Apache 2.0",
+    "size": 308468,
+    "sha256": "298633d94d0031d2081c0893f29c82eab7f0df00b08483ba8f29d1e979441217"
+   }
+  ]
+ },
+ {
   "id": "cut",
   "name": "Better cut-outs",
   "need": "recommended",

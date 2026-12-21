@@ -549,7 +549,7 @@ class Engine:
             for n in ("10", "11", "12", "13", "203"):
                 g.pop(n, None)
             return self.behind(g, j)
-        crop = j.get("crop", store.settings()["crop"]) and not j.get("scene")
+        crop = j.get("shot", "full") != "full" if j.get("scene") else j.get("crop", store.settings()["crop"])  # a closer view of a scene cuts the figure off on purpose
         g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = (j["full"], j["full_negative"]) if crop else store.whole(j["full"], j["full_negative"])
         if j["phase"] == "draft" and j.get("grow"):
             return edit.extended({k: g[k] for k in ("3", "4", "10", "11")}, j)
@@ -771,8 +771,11 @@ class Engine:
         same = same and not follows
         # the background: '' none, 'auto' one that fits the theme, otherwise in words. A redrawn picture keeps what it has
         want_scene, rows = " ".join(str(r.get("scene") or "").split()).strip(" ,"), None
+        light, shot = str(r.get("light") or ""), str(r.get("shot") or "full")
         if redraw:
-            want_scene = store.prompt_of(old).get("scene") or ""
+            was = store.prompt_of(old)
+            want_scene, light, shot = was.get("scene") or "", was.get("light") or "", was.get("shot") or "full"
+        light, shot = light if light in wall.LIGHTS else "", shot if shot in wall.SHOTS else "full"
         if want_scene == "auto":
             rows = wall.scenes()
         for (stem, p, c, n, suit), at in zip(todo, where or [(theme, rating)] * len(todo)):
@@ -783,7 +786,7 @@ class Engine:
                     one, all_ = store.choose(whole), store.choose(c)
                     scene = wall.scene_for(at[0], rows) if rows is not None else want_scene
                     scene = store.choose(scene) if scene else ""
-                    ready.append((suit, at, i, stem, one, all_, n, scene, *wall.behind(wardrobe.stress(one, suit["words"]) if suit else one, all_, n, scene)))
+                    ready.append((suit, at, i, stem, one, all_, n, scene, *wall.behind(wardrobe.stress(one, suit["words"]) if suit else one, all_, n, scene, light, shot)))
         stands = [None] if redraw else [pose.check(x) for x in r.get("poses") or [r.get("pose")]]  # a redrawn picture keeps the pose it has
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else None
         follow = face.level(r.get("face"))
@@ -798,7 +801,7 @@ class Engine:
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n, "negative_how": how, "negative_own": own if how else "",
                  "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "look": str(r.get("look") or "") if r.get("label") and r.get("look") not in (None, "-") else "", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
-                 "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene,
+                 "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene, **({"light": light, "shot": shot} if scene else {}),
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             if old and r.get("auto") in ("new", "replace"):  # goes into the library by itself
                 j["auto"] = r["auto"]
@@ -1018,7 +1021,7 @@ class Engine:
                     pick.check_look(", ".join(now))
                     if j.get("look"):
                         j["look"] = ", ".join([*(["adult man", "male focus"] if store.man(j["prompt"]) else ["adult woman"]), *now])
-            full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"))
+            full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"), j.get("light") or "", j.get("shot") or "full")
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("whole"):
                 j["empty"] = prompt

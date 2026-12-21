@@ -133,12 +133,12 @@ def draw(part, theme, rating, man, now="", others="", seed=None):
 
     def one(*groups, most=1):
         """From the first of these groups that has something. A group that is never used stays out."""
-        groups = [g for g in groups if g and g["often"]]
-        if len(groups) > 1 and d.r.random() >= rules.CHANCE[groups[0]["often"]]:
+        groups = [g for g in groups if g and g["on"]]
+        if len(groups) > 1 and d.r.random() >= d.likely(groups[0]):
             groups.reverse()
         for g in groups:
             for want in (lambda x: good(x) and rules.same(x) not in old, good):  # something else than now, if there is
-                if got := d.pick({**g, "often": rules.ALWAYS, "min": 1, "max": most}, want=want):
+                if got := d.pick(g, most, need=True, want=want):
                     return got
         return []
     if man:  # the lists for men are short: what anybody can do or hold in this theme goes too
@@ -157,7 +157,7 @@ def draw(part, theme, rating, man, now="", others="", seed=None):
         got = one(d.rating.get("details"), most=2) + one(*d.r.sample([d.theme["props"], d.theme["roles"]], 2))
     if not got:
         raise store.Problem("This theme and rating have no words for this. Add some in the Prompts tab.")
-    return list(dict.fromkeys(got))
+    return list(dict.fromkeys(map(d.heavy, got)))
 
 
 @lru_cache(maxsize=1)
