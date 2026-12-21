@@ -1217,6 +1217,23 @@ class Pieces(unittest.TestCase):
         with self.assertRaises(store.Problem):
             pick.draw("look", "fantasy", "sfw", False)
 
+    def test_as_many_random_tags_as_wanted(self):
+        for theme, man in (("fantasy", False), ("beach", True), ("contemporary", False)):
+            for part, most in pick.MOST.items():
+                for many in range(1, 8):
+                    for i in range(6):
+                        got = pick.draw(part, theme, "sfw", man, seed=i, many=many)
+                        self.assertEqual(len({rules.same(x) for x in got}), len(got))
+                        self.assertTrue(1 <= len(got) <= min(many, most), (part, many, got))
+                        if many <= 3 or part != "pose":
+                            self.assertEqual(len(got), min(many, most), (theme, part, many, got))
+                        roles = {x for x, v in rules.rules("theme", theme, man)["roles"]["terms"].items() if v}
+                        self.assertLessEqual(len(roles & set(got)), 1)
+        self.assertFalse(pick._beside("faces", "light smile", [("faces", "grin")]))
+        self.assertTrue(pick._beside("faces", "closed eyes", [("faces", "grin")]))
+        self.assertFalse(pick._beside("arms", "hand on own hip", [("arms", "hugging own legs")]))
+        self.assertTrue(pick._beside("arms", "hand on own hip", [("arms", "hand in own hair")]))
+
     def test_build_tags_are_a_look(self):
         self.assertEqual(pick.sort("gigantic breasts"), "look")
 

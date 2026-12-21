@@ -160,7 +160,7 @@ async def state(request):
     show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "scene", "light", "shot", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
-    return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"],
+    return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"], "tags": s["tags"],
                               "paused": E.paused, "until": E.until or 0, "left": sum(E.left(j) for j in E.live()), "saved": SAVED[-20:],
                               "jobs": [{**{k: j.get(k) for k in show}, "whole": bool(j.get("whole")), "held": bool(j.get("after")) and not j.get("prompt_id"), "retry": E.may_restart(j), "left": E.left(j), "place": E.place(j), "redo": E.may_redo(j), "better": E.may_follow(j), "redoing": (j.get("redo") or {}).get("part", 0), "own_face": bool(j.get("face_new")) and os.path.isfile(face.file(j, eng.INPUT)), "frame": E.frames.get(j["id"], (0,))[0]} for j in sorted(E.jobs.values(), key=lambda j: j["made"])]})
 
@@ -270,6 +270,10 @@ async def option(request):
     r = await request.json()
     if r.get("key") == "face" and (r.get("value") in face.LEVELS or r.get("value") == face.OFF):
         await work(partial(store.save_settings, face=r["value"]))
+        return web.json_response({})
+    if r.get("key") == "tags" and r.get("part") in pick.ORDER:  # how many tags the random button gives
+        many = max(1, min(pick.MOST[r["part"]], int(r.get("value") or 1)))
+        await work(lambda: store.save_settings(tags={**store.settings()["tags"], r["part"]: many}))
         return web.json_response({})
     if r.get("key") not in ("review", "preview", "crop", "clothes", "play", "notify", "updates"):
         raise store.Problem("Unknown setting.")
@@ -495,7 +499,7 @@ async def pieces(request):
 async def random_piece(request):
     """Tags for one piece at random, that fit the theme and rating."""
     r = await request.json()
-    return web.json_response({"names": await work(pick.draw, r.get("part"), r.get("theme") or "", r.get("rating") or "", bool(r.get("man")), r.get("now") or "", r.get("others") or "")})
+    return web.json_response({"names": await work(pick.draw, r.get("part"), r.get("theme") or "", r.get("rating") or "", bool(r.get("man")), r.get("now") or "", r.get("others") or "", None, r.get("many"))})
 
 
 @routes.get("/api/choices")

@@ -215,7 +215,7 @@ partial class Studio
                 // the theme goes along with the character, unless the person had put the last one in another theme
                 if ((who == "" || mTheme == home) && Themes.ContainsKey(now)) mTheme = now; mVer = null; mGen = null; mPlace = null; mGot = ""; mOutfit = "auto"; mMine.Clear(); mLabel = mLast = "p:" + n; Render();
             }
-            ComboBox themes = null; themes = Pick(Themes.Keys.Select(x => (x, x == home ? x + " (their own)" : x)).Concat(new[] { ("+new", "New theme...") }), mTheme, v => { if (v == "+new") { themes.SelectedIndex = Themes.Keys.ToList().IndexOf(mTheme); Run(async () => { ruleList = await Api.Get<RuleList>("/api/rules"); rKind = "theme"; rName = mTheme; rKey = ""; Go("rules"); NewRules(null); }); } else if (v != mTheme) { mTheme = v; moved(); } });
+            ComboBox themes = null; themes = Pick(Themes.Keys.Select(x => (x, x)).Concat(new[] { ("+new", "New theme...") }), mTheme, v => { if (v == "+new") { themes.SelectedIndex = Themes.Keys.ToList().IndexOf(mTheme); Run(async () => { ruleList = await Api.Get<RuleList>("/api/rules"); rKind = "theme"; rName = mTheme; rKey = ""; Go("rules"); NewRules(null); }); } else if (v != mTheme) { mTheme = v; moved(); } });
             var name = Box(mName, v => { mName = v; formHint?.Invoke(); }, "First and last name", 60);
             object form = batch ? Batch(mLabel == "fresh", kind) : mLabel == "" ? null : PromptForm(key, mOutfit == "picture" ? ver : new PromptInfo { prompt = start, common = c.common }, "Generate", null, "", mTheme, mRating,
                 () => fresh ? string.Join(", ", new[] { mName, mRating, mTheme }.Select(x => x.Replace(",", " "))) : c.label, fresh, who, who == "" ? null : Face(who), c);
@@ -246,7 +246,7 @@ partial class Studio
     /// The character that is chosen, with the face. A click opens the list
     FrameworkElement Chosen(string who, string home, Action click)
     {
-        var face = Head(who == "" ? "" : Face(who), who == "" ? "?" : who, 54); face.Margin = new Thickness(2, 2, 12, 2); DockPanel.SetDock(face, Dock.Left); var more = T(who == "" ? "" : "Change", "lemon", 13); more.VerticalAlignment = VerticalAlignment.Center; more.Margin = new Thickness(8, 0, 6, 0); DockPanel.SetDock(more, Dock.Right);
+        var face = who == "" ? Nobody(54) : Head(Face(who), who, 54); face.Margin = new Thickness(2, 2, 12, 2); DockPanel.SetDock(face, Dock.Left); var more = T(who == "" ? "" : "Change", "lemon", 13); more.VerticalAlignment = VerticalAlignment.Center; more.Margin = new Thickness(8, 0, 6, 0); DockPanel.SetDock(more, Dock.Right);
         var text = Col(1, T(who == "" ? "Choose a character" : who, "text", 15, true), Soft(who == "" ? $"{Many(People.Count, "character")} to choose from" : "From " + home)); text.VerticalAlignment = VerticalAlignment.Center;
         var b = B(new DockPanel { Children = { face, more, text } }, click, "card", "Opens the list of all characters"); b.HorizontalContentAlignment = HorizontalAlignment.Stretch; AutomationProperties.SetName(b, "Choose a character"); b.Background = Brush("raise"); if (who == "") b.BorderBrush = Brush("lemon"); return b;
     }

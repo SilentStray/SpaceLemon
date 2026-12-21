@@ -118,9 +118,29 @@ def groups(theme, rating, man):
     return got
 
 
-def draw(part, theme, rating, man, now="", others="", seed=None):
+MOST = {"pose": 6, "actions": 3, "special": 6}  # tags from one press of the random button. Nobody can do more than three things at once
+# which lists the tags of a piece come from, in this order, until there are enough
+ORDER = {"pose": ("poses", "faces", "views", "arms", "faces", "arms"), "actions": ("actions",) * 3, "special": ("details", "props", "roles", "details", "props", "details")}
+ONCE = ("poses", "views", "roles")  # a second one works against the first
+EYES = re.compile(r"\b(?:eyes?|eyebrows?|blush|wink|tears?|tongue|biting)\b", re.I)
+BOTH_ARMS = re.compile(r"\b(?:arms|hands|hugging|clasped|stretching|waving|salute)\b", re.I)
+SPARE = "wind|sparkle|light particles|petals|falling petals|bubble|heart|musical note|sunlight|backlighting"  # goes with every theme
+
+
+def _beside(k, x, got):
+    """Can this tag stand beside the ones that were drawn before? got: [(list, tag)]"""
+    same = [y for g, y in got if g == k]
+    if k == "faces":  # one for the mood and one for the eyes, not two smiles
+        return all(bool(EYES.search(x)) != bool(EYES.search(y)) for y in same)
+    if k == "arms":  # two only when each needs one hand
+        return not same or not any(BOTH_ARMS.search(y) for y in (x, *same))
+    return True
+
+
+def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
     """Tags for one piece at random, from the words of this theme and rating in the Prompts tab: what is used
-    often comes up often, what is never used does not. They fit the other tags of the prompt, and differ from now."""
+    often comes up often, what is never used does not. They fit the other tags of the prompt, and differ from now.
+    many: how many there should be; there can be fewer when the lists are short."""
     if part not in ("pose", "actions", "special"):
         raise store.Problem("There is nothing to draw at random here.")
     if theme not in store.themes() or rating not in store.ratings():
@@ -129,16 +149,18 @@ def draw(part, theme, rating, man, now="", others="", seed=None):
     d.have += [rules.same(bare(x)) for x in words(others)]
     old, busy = {rules.same(bare(x)) for x in words(now)}, any(sort(x) == "actions" for x in words(others))
     good = lambda x: not store.YOUNG.search(x) and not wear.BARE.match(x) and sort(x, own) == part
-    own = _own(theme, rating)
+    own, got_ = _own(theme, rating), []
 
-    def one(*groups, most=1):
+    def one(*groups, most=1, name=""):
         """From the first of these groups that has something. A group that is never used stays out."""
-        groups = [g for g in groups if g and g["on"]]
+        groups = [g for g in groups if g and g["on"] and any(g["terms"].values())]
         if len(groups) > 1 and d.r.random() >= d.likely(groups[0]):
             groups.reverse()
         for g in groups:
-            for want in (lambda x: good(x) and rules.same(x) not in old, good):  # something else than now, if there is
+            new = lambda x: good(x) and x not in [y for _, y in got_] and (not many or _beside(name, x, got_))
+            for want in (lambda x: new(x) and rules.same(x) not in old, new):  # something else than now, if there is
                 if got := d.pick(g, most, need=True, want=want):
+                    got_.extend((name, x) for x in got)
                     return got
         return []
     if man:  # the lists for men are short: what anybody can do or hold in this theme goes too
@@ -147,7 +169,16 @@ def draw(part, theme, rating, man, now="", others="", seed=None):
             more = {x: v for x, v in hers[k]["terms"].items() if v and not store.NOT_HIS.match(x)}
             d.theme = {**d.theme, k: {**d.theme[k], "terms": {**more, **d.theme[k]["terms"]}}}
     both = lambda k: (d.rating.get(k), d.theme.get(k))
-    if part == "pose":
+    if many:
+        many = max(1, min(MOST[part], int(many)))
+        for k in ORDER[part] * 2:  # the second time round for what another list did not have
+            most = 1 if k in ONCE else 2 if k == "details" and rating == "sfw" else MOST[part]  # details of PG: mostly about how tight or open the clothes are
+            if len(got_) < many and sum(g == k for g, _ in got_) < most:
+                one(*both(k), name=k)
+        got = [x for _, x in got_][:many]
+        if part == "special" and len(got) < many:
+            got += d.r.sample([x for x in SPARE.split("|") if x not in got and rules.same(x) not in d.no], many - len(got))
+    elif part == "pose":
         got = one(*both("faces")) + one(*both("poses")) + one(*both("views"))
         if not busy and d.r.random() < .5:
             got += one(*both("arms"))
