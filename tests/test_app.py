@@ -1285,6 +1285,21 @@ class Pieces(unittest.TestCase):
                 pick.check_look(x)
                 self.assertFalse([y for y in pick.words(x) if y not in listed and y not in pick.WHO])
 
+    def test_random_tags_for_several_new_ones(self):
+        for man in (False, True):
+            listed = {x for g in pick.groups("", "", man)["look"] for x in g["tags"]}
+            for _ in range(30):
+                same = pick.together("same", man)
+                self.assertEqual((len(same), len({pick._group(x) for x in same})), (3, 3), same)
+                deal = pick.together("spread", man)
+                count = lambda g: sum(pick._group(x) == g for x in deal)
+                self.assertEqual([count(g) for g, _ in pick.SHARED], [n for _, n in pick.SHARED], deal)
+                self.assertEqual(len(set(deal)), len(deal))
+                self.assertLessEqual({*same, *deal}, listed)
+                self.assertFalse(set(deal) & set(pick.together("spread", man, ", ".join(deal))) - {x for x in deal if pick._group(x) == "build"})
+                people = pick.spread(", ".join(deal), ["A", "B", "C"], man)
+                self.assertEqual(len({next(x for x in pick.words(p) if pick._group(x) == "hair") for p in people.values()}), 3)
+
     def test_many_new_ones_share_what_was_chosen(self):
         for man in (False, True):
             for _ in range(30):

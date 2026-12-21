@@ -516,7 +516,9 @@ async def find_choice(request):
 
 @routes.get("/api/random-look")
 async def random_look(request):
-    """A random look for a new character: hair, eyes, skin and build. No clothes."""
+    """A random look for a new character: hair, eyes, skin and build. No clothes. share: tags for several characters instead."""
+    if share := request.query.get("share"):
+        return web.json_response({"names": pick.together(share, request.query.get("man") == "1", request.query.get("now", ""))})
     return web.json_response({"look": store.choose(store.LOOK_MAN if request.query.get("man") == "1" else store.LOOK)})
 
 

@@ -256,6 +256,27 @@ def spread(chosen, names, man, r=random):
     return {n: complete(", ".join(deal[g][i] for g in deal), man) for i, n in enumerate(names)}
 
 
+SHARED = (("hair", 3), ("eyes", 3), ("build", 2))  # how many tags of each group are shared out
+
+
+def together(share, man, now=""):
+    """Random tags for the look of several new characters. same: three things they have in common.
+    spread: a few hair colours, eye colours and builds, to share out. Something else than now, if there is."""
+    old, many, got = {bare(x).lower() for x in words(now)}, share == "spread", {}
+    for i in range(80):
+        look_ = [x for x in words(store.choose(store.LOOK_MAN if man else store.LOOK)) if bare(x).lower() not in WHO and x != "mature female"]  # every woman gets that one
+        if not many:
+            got = random.sample(list({_group(x): x for x in look_}.values()), 3)
+            if i > 20 or not old & {x.lower() for x in got}:
+                return got
+            continue
+        for x in look_:
+            row, most = got.setdefault(_group(x), []), dict(SHARED).get(_group(x), 0)
+            if len(row) < most and x not in row and (i > 40 or x.lower() not in old):
+                row.append(x)
+    return [x for g, _ in SHARED for x in got.get(g, [])]
+
+
 def _look_set(j):
     return {bare(x).lower() if not mix.WEIGHT.search(x) else x.strip().lower() for x in words(j.get("look") or look(j.get("prompt") or "")) if bare(x).lower() not in WHO}
 
