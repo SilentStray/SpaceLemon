@@ -545,11 +545,11 @@ partial class Studio : Window
     static readonly (string, string)[] Lights = { ("", "As in the background"), ("morning", "Morning"), ("golden", "Golden hour"), ("overcast", "Cloudy"), ("rain", "Rain"), ("night", "Night"), ("neon", "Neon lights") }, Shots = { ("far", "Small, with a lot of background"), ("full", "Whole body"), ("thigh", "From the knees up"), ("upper", "Upper body"), ("face", "Close-up") };
     FrameworkElement BackField(params string[] themes)
     {
-        var fit = ScenesOf(Scenes, themes); if (Back != "auto" && Back != "own" && !fit.Any(x => x.name == Back)) Back = "auto"; // another theme was chosen since
+        bool many = mLabel == "group"; if (many && (Shot == "upper" || Shot == "face")) Shot = "full"; var fit = many ? Scenes.Where(x => x.themes.Intersect(themes).Any()).ToList() : ScenesOf(Scenes, themes); if (Back != "auto" && Back != "own" && !fit.Any(x => x.name == Back)) Back = "auto"; // another theme was chosen since
         var own = Field("Background in words", Area(BackText, 2, v => BackText = v, "For example: city, night, neon lights, rain"), "Short words separated by commas. {rain|snow} picks one at random"); void show() => own.Visibility = Back == "own" ? Visibility.Visible : Visibility.Collapsed;
         var pick = Pick(new[] { ("auto", "Fits the theme") }.Concat(fit.Select(x => (x.name, x.name))).Concat(new[] { ("own", "Write my own") }), Back, v => { Back = v; show(); }, "Background"); show();
         return Col(10, Field("Background", pick, "Fits the theme: the app picks one for every picture. The list has the backgrounds that belong to the theme. It is the file backgrounds.txt in the prompts folder, and you can add your own lines."), own,
-            Row(Field("Light and weather", Pick(Lights, Light, v => Light = v, "Light and weather")), Field("Character", Pick(Shots, Shot, v => Shot = v, "How much of the character"), "How much of the picture the character takes")));
+            Row(Field("Light and weather", Pick(Lights, Light, v => Light = v, "Light and weather")), Field(many ? "Characters" : "Character", Pick(many ? Shots.Where(x => x.Item1 != "upper" && x.Item1 != "face") : Shots, Shot, v => Shot = v, "How much of the character"), "How much of the picture the character takes")));
     }
     FrameworkElement CropField() => Tick("Allow cropping", Crop, v => { Crop = v; Run(() => Api.Do("/api/option", new { key = "crop", value = v })); }, "On: a character that runs off the picture is kept, with a straight edge where it was cut off. Off: the prompt asks for the whole body, and a character that is still cut off is completed, or drawn again if too much is missing");
     public string FaceLevel = "normal"; public bool SameClothes = true;

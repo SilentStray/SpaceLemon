@@ -23,6 +23,7 @@ import dress
 import duo
 import edit
 import face
+import group
 import gaps
 import loras
 import pick
@@ -558,8 +559,8 @@ class Engine:
         g["3"]["inputs"]["ckpt_name"] = j["model"]
         if j["phase"] == "edit":
             return edit.graph(g, j)
-        if j.get("kind") == "wall":
-            g, j["steps"] = wall.graph(g, j, INPUT, wear.put)
+        if j.get("kind") == "wall" or j.get("group"):
+            g, j["steps"] = wall.graph(g, j, INPUT, wear.put, DRAFTS)
             return g
         if j.get("kind") == "wear":
             return wardrobe.graph(g, j)
@@ -715,6 +716,10 @@ class Engine:
         outfit ('' her own if the theme has one, otherwise a new one; 'auto' a new one; 'random' the one of somebody in the theme), extra (added to every prompt),
         variations (one version of everybody for each), poses (used in turn)"""
         self.need_ready()
+        if r.get("old") and store.prompt_of(r["old"]).get("group"):
+            if r.get("mode") == "dress":
+                raise store.Problem("The outfit can't be changed in a picture of a group. Change it in the character's own picture, and put them together again.")
+            return await self.regroup(r["old"], r)
         where = None  # where: the theme and rating of each character, if they differ
         old, rating, theme = r.get("old") or "", r.get("rating"), store.slug(r.get("theme")).lower()
         how, own = (str(r.get("negative_how") or ""), str(r.get("negative_own") or "")) if "negative_how" in r or not old else (lambda p: (p["negative_how"], p["negative_own"]))(store.prompt_of(old))
@@ -1056,8 +1061,8 @@ class Engine:
         self.jobs[new["id"]] = new
         return new["id"]
 
-    async def wallpaper(self, r):
-        """r: files, width, height, scene, light, shot, count, seed, review. One wallpaper for each picture and number."""
+    async def wallpaper(self, r, old=""):
+        """r: files, width, height, scene, light, shot, count, seed, review. One wallpaper for each picture and number. together: everybody in one picture; into "scene": for Characters. old: the picture this is a new version of"""
         self.need_ready()
         model, off = store.model(), asyncio.get_running_loop().run_in_executor
         if model not in store.models():
@@ -1076,10 +1081,21 @@ class Engine:
                 j["wear"] = worn
                 await off(None, wear.picture, store.sticker_path(j["src"]), wear.file(j, INPUT))
             os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
+            for x, p in zip(j.get("group") or [], group.who(j, DRAFTS) if j.get("group") else []):  # its own copies: the pictures in Characters may move or change meanwhile
+                await off(None, shutil.copyfile, store.sticker_path(x["f"]), p)
+            if old:
+                j.update(old=old, **({"auto": r["auto"]} if r.get("auto") in ("new", "replace") else {}))
             await self.send(j, "draft" if review else "full")
             self.jobs[j["id"]] = j
             made.append(j["id"])
         return made
+
+    async def regroup(self, old, r):
+        """Draws a group picture from Characters again, with the same people and place."""
+        was = store.prompt_of(old)
+        w, h = wall.scene_size(was.get("shape"))
+        return await self.wallpaper({**{k: r.get(k) for k in ("seed", "count", "review", "auto") if r.get(k) is not None}, "files": [x["f"] for x in was["group"]], "together": True, "into": "scene", "width": w, "height": h,
+                                     "shape": was.get("shape") or "", "scene": was.get("scene") or "", "light": was.get("light") or "", "shot": was.get("shot") or ""}, old)
 
     async def finish(self, j):
         """The draft is approved: enlarge it, do the details and cut it out."""
@@ -1124,12 +1140,14 @@ class Engine:
                     pick.check_look(", ".join(now))
                     if j.get("look"):
                         j["look"] = ", ".join([*(["adult man", "male focus"] if store.man(j["prompt"]) else ["adult woman"]), *now])
-            full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"), j.get("light") or "", j.get("shot") or "full")
+            full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt, bool(j.get("group"))) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"), j.get("light") or "", j.get("shot") or "full")
             if j.get("duo"):
                 full, j["duo"]["full"], neg = duo.words(prompt, j["theme"], j["rating"], j["duo"], j["scene"], j.get("light") or "", j.get("shot") or "full", j["negative"])
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("whole"):
                 j["empty"] = prompt
+                if j.get("scene"):
+                    j.update(scene=prompt, light="")
             if j.get("face_new"):
                 draw = face.first(prompt, j["face_new"]["seed"])
                 if draw["look"] != j["face_new"]["look"]:  # other hair or eyes: the old face would work against it

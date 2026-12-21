@@ -6,18 +6,25 @@ from PIL import Image, ImageFilter
 from scipy import ndimage as ndi
 
 import gaps
+import group
 import heads
 
 HEAD = {"thigh": .27, "upper": .4, "face": .7}  # how much of the height the square around the head takes
-OTHERS = "(person, people, crowd, extra person, extra arms, extra legs, floating objects:1.2), (cape, veil, hood, loose fabric, cloth on floor:1.1), (watermark, signature, artist name, web address, text:1.3)"
+OTHERS = "(person, people, crowd, extra person, extra arms, extra legs, floating objects:1.2), (cape, veil, hood, loose fabric, cloth on floor:1.1), (animal ears, cat ears, bear ears, horns, extra hat, wings, tail:1.3), (watermark, signature, artist name, web address, text:1.3)"
 
 
 def solid(im):
+    return not isinstance(im, group.Group) and _solid(im)
+
+
+def _solid(im):
     return im.mode != "RGBA" or im.getchannel("A").getextrema()[0] > 250
 
 
 def lay(im, w, h, shot, place):
     """The picture in its place on an empty page of w x h. -> RGBA; transparent is what has to be drawn. place: the middle, 0 to 1"""
+    if isinstance(im, group.Group):  # several figures
+        return im.lay(w, h, shot)
     whole, im = solid(im), im.convert("RGBA")
     page = Image.new("RGBA", (w, h))
     if whole:  # it fills the height or the width, and fades into the new part
@@ -85,7 +92,7 @@ def _files(rgb, a, free, folder, name, tag):
 def graph(g, j, folder, im, base, place):
     """g: a copy of the standard graph, base: the size in which the model draws, im: the picture"""
     (bw, bh), n = base, j["id"]
-    im = im if solid(im) else gaps.clean(im) or im
+    im = im if solid(im) or isinstance(im, group.Group) else gaps.clean(im) or im
     N = lambda c, **i: {"class_type": c, "inputs": i}
     out = {k: g[k] for k in ("3", "4", "10", "11", "17")}
     out["10"]["inputs"]["text"], out["11"]["inputs"]["text"] = j["full"], j["full_negative"]

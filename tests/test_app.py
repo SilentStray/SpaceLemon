@@ -36,6 +36,7 @@ import duo  # noqa: E402
 import rename  # noqa: E402
 import renew  # noqa: E402
 import around  # noqa: E402
+import group  # noqa: E402
 import detail  # noqa: E402
 import face  # noqa: E402
 import gaps  # noqa: E402
@@ -278,6 +279,58 @@ class Content(unittest.TestCase):
             self.assertEqual((wide.getpixel((1280, 0)), wide.getpixel((1280, 540)), wide.getpixel((100, 540))), (255, 255, 0))
             for p in (keep, hold, free):
                 p.close()
+
+    @staticmethod
+    def figures(n):
+        out = []
+        for i in range(n):
+            im = Image.new("RGBA", (260, 600))
+            ImageDraw.Draw(im).rectangle((40, 10, 220, 590), fill=(20 * i + 5, 200, 30, 255))
+            out.append(im)
+        return out
+
+    def test_a_group_fits_every_page(self):
+        with mock.patch.object(group.heads, "where", lambda im: ((40, 0, 140, 100), .9)), mock.patch.object(group.gaps, "clean", lambda im: None):
+            for n in (2, 5, 12):
+                g = group.Group(self.figures(n))
+                self.assertEqual(sum(len(r) for r in g.rows(3)), n)
+                for w, h in ((1344, 768), (768, 1344), (1984, 576)):
+                    page = g.lay(w, h, "full")
+                    x0, y0, x1, y1 = page.getchannel("A").getbbox()
+                    self.assertTrue(x0 > 0 and y0 > 0 and x1 < w and y1 < h, (n, w, h, page.getbbox()))
+                    seen = {page.getpixel((x, y))[0] for x in range(0, w, 4) for y in range(0, h, 4) if page.getpixel((x, y))[3]}
+                    self.assertTrue({20 * i + 5 for i in range(n)} <= seen, (n, w, h))  # nobody is hidden
+
+    def test_a_group_is_nobodys_headshot(self):
+        with tempfile.TemporaryDirectory() as t:
+            src = os.path.join(t, "a.png")
+            Image.new("RGBA", (40, 60)).save(src)
+            lib = os.path.join(t, "lib")
+            os.makedirs(lib)
+            with mock.patch.object(store, "settings", lambda: {"library": lib, "ratings": []}), mock.patch.object(store, "known", lambda: ["sfw"]), \
+                    mock.patch.object(store, "own", lambda f: os.path.join(t, f)):
+                one = store.add_to_library(src, "Ann_Reed_sfw_western", "western", "sfw", {"prompt": "red hair"})
+                two = store.add_to_library(src, "Ann_Reed_sfw_western", "western", "sfw", {"prompt": "red hair", "group": [{"f": one, "name": "Ann Reed"}]})
+                os.utime(os.path.join(lib, *two.split("/")), (2e9, 2e9))
+                self.assertEqual([x["f"] for x in store.library() if x.get("head")], [one])
+
+    def test_a_group_goes_through_the_checks(self):
+        with tempfile.TemporaryDirectory() as t:
+            rows = []
+            for i, (name, theme, rating) in enumerate((("Ann Reed", "western", "sfw"), ("Bea Holt", "pirate", "nsfw"), ("Cat Moor", "pirate", "sfw"))):
+                self.figures(3)[i].save(os.path.join(t, f"{i}.png"))
+                rows.append({"f": f"{i}.png", "name": name, "theme": theme, "rating": rating})
+            Image.new("RGB", (50, 50)).save(os.path.join(t, "full.png"))
+            rows.append({"f": "full.png", "name": "Dee Lane", "theme": "western", "rating": "sfw"})
+            with mock.patch.object(store, "library", lambda: rows), mock.patch.object(store, "sticker_path", lambda f: os.path.join(t, f)):
+                r = {"files": ["0.png", "1.png", "2.png"], "together": True, "width": 1920, "height": 1080, "scene": "beach", "count": 2}
+                a = wall.jobs(r)
+                self.assertEqual((len(a), a[0]["kind"], a[0]["theme"], a[0]["rating"], a[0]["title"]), (2, "wall", "pirate", "nsfw", "Ann Reed and 2 others"))
+                b = wall.jobs({**r, "into": "scene", "shape": "portrait"})[0]
+                self.assertEqual((b.get("kind"), b["title"], b["theme"], b["scene"], len(b["group"])), (None, "Ann Reed", "western", "beach", 3))
+                for bad in (["0.png"], ["0.png", "full.png"]):
+                    with self.assertRaises(store.Problem):
+                        wall.jobs({**r, "files": bad})
 
     def test_prompts_cover_every_rating(self):
         for r in ("sfw", "nsfw"):

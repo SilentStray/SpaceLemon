@@ -22,7 +22,7 @@ partial class Studio
         if (wShape == null) { wShape = walls.shapes[0].name; wWide = walls.shapes[0].sizes[0].w.ToString(); wHigh = walls.shapes[0].sizes[0].h.ToString(); }
         if (wRating == "" && Ratings.Count > 0) wRating = Ratings[0];
     }
-    void WallFrom(List<string> files) { files = files.Where(f => Item(f) != null).ToList(); if (files.Count == 0) return; wOn.Clear(); wOn.AddRange(files); wTheme = wFind = ""; wRating = files.Count == 1 ? Item(files[0]).rating ?? "" : ""; wHow = "whole"; Go("wall"); }
+    void WallFrom(List<string> files, bool together = false) { files = files.Where(f => Item(f) != null).ToList(); if (files.Count == 0) return; wOn.Clear(); wOn.AddRange(files); wTheme = wFind = ""; wRating = files.Count == 1 ? Item(files[0]).rating ?? "" : ""; wHow = together ? "together" : "whole"; Go("wall"); }
     /// A chosen picture: from the library, or ("wall:...") a saved wallpaper that gets another size
     (string name, string theme, string pic)? Chosen(string f) { if (f.StartsWith("wall:")) { var w = walls?.saved.FirstOrDefault(y => "wall:" + y.f == f); return w == null ? ((string, string, string)?)null : (w.name, w.theme, WallUrl(w, true)); } var x = Item(f); return x == null ? ((string, string, string)?)null : (x.name, x.theme, Thumb(f)); }
 
@@ -33,7 +33,7 @@ partial class Studio
         {
             // who
             var who = new WrapPanel(); var count = Soft(""); Button go = null; Action total = () => { };
-            var chosen = new ContentControl { Focusable = false }; bool whole() => wHow == "whole";
+            var chosen = new ContentControl { Focusable = false }; bool all() => wHow == "together"; bool whole() => wHow != "draw"; // all: everybody in one picture
             void show() { var rows = wOn.Select(f => (f, x: Chosen(f))).Where(y => y.x != null).ToList(); chosen.Content = rows.Count == 0 ? null : Bar(rows.Take(12).Select(y => { var b = B(Pics.Show(y.x.Value.pic, 200, 72, y.x.Value.name), () => { wOn.Remove(y.f); fill(); total(); }, "card", $"{y.x.Value.name}. Click to take it off"); return b; }), rows.Count > 12 ? Soft($"and {rows.Count - 12} more") : null); }
             TextBlock One(string t) { var b = Soft(t); b.TextWrapping = TextWrapping.NoWrap; b.TextTrimming = TextTrimming.CharacterEllipsis; return b; }
             void fill()
@@ -63,12 +63,13 @@ partial class Studio
             void scenes() // only the backgrounds that belong to the theme of the chosen characters
             {
                 var of = wOn.Select(Chosen).Where(x => x != null).Select(x => x.Value.theme).Distinct().OrderBy(x => x).ToList(); var key = string.Join("|", of); if (key == sceneFor) return; sceneFor = key;
-                var fit = of.Count == 0 ? new List<Scene>() : ScenesOf(walls.scenes, of); if (wScene != "" && wScene != Own && !fit.Any(x => x.name == wScene)) wScene = "";
+                var fit = of.Count == 0 ? new List<Scene>() : all() ? walls.scenes.Where(x => x.themes.Intersect(of).Any()).ToList() : ScenesOf(walls.scenes, of); if (wScene != "" && wScene != Own && !fit.Any(x => x.name == wScene)) wScene = "";
                 void shown() => own.Visibility = wScene == "" ? Visibility.Collapsed : Visibility.Visible;
-                scene.Content = Pick(new[] { ("", whole() ? "Fits the picture" : "Fits the theme of the character") }.Concat(fit.Select(x => (x.name, x.name))).Concat(new[] { (Own, "Write my own") }), wScene, v => { wScene = v; shown(); var s = walls.scenes.FirstOrDefault(x => x.name == v); if (s != null) text.Text = s.prompt; }, "Background"); shown();
+                scene.Content = Pick(new[] { ("", all() ? "Fits the theme" : whole() ? "Fits the picture" : "Fits the theme of the character") }.Concat(fit.Select(x => (x.name, x.name))).Concat(new[] { (Own, "Write my own") }), wScene, v => { wScene = v; shown(); var s = walls.scenes.FirstOrDefault(x => x.name == v); if (s != null) text.Text = s.prompt; }, "Background"); shown();
             }
             var light = Pick(new[] { ("", "As in the background"), ("morning", "Morning"), ("golden", "Golden hour"), ("overcast", "Cloudy"), ("rain", "Rain"), ("night", "Night"), ("neon", "Neon lights") }, wLight, v => wLight = v);
-            var shot = Pick(new[] { ("auto", "Choose for me"), ("far", "Small, with a lot of background"), ("full", "Whole body"), ("thigh", "From the knees up"), ("upper", "Upper body"), ("face", "Close-up") }, wShot, v => wShot = v);
+            if (all() && (wShot == "upper" || wShot == "face")) wShot = "auto";
+            var shot = Pick(new[] { ("auto", "Choose for me"), ("far", "Small, with a lot of background"), ("full", "Whole body"), ("thigh", "From the knees up"), ("upper", "Upper body"), ("face", "Close-up") }.Where(x => !all() || x.Item1 != "upper" && x.Item1 != "face"), wShot, v => wShot = v);
             // how large
             TextBox wide = null, high = null; ContentControl size = new ContentControl { Focusable = false };
             wide = Box(wWide, v => wWide = v, "Width"); high = Box(wHigh, v => wHigh = v, "Height");
@@ -81,14 +82,14 @@ partial class Studio
             var shape = Pick(Same(walls.shapes.Select(x => x.name).Concat(new[] { Own })), wShape, v => { wShape = v; wide.Text = wWide; high.Text = wHigh; sizes(); }); sizes();
             go = B("Generate", async () =>
             {
-                int n = (int)Read(wCount, "Wallpapers of each", 1, 10);
-                await Api.Post<NewJobs>("/api/wallpapers", new { files = wOn, width = wWide.Trim(), height = wHigh.Trim(), scene = wScene == "" ? "" : wText, light = wLight, shot = wShot, place = wPlace, whole = whole(), count = n, seed = wSeed }); await Poll(); DrawWalls();
+                int n = (int)Read(wCount, "How many", 1, 10);
+                await Api.Post<NewJobs>("/api/wallpapers", new { files = wOn, width = wWide.Trim(), height = wHigh.Trim(), scene = wScene == "" ? "" : wText, light = wLight, shot = wShot, place = wPlace, whole = whole(), together = all(), count = n, seed = wSeed }); await Poll(); DrawWalls();
             }, "main", "Draws the wallpapers: the character and the background together");
-            total = () => { scenes(); show(); int.TryParse(wCount, out int n); count.Text = wOn.Count == 0 ? "Choose a character first." : $"{Many(wOn.Count * Math.Max(1, n), "wallpaper")}, one character in each."; go.IsEnabled = Ready && wOn.Count > 0; };
+            total = () => { scenes(); show(); int.TryParse(wCount, out int n); if (all()) { bool ok = wOn.Count >= 2 && wOn.Count <= 12; count.Text = ok ? $"{Many(Math.Max(1, n), "wallpaper")} with {wOn.Count} characters." : wOn.Count < 2 ? "Choose at least two characters." : "Twelve characters is the most."; go.IsEnabled = Ready && ok; return; } count.Text = wOn.Count == 0 ? "Choose a character first." : $"{Many(wOn.Count * Math.Max(1, n), "wallpaper")}, one character in each."; go.IsEnabled = Ready && wOn.Count > 0; };
             fill(); total();
-            Put(Keep(Col(12, H2("Make a wallpaper"), Tabs(wHow, v => { wHow = v; wOn.RemoveAll(f => v == "draw" && f.StartsWith("wall:")); Render(); }, ("draw", "Draw the character again", "A new picture of the character, drawn together with the background"), ("whole", "Use the picture itself", "The picture stays exactly as it is, and the scene is drawn around it. A picture that has a background is made wider or taller")), Soft(whole() ? "The picture stays exactly as it is. The app draws the scene around it, out to the edges of the screen." : "The app draws the character again, together with the background. The pose can be different."), chosen, H3(whole() ? "1. Choose pictures" : "1. Choose characters"), Row(theme, rating), find, Framed(who, 230), Bar(B("None", () => { wOn.Clear(); fill(); total(); })),
-                H3("2. Choose a background"), Field("Background", scene, "Only the backgrounds that belong to the theme of the characters you chose. The list is the file backgrounds.txt in the prompts folder. You can add your own lines"), own, Row(Field("Light and weather", light), Field("Character", shot, "How much of the picture the character takes")), Field("Place of the character", Pick(new[] { ("left", "Left"), ("centre", "Centre"), ("right", "Right") }, wPlace, v => wPlace = v), "Left or right leaves room for the icons on your desktop. Only for wide pictures"),
-                H3("3. Choose a size"), Field("Shape", shape), size, Row(Field("Wallpapers of each", Box(wCount, v => { wCount = v; total(); })), Field("Seed", Box(wSeed, v => wSeed = v, "Random"), "The same seed and words give the same picture")), count, Bar(go, HelpButton("wall"))), "wall"), 400, wallBox, null, 0, true);
+            Put(Keep(Col(12, H2("Make a wallpaper"), Tabs(wHow, v => { wHow = v; wOn.RemoveAll(f => v != "whole" && f.StartsWith("wall:")); Render(); }, ("draw", "Draw again", "A new picture of the character, drawn together with the background"), ("whole", "Keep picture", "The picture stays exactly as it is, and the scene is drawn around it. A picture that has a background is made wider or taller"), ("together", "All in one", "Two to twelve characters together in one wallpaper. Everybody stays exactly as they are")), Soft(all() ? "Everybody you choose stands together in one wallpaper, exactly as in their own picture. The app draws the scene around them." : whole() ? "The picture stays exactly as it is. The app draws the scene around it, out to the edges of the screen." : "The app draws the character again, together with the background. The pose can be different."), chosen, H3(whole() ? "1. Choose pictures" : "1. Choose characters"), Row(theme, rating), find, Framed(who, 230), Bar(B("None", () => { wOn.Clear(); fill(); total(); })),
+                H3("2. Choose a background"), Field("Background", scene, "Only the backgrounds that belong to the theme of the characters you chose. The list is the file backgrounds.txt in the prompts folder. You can add your own lines"), own, Row(Field("Light and weather", light), Field(all() ? "Characters" : "Character", shot, "How much of the picture the character takes")), all() ? null : Field("Place of the character", Pick(new[] { ("left", "Left"), ("centre", "Centre"), ("right", "Right") }, wPlace, v => wPlace = v), "Left or right leaves room for the icons on your desktop. Only for wide pictures"),
+                H3("3. Choose a size"), Field("Shape", shape), size, Row(Field(all() ? "How many" : "Wallpapers of each", Box(wCount, v => { wCount = v; total(); })), Field("Seed", Box(wSeed, v => wSeed = v, "Random"), "The same seed and words give the same picture")), count, Bar(go, HelpButton("wall"))), "wall"), 400, wallBox, null, 0, true);
             DrawWalls();
         };
     }

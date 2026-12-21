@@ -14,6 +14,7 @@ from PIL.PngImagePlugin import PngInfo
 import around
 import detail
 import face
+import group
 import mix
 import store
 import style
@@ -203,6 +204,11 @@ def check(w, h):
     return w, h
 
 
+def scene_size(shape):
+    """The finished size of a picture from Scene with several people"""
+    return {"portrait": (1792, 2688), "landscape": (2688, 1792)}.get(shape, (2432, 1792))
+
+
 def base(w, h):
     """The size in which the model draws: about 1.2 million pixels in nearly the same shape."""
     sizes = [(a, b) for a in range(576, 2113, 64) for b in range(576, 2113, 64) if 1.0e6 <= a * b <= 1.42e6]
@@ -282,6 +288,8 @@ def jobs(r):
         shot = "thigh" if w >= h * 1.2 else "full"
     place = r.get("place") if r.get("place") in PLACES else "centre"
     items, home = {x["f"]: x for x in store.library()}, store.current()["id"]
+    if r.get("together"):
+        return _together(files, count, r, w, h, scene, r.get("shot"), rows, items, home)
     if r.get("whole"):
         return _whole(files, count, r, w, h, scene, shot, place, rows, items, home)
     for f in files:
@@ -323,12 +331,48 @@ def _whole(files, count, r, w, h, scene, shot, place, rows, items, home):
     return out
 
 
-def words_around(back):
+def _together(files, count, r, w, h, scene, shot, rows, items, home):
+    """Everybody in one picture, each as in their own picture. into: "scene" saves it in Characters with the first one, otherwise it is a wallpaper"""
+    if not group.LEAST <= len(files) <= group.MOST:
+        raise store.Problem(f"Choose {group.LEAST} to {group.MOST} pictures to put together. You chose {len(files)}.")
+    who, full = [], []
+    for f in files:
+        x = items.get(f)
+        if not x:
+            raise store.Problem("One of these pictures is not in Characters any more.")
+        with Image.open(source(f)) as im:
+            if around.solid(im):
+                full.append(x["name"])
+        who.append(x)
+    if full:
+        raise store.Problem(f"Only pictures without a background can be put together. Take off or change the {'one' if len(full) == 1 else 'ones'} of: {', '.join(dict.fromkeys(full))}.")
+    themes, order = [x["theme"] for x in who], store.known()
+    theme = max(dict.fromkeys(themes), key=themes.count)  # most of them are from there
+    rating = max((x["rating"] for x in who), key=lambda g: order.index(g) if g in order else len(order))  # the most revealing one counts
+    first, alone = who[0], r.get("into") == "scene"
+    names = list(dict.fromkeys(x["name"] for x in who))
+    if alone:
+        theme, title = first["theme"], first["name"]
+    else:
+        title = names[0] if len(names) == 1 else f"{names[0]} and {names[1]}" if len(names) == 2 else f"{names[0]} and {len(names) - 1} others"
+    out = []
+    for _ in range(count):
+        one = store.choose(scene) if scene and scene != "auto" else scene_for(theme, rows)
+        back = ", ".join(y for y in (one, LIGHTS.get(r.get("light") or "", "")) if y)
+        full_, neg = words_around(back, True)  # somewhere to stand
+        x = {"whole": True, "group": [{"f": y["f"], "name": y["name"]} for y in who], "library": home, "old": "", "src": files[0], "sheet": "", "theme": theme, "rating": rating, "title": title,
+             "stem": f"{store.slug(title)}_{store.slug(rating)}_{theme}", "prompt": back, "common": "", "negative": "", "full": full_, "full_negative": neg, "empty": back,
+             "shot": shot if shot in group.TALL else "full", "light": r.get("light") if r.get("light") in LIGHTS else "", "place": "centre", "mode": "wall", "w": w, "h": h}
+        out.append({**x, "scene": one, "shape": r["shape"] if r.get("shape") in ("landscape", "portrait") else ""} if alone else {**x, "kind": "wall"})
+    return out
+
+
+def words_around(back, ground=False):
     """(prompt, negative) for what is drawn around a picture that stays as it is"""
     back = store.booru(back).strip(" ,")
     if back:
         store.final_prompt(back, "", "")  # the same check as for every prompt
-    return (f"(no humans:1.2), {back + ', ' if back else ''}scenery, detailed background, beautiful lighting, masterpiece, best quality, amazing quality",
+    return (f"(no humans:1.2), {back + ', ' if back else ''}{'(ground, floor in foreground:1.2), ' if ground else ''}scenery, detailed background, beautiful lighting, masterpiece, best quality, amazing quality",
             f"{around.OTHERS}, {AVOID}, lowres, worst quality, bad quality, blurry")
 
 
@@ -372,12 +416,15 @@ def apart(g, j, folder, width, height):
             g[n]["inputs"]["attn_mask"] = ["620", 0]
 
 
-def graph(g, j, folder, clothes):
+def graph(g, j, folder, clothes, drafts=""):
     """g: a copy of the standard graph. The first drawing, and after the review: enlarging, more detail, face, eyes and hands, and the exact size."""
     bw, bh = base(j["w"], j["h"])
     if j.get("whole"):
-        with Image.open(source(j["src"])) as im:
-            out = around.graph(g, j, folder, im.convert("RGBA"), (bw, bh), PLACES[j["place"]])
+        if j.get("group"):
+            out = around.graph(g, j, folder, group.load(j, drafts), (bw, bh), .5)
+        else:
+            with Image.open(source(j["src"])) as im:
+                out = around.graph(g, j, folder, im.convert("RGBA"), (bw, bh), PLACES[j["place"]])
         for n in ("13", "73"):
             if n in out:
                 calm(out, n)

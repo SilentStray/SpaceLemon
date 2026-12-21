@@ -406,6 +406,17 @@ def slug(text):
 
 
 # ---------------------------------------------------------------- library
+@lru_cache(maxsize=20000)
+def _shared(path, stamp):
+    """Are there several characters in this picture? The note is at the start of the file."""
+    try:
+        with open(path, "rb") as f:
+            top = f.read(16384)
+    except OSError:
+        return False
+    return b"spacelemon" in top and (b'"group": [' in top or b'"duo": {' in top)
+
+
 def library():
     root, items, names, pat = settings()["library"], [], known(), _file_pattern(tuple(known()))
     for theme in sorted(os.listdir(root), key=str.lower):
@@ -425,10 +436,12 @@ def library():
                     if os.path.splitext(f)[0].lower() + ".webp" in moving:
                         items[-1]["anim"] = int(os.path.getmtime(os.path.join(d, os.path.splitext(f)[0] + ".webp")))
     chosen = read_json(own("faces.json"), {})
-    best = {}  # the picture whose head stands for the character in lists: the newest, sfw if there is one
+    best, of = {}, {}  # the picture whose head stands for the character in lists: the newest, sfw if there is one, and with nobody else in it
     for x in items:
-        if x["name"] not in best or (x["rating"] == "sfw", x["t"]) > (best[x["name"]]["rating"] == "sfw", best[x["name"]]["t"]):
-            best[x["name"]] = x
+        of.setdefault(x["name"], []).append(x)
+    for name, mine in of.items():
+        mine.sort(key=lambda x: (x["rating"] == "sfw", x["t"]), reverse=True)
+        best[name] = mine[0] if len(mine) == 1 else next((x for x in mine if not _shared(os.path.join(root, *x["f"].split("/")), x["t"])), mine[0])
     for x in items:
         if chosen.get(x["name"].lower()) == x["f"]:  # the person chose this face
             best[x["name"]] = x
@@ -650,7 +663,7 @@ def prompt_at(path, rel):
         raw = im.info.get("spacelemon")
     if raw:
         try:
-            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo")}}
+            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", "group")}}
         except ValueError:
             pass
     m = FILE.match(os.path.splitext(os.path.basename(path))[0])

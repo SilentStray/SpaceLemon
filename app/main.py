@@ -160,7 +160,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "scene", "light", "shot", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"], "tags": s["tags"],
@@ -237,7 +237,10 @@ async def wallpapers(request):
 
 @routes.post("/api/wallpapers")
 async def make_wallpapers(request):
-    return web.json_response({"jobs": await E.wallpaper(await request.json())})
+    r = await request.json()
+    if r.get("into") == "scene":
+        r["width"], r["height"] = wall.scene_size(r.get("shape"))
+    return web.json_response({"jobs": await E.wallpaper(r)})
 
 
 @routes.post("/api/wallpapers/remove")
@@ -995,6 +998,13 @@ async def keep(request):
     return web.json_response(await keep_job(job(request), await request.json()))
 
 
+def _words_of(f):
+    try:
+        return store.prompt_of(f)
+    except (store.Problem, OSError):  # removed since then
+        return {"prompt": "", "common": "", "negative": store.negative("", "")}
+
+
 async def keep_job(j, r):
     if j.get("kind") == "wear":
         if j["status"] != "review":
@@ -1036,6 +1046,9 @@ async def keep_job(j, r):
         meta["style"] = j["style"]
     if j.get("duo"):
         meta["duo"] = {k: j["duo"][k] for k in ("f", "name", "act")}
+    if j.get("group"):  # it is kept with the first one, and has their prompt
+        p = await work(_words_of, j["group"][0]["f"])
+        meta.update(prompt=p["prompt"], common=p["common"], negative=p["negative"], group=j["group"], borrowed=True)  # no guide for their outfit
     if wear.borrowed(j):
         meta["borrowed"] = True
     other = not j["old"] and await work(store.stranger, j["title"])
@@ -1045,8 +1058,9 @@ async def keep_job(j, r):
         out = await settle(new, str(r["replaces"]), str(r.get("sheet") or ""), False)
     else:
         out = await settle(new, j["old"], j["sheet"] if r.get("swap") else "", r.get("remove_old"))
-    await work(face.remember, j, eng.INPUT)
-    if not j["old"]:  # a new character can be mixed with other themes and ratings from now on
+    if not j.get("group"):
+        await work(face.remember, j, eng.INPUT)
+    if not j["old"] and not j.get("group"):  # a new character can be mixed with other themes and ratings from now on
         job_ = j["stem"].partition(f"_{store.slug(j['rating'])}_{j['theme']}")[2].replace("_", " ").strip()
         if other:
             await work(mix.drop, j["title"])
@@ -1141,7 +1155,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo") if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", "group") if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

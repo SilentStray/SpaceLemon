@@ -18,6 +18,7 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Keep them the same person.** New pictures follow the face and clothes of the character. Their look is fixed once you save a picture.
 - **Make scenes.** Draw your characters in a place, such as a castle or a rainy street. Every theme has its own backgrounds, and you choose the light, the weather and how close we are.
 - **Put two characters together.** Friends, rivals or a couple in one scene. Each keeps their own looks and clothes.
+- **Make group pictures.** Select 2 to 12 characters and put them all in one scene or wallpaper. Everybody stays exactly as they are.
 - **Change the style.** Switch the whole look with one click: 90s anime, chibi, watercolour, bold comic lines and more.
 - **Change the outfit.** Swap only the clothes on a finished picture. The face, the hair and the pose stay.
 - **Make a character card.** One page with front, side and back views, expressions, colours and a short profile.

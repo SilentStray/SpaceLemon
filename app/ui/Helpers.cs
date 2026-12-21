@@ -19,7 +19,7 @@ public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, look, style; public RefPick @ref; public Duo duo;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, look, style; public RefPick @ref; public Duo duo; public List<Duo> group;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
     public string quality, auto; public double? seconds; public double left; public int place, redoing; public bool redo, better;
     public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
@@ -27,7 +27,7 @@ public class Job
     public bool Done => status == "done";
 }
 public class State { public Dictionary<string, int> tags; public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public Duo duo; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style; public long? seed; public Pose pose; }
+public class PromptInfo { public Duo duo; public List<Duo> group; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
 public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
@@ -112,7 +112,7 @@ static class Glyph
         Tell("Erase marked", "Makes the marked part transparent. Key: Delete"); Tell("Paint marked", "Fills the marked part with the paint colour");
         Tell("Save all", "Saves every finished picture and animation here to Characters, and clears them from this page"); Tell("Close saved", "Takes the saved pictures off this page. They stay in Characters"); Tell("Close", "Takes it off this page. It stays in Characters");
         Tell("Regenerate selected", "Draws the selected pictures again at once, with their own prompt and a new seed. The old ones stay until you replace them");
-        Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
+        Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Add("E902", "Put together in one picture"); Tell("Put together in one picture", "All selected characters together in one scene or wallpaper. Select 2 to 12 pictures"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
         Add("E70F", "Edit theme"); Add("E7B3", "Edit rating"); Add("E8C8", "Duplicate"); Add("E8D2", "Prompts"); Add("E74D", "Remove theme", "Remove rating"); Add("E777", "Start again");
         Add("E790", "Paint marked"); Add("E75C", "Erase marked"); Add("E7A7", "Undo removal"); Add("E78C", "Save all"); Add("E711", "Close", "Close saved"); Add("E72C", "Regenerate selected"); Add("E91B", "Make wallpapers"); Add("E740", "Other size"); Add("F272", "Magic wand");
         Tell("Clear marks", "Takes your marks away. The picture stays as it is");
