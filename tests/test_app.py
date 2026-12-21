@@ -31,7 +31,9 @@ import numpy as np  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402
 import animate  # noqa: E402
 import care  # noqa: E402
+import card  # noqa: E402
 import clips  # noqa: E402
+import duo  # noqa: E402
 import rename  # noqa: E402
 import renew  # noqa: E402
 import around  # noqa: E402
@@ -45,6 +47,7 @@ import pick  # noqa: E402
 import parts  # noqa: E402
 import rules  # noqa: E402
 import store  # noqa: E402
+import style  # noqa: E402
 import timing  # noqa: E402
 import upgrade  # noqa: E402
 import wall  # noqa: E402
@@ -885,6 +888,52 @@ class Shapes(unittest.TestCase):
             finally:
                 engine.DRAFTS = old
 
+    def test_one_person_only(self):
+        """Two people: drawn again up to three times, with another seed. One person who is cut off is still better than two."""
+        import engine
+        import people
+        from PIL import Image, ImageDraw
+
+        def drawn(d, n, foot=0):
+            im = Image.new("RGB", (1344, 896), "white")
+            ImageDraw.Draw(im).rectangle((500, 200, 700 + foot, 896 if foot else 700), fill="navy")
+            im.save(os.path.join(d, "a", f"{n}.png"))
+            return f"{n}.png"
+        for fits, seen, feet, steps, best, pair in ((True, [1, 1, 0], [0, 0, 0], [1, 1, 0], "2.png", False), (True, [1, 1, 1, 1], [0] * 4, [1, 1, 1, 0], "0.png", True),
+                                                    (False, [1, 0], [0, 400], [1, 0], "1.png", False), (True, [0], [0], [0], "0.png", False)):
+            with tempfile.TemporaryDirectory() as d, mock.patch.object(engine, "DRAFTS", d), mock.patch.object(people, "several", mock.Mock(side_effect=[bool(x) for x in seen])):
+                os.makedirs(os.path.join(d, "a"))
+                j = {"id": "a", "shape": "landscape"}
+                for n, foot in enumerate(feet):
+                    more, name = engine.Engine.settle(j, drawn(d, n, foot), fits)
+                    self.assertEqual(more, bool(steps[n]), (seen, n))
+                    self.assertEqual(j["page"], [1344, 896])
+                self.assertEqual((name, j["pair"], j.get("pairs", 0), j.get("try", 0)), (best, pair, sum(steps), 0))
+        new = {"mode": "new", "scene": ""}
+        self.assertTrue(engine.Engine.may_check({**new, "crop": True}))
+        for x in ({"mode": "redraw"}, {"scene": "beach"}, {"kind": "wear"}):
+            self.assertFalse(engine.Engine.may_check({**new, **x}))
+
+    def test_people_are_counted(self):
+        import numpy
+        import people
+        import pose
+        import read
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (1344, 896), "white")
+        ImageDraw.Draw(im).rectangle((200, 200, 400, 800), fill="navy")
+        ImageDraw.Draw(im).rectangle((800, 200, 1000, 800), fill="navy")
+        with mock.patch.object(read, "here", lambda: True):
+            for got, two in (({"solo": .95}, False), ({"2girls": .7, "multiple girls": .6}, True), ({"solo": .8, "multiple views": .5}, False), ({}, False)):
+                with mock.patch.object(read, "scores", lambda im: got):
+                    self.assertEqual(people.several(im), two, got)
+            with mock.patch.object(read, "scores", mock.Mock(side_effect=OSError("x"))):
+                self.assertFalse(people.several(im))
+        for sure, two in ((.8, True), (.1, False)):
+            with mock.patch.object(read, "here", lambda: False), mock.patch.object(pose, "READER", __file__), mock.patch.object(pose, "_find", lambda rgb: (numpy.zeros((133, 2)), numpy.full(133, sure))):
+                self.assertEqual(people.several(im), two)
+        self.assertEqual(people._apart(Image.new("RGB", (300, 300), "white")), 0)
+
     def test_a_little_cut_off(self):
         """Only the missing strip is drawn, once; the rest of the picture is not touched."""
         import edit
@@ -1025,7 +1074,7 @@ class Retry(unittest.TestCase):
             return 200, {"prompt_id": "p2"}
         E.get, E.post = get, post
         E.client = "c"
-        with mock.patch.object(E, "build", lambda j: {}), mock.patch.object(E, "may_retry", lambda j: False), mock.patch.object(engine.parts, "need", lambda: None):
+        with mock.patch.object(E, "build", lambda j: {}), mock.patch.object(E, "may_check", lambda j: False), mock.patch.object(engine.parts, "need", lambda: None):
             asyncio.run(E.restart(j))
         self.assertEqual([c[0] for c in calls], ["/interrupt", "/prompt"])
         self.assertTrue(calls[1][1]["front"])
@@ -1086,7 +1135,7 @@ class Backgrounds(unittest.TestCase):
     P, C, N = "red hair, coat, boots", "1girl, solo, adult woman, (white background, simple background:1.2), {prompt}, masterpiece", "scenery, blurry"
 
     def test_prompt(self):
-        """The background takes the place of the white page; without one nothing changes."""
+        """The background takes the place of the white page; without one only the words for one character get stronger."""
         import store
         import wall
         full, neg = wall.behind(self.P, self.C, self.N, "beach, palm tree")
@@ -1094,7 +1143,10 @@ class Backgrounds(unittest.TestCase):
         self.assertIn("red hair", full)
         self.assertNotIn("white background", full)
         self.assertNotIn("scenery,", neg)
-        self.assertEqual(wall.behind(self.P, self.C, self.N, ""), store.final_prompt(self.P, self.C, self.N))
+        plain, no = store.final_prompt(self.P, self.C, self.N)
+        alone, never = wall.behind(self.P, self.C, self.N, "")
+        self.assertEqual(alone.split("), ", 1)[1], plain.replace("1girl, solo, ", "", 1))
+        self.assertTrue(never.endswith(no))
         near, _ = wall.behind(self.P, self.C, self.N, "beach", "night", "upper")
         self.assertIn("upper body", near)
         self.assertIn("moonlight", near)
@@ -1106,8 +1158,7 @@ class Backgrounds(unittest.TestCase):
         """Whatever the words say: no other people, no place, always solo on a white page."""
         import wall
         full, _ = wall.behind("red hair, 1boy, (2girls, coat:1.2), outdoors, city background, (blue sky:1.1), boots", "1girl, adult woman, {prompt}, masterpiece, detailed background", self.N, "")
-        tags = full.split(", ")
-        self.assertIn("solo", tags)
+        self.assertTrue(full.startswith("(1girl, solo:1."), full)
         self.assertIn("(white background, simple background:1.2)", full)
         self.assertEqual(full.count("white background"), 1)
         self.assertIn("(coat:1.2)", full)
@@ -1117,6 +1168,23 @@ class Backgrounds(unittest.TestCase):
         self.assertTrue("1boy" in his and "solo" in his and "white background" in his and "multiple boys" in neg)
         self.assertNotIn("multiple boys", his)
         self.assertIn("white background", wall.behind("red hair, coat", "", "", "")[0])
+
+    def test_create_stresses_one_character(self):
+        """1girl or 1boy and solo come first with weight, once, and other people weigh against it, once."""
+        import wall
+        for words, who in (("red hair, coat", "1girl"), ("adult man, male focus, red hair, coat", "1boy")):
+            full, neg = wall.behind(words, self.C, "blurry, 2girls, (multiple girls, text:1.2), multiple views", "")
+            self.assertTrue(full.startswith(f"({who}, solo:1."), full)
+            self.assertEqual((full.count(who), full.count("solo")), (1, 1))
+            self.assertTrue(neg.startswith("(multiple girls, multiple boys"), neg)
+            self.assertEqual((neg.count("2girls"), neg.count("multiple girls"), neg.count("multiple views")), (1, 1, 1))
+            self.assertIn("(text:1.2)", neg)
+            self.assertIn("childlike", neg)
+            self.assertIn("adult man" if who == "1boy" else "adult woman", full)
+            whole, never = store.whole(full, neg)  # and the words for the whole body leave it alone
+            self.assertTrue(whole.startswith(f"({who}, solo:1."), whole)
+            self.assertIn("multiple girls", never)
+        self.assertNotIn("solo:1.", wall.behind(self.P, self.C, self.N, "forest")[0])  # a scene stays as it was
 
     def test_saved_whole_and_never_cropped(self):
         import engine
@@ -1289,6 +1357,23 @@ class Pieces(unittest.TestCase):
         with self.assertRaises(store.Problem):
             pick.draw("look", "fantasy", "sfw", False)
 
+    def test_as_many_random_tags_as_wanted(self):
+        for theme, man in (("fantasy", False), ("beach", True), ("contemporary", False)):
+            for part, most in pick.MOST.items():
+                for many in range(1, 8):
+                    for i in range(6):
+                        got = pick.draw(part, theme, "sfw", man, seed=i, many=many)
+                        self.assertEqual(len({rules.same(x) for x in got}), len(got))
+                        self.assertTrue(1 <= len(got) <= min(many, most), (part, many, got))
+                        if many <= 3 or part != "pose":
+                            self.assertEqual(len(got), min(many, most), (theme, part, many, got))
+                        roles = {x for x, v in rules.rules("theme", theme, man)["roles"]["terms"].items() if v}
+                        self.assertLessEqual(len(roles & set(got)), 1)
+        self.assertFalse(pick._beside("faces", "light smile", [("faces", "grin")]))
+        self.assertTrue(pick._beside("faces", "closed eyes", [("faces", "grin")]))
+        self.assertFalse(pick._beside("arms", "hand on own hip", [("arms", "hugging own legs")]))
+        self.assertTrue(pick._beside("arms", "hand on own hip", [("arms", "hand in own hair")]))
+
     def test_build_tags_are_a_look(self):
         self.assertEqual(pick.sort("gigantic breasts"), "look")
 
@@ -1340,6 +1425,21 @@ class Pieces(unittest.TestCase):
                 pick.check_look(x)
                 self.assertFalse([y for y in pick.words(x) if y not in listed and y not in pick.WHO])
 
+    def test_random_tags_for_several_new_ones(self):
+        for man in (False, True):
+            listed = {x for g in pick.groups("", "", man)["look"] for x in g["tags"]}
+            for _ in range(30):
+                same = pick.together("same", man)
+                self.assertEqual((len(same), len({pick._group(x) for x in same})), (3, 3), same)
+                deal = pick.together("spread", man)
+                count = lambda g: sum(pick._group(x) == g for x in deal)
+                self.assertEqual([count(g) for g, _ in pick.SHARED], [n for _, n in pick.SHARED], deal)
+                self.assertEqual(len(set(deal)), len(deal))
+                self.assertLessEqual({*same, *deal}, listed)
+                self.assertFalse(set(deal) & set(pick.together("spread", man, ", ".join(deal))) - {x for x in deal if pick._group(x) == "build"})
+                people = pick.spread(", ".join(deal), ["A", "B", "C"], man)
+                self.assertEqual(len({next(x for x in pick.words(p) if pick._group(x) == "hair") for p in people.values()}), 3)
+
     def test_many_new_ones_share_what_was_chosen(self):
         for man in (False, True):
             for _ in range(30):
@@ -1382,6 +1482,58 @@ class Looks(unittest.TestCase):
 
     def test_look_of_a_whole_prompt(self):
         self.assertEqual(mix.look_of("{name}, black hair, green eyes, smile, red jacket, boots, standing"), "black hair, green eyes")
+
+
+class Creating(unittest.TestCase):
+    """Styles, two characters in a scene, and the character card."""
+
+    ONE = "adult woman, long hair, red hair, orange eyes, blue jacket, brown pants, boots, standing, smile"
+    MAN = "adult man, male focus, short hair, black hair, beard, white shirt, green vest, black pants"
+
+    def test_styles(self):
+        for k in style.STYLES:
+            full, avoid = style.put(k, self.ONE, "blurry")
+            self.assertNotEqual(full, self.ONE)
+            self.assertIn("red hair", full)
+            self.assertIn("blurry", avoid)
+            self.assertTrue(os.path.isfile(os.path.join(style.PICTURES, k + ".jpg")), k)
+        self.assertEqual(style.put("", self.ONE, "blurry"), (self.ONE, "blurry"))
+
+    def test_chibi_is_pg_only(self):
+        style.check("chibi", "sfw", self.ONE)
+        for rating in ("nsfw", "nsfw+", "nsfw++"):
+            with self.assertRaises(store.Problem):
+                style.check("chibi", rating, self.ONE)
+            with self.assertRaises(store.Problem):
+                style.check("", rating, self.ONE + ", chibi")
+
+    def other(self, man):
+        return {"act": "holding hands", **duo.person(self.MAN if man else self.ONE.replace("red", "green"), "western", "sfw", False, "")}
+
+    def test_two_keep_their_own_words(self):
+        a, b, avoid = duo.words(self.ONE, "western", "sfw", self.other(False), "beach", "", "full", "blurry, 2girls")
+        self.assertTrue("red hair" in a and "red hair" not in b and "green hair" in b and "green hair" not in a)
+        for x in (a, b):
+            self.assertIn("2girls", x)
+            self.assertIn("beach", x)
+            self.assertIn("holding hands", x)
+        self.assertNotIn("2girls", avoid)
+        self.assertIn("childlike", avoid)
+
+    def test_two_counts(self):
+        a, b, avoid = duo.words(self.ONE, "western", "sfw", self.other(True), "beach", "", "full", "blurry")
+        self.assertTrue("1girl, 1boy" in a and "1girl, 1boy" in b and "2boys" in avoid)
+        self.assertTrue("beard" in b and "beard" not in a)
+        self.assertIn("2boys", duo.words(self.MAN, "western", "sfw", self.other(True), "beach", "", "full", "blurry")[0])
+
+    def test_two_adults_only(self):
+        with self.assertRaises(store.Problem):
+            duo.words(self.ONE, "western", "sfw", {**self.other(False), "act": "playing with a child"}, "beach", "", "full", "")
+
+    def test_card_words(self):
+        self.assertEqual(card.words({"name": "Ada", "line": "Engineer", "profile": "Age: 27"})["name"], "Ada")
+        with self.assertRaises(store.Problem):
+            card.words({"name": "Ada", "line": "", "profile": "Age: 16"})
 
 
 class Wardrobe(unittest.TestCase):

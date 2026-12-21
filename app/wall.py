@@ -16,6 +16,7 @@ import detail
 import face
 import mix
 import store
+import style
 
 # (shape, [(width, height, what for)])
 SIZES = [("Widescreen 16:9", [(1920, 1080, "Full HD"), (2560, 1440, "QHD"), (3840, 2160, "4K")]),
@@ -249,10 +250,21 @@ def alone(prompt, common):
     return prompt, ", ".join(x for x in (a.strip(" ,"), "(white background, simple background:1.2)", mark or store.MARK, b.strip(" ,")) if x)
 
 
+# what a second person, or the same one drawn twice, is called. The weights are measured: with 1.4 and 1.3 the colours go wrong and pairs still come up; more words here gave odd furniture
+NOT_TWO = ("multiple girls, multiple boys, 2girls, 2boys, multiple views", 1.1)
+COUNTS = re.compile(r"^(?:1girl|1boy|solo)$", re.I)
+
+
+def single(full, negative, him, weight=1.25):
+    """The words that ask for one character come first and weigh the most, and everything that is more than one weighs against it."""
+    company = re.compile(rf"^(?:{'|'.join(NOT_TWO[0].split(', '))})$", re.I)
+    return f"({'1boy' if him else '1girl'}, solo:{weight}), {drop(full, COUNTS)}", ", ".join(x for x in (f"({NOT_TWO[0]}:{NOT_TWO[1]})", drop(negative, company)) if x)
+
+
 def behind(prompt, common, negative, scene, light="", shot="full", appearance=None):
     """(prompt, negative) for the engine: from Create on a white page, from Scene with a background."""
     if not scene:
-        return store.final_prompt(*alone(prompt, common), negative, appearance)
+        return single(*store.final_prompt(*alone(prompt, common), negative, appearance), store.man(prompt))
     person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, light if light in LIGHTS else "", shot if shot in SHOTS else "full")
     return store.final_prompt(person, common, negative, appearance)
 
@@ -282,7 +294,7 @@ def jobs(r):
             full, neg = store.final_prompt(person, common, negative)
             out.append({"kind": "wall", "library": home, "old": "", "src": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"],
                         "stem": f"{store.slug(x['name'])}_{store.slug(x['rating'])}_{x['theme']}",
-                        "prompt": person, "common": common, "negative": negative, "full": full, "full_negative": neg, "empty": empty, "place": place, "mode": "wall", "w": w, "h": h})
+                        "prompt": person, "common": common, "negative": negative, "full": full, "full_negative": neg, "empty": empty, "place": place, "mode": "wall", "style": style.known(p.get("style")), "w": w, "h": h})
     return out
 
 
@@ -405,7 +417,7 @@ def graph(g, j, folder, clothes):
     out["25"]["inputs"]["image"] = ["74", 0]
     for n in ("49", "50", "55"):
         out[n]["inputs"].update(prompt=drop(j["full"], PLAIN), name=j["stem"], prompt_folder=store.settings()["prompts"])
-    steps = detail.apply(out, j, detail.load(g))
+    steps = detail.apply(out, j, style.details(j.get("style"), detail.load(g)))
     last = out.pop("15")["inputs"]["image"]
     face.put(out, j, folder)
     if j["phase"] == "full":

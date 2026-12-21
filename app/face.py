@@ -11,6 +11,7 @@ from PIL import Image
 import heads
 import mix
 import store
+import style
 
 MODEL, READER = "noobIPAMARK1_mark1.safetensors", "clip-vision_vit-g.safetensors"
 # how strongly: whole drawing, close-up of the face, and how much the close-up may change at least
@@ -42,9 +43,9 @@ def file(j, folder):
 
 def remember(j, folder):
     """A character that is kept keeps the face it started with."""
-    if j.get("face_new") and os.path.isfile(file(j, folder)):
+    to = os.path.join(MADE, store.slug(j["title"]).lower() + ".png")
+    if (j.get("face_new") or j.get("style") and not os.path.isfile(to)) and os.path.isfile(file(j, folder)):  # a picture in a style does not become the face
         os.makedirs(MADE, exist_ok=True)
-        to = os.path.join(MADE, store.slug(j["title"]).lower() + ".png")
         shutil.copyfile(file(j, folder), to + ".tmp")
         os.replace(to + ".tmp", to)
 
@@ -126,6 +127,17 @@ def picture(rel, to):
     return True
 
 
+def keep_file(j, folder):
+    """The face of the picture that is followed, kept with the job. False when there is none."""
+    to = file(j, folder)
+    if level(j.get("face")) == OFF or not j.get("face_of") or os.path.isfile(to):
+        return os.path.isfile(to)
+    try:
+        return picture(j["face_of"], to)
+    except (OSError, store.Problem):
+        return False
+
+
 def put(g, j, folder):
     """Adds the face to the engine's work."""
     if level(j.get("face")) == OFF or not (j.get("face_of") or j.get("face_new")) or not ready(j["model"]):
@@ -142,6 +154,7 @@ def put(g, j, folder):
             j["face_of"] = ""
             return
     drawing, close, change = LEVELS[j["face"]]
+    drawing, close = (x * style.ease(j.get("style")) for x in (drawing, close))
     if draw:  # a new character: first the face, then everything else follows it
         g["210"] = {"class_type": "CLIPTextEncode", "inputs": {"text": draw["prompt"], "clip": ["4", 0]}}
         g["211"] = {"class_type": "CLIPTextEncode", "inputs": {"text": draw["negative"], "clip": ["4", 0]}}

@@ -19,15 +19,15 @@ public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, look; public RefPick @ref;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, look, style; public RefPick @ref; public Duo duo;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
     public string quality, auto; public double? seconds; public double left; public int place, redoing; public bool redo, better;
     public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
     public bool Draft => status == "review";
     public bool Done => status == "done";
 }
-public class State { public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
+public class State { public Dictionary<string, int> tags; public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
+public class PromptInfo { public Duo duo; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
 public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label, skin_tone, undertone, bust_size; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
@@ -36,7 +36,7 @@ public class Rated { public List<Moved> moved; public List<string> left; }
 public class Halted { public int stopped; }
 public class Given { public string folder; public int pictures, people; }
 public class Switched { public bool on; }
-public class Saved { public string f, note; }
+public class Saved { public string f, note, card; }
 public class Painted { public string image; }
 public class Kept { public string kept; }
 public class Started { public List<string> jobs; }
@@ -107,6 +107,7 @@ static class Glyph
         Tell("Discard", "Throws this one away. Your characters stay as they are");
         Tell("Remove background", "Takes away the background in the marked part. Undo brings it back");
         Tell("Redraw", "Redraws only the marked part");
+        Add("E8D4", "Character card"); Add("E8F4", "Change outfit"); Add("E8FA", "Add a second character"); Add("E8AB", "Choose somebody else"); Add("E711", "No second character"); Add("E70F", "Change the words"); Add("E74E", "Save card");
         Tell("Undo removal", "Brings back what Remove background or Clean the hair took away");
         Tell("Erase marked", "Makes the marked part transparent. Key: Delete"); Tell("Paint marked", "Fills the marked part with the paint colour");
         Tell("Save all", "Saves every finished picture and animation here to Characters, and clears them from this page"); Tell("Close saved", "Takes the saved pictures off this page. They stay in Characters"); Tell("Close", "Takes it off this page. It stays in Characters");
@@ -464,6 +465,17 @@ static class U
         t.FontSize = PromptSize; TextBlock.SetLineHeight(t, PromptLine); t.Padding = new Thickness(9, 7, 9, 7); t.MinHeight = rows * PromptLine + 18; t.MaxHeight = Math.Max(PromptLine * 16 + 18, t.MinHeight); // grows with the text
         if (tags) TagHelp.Attach(t); // suggests booru tags while typing
         return t;
+    }
+    /// The round picture for nobody yet: somebody without a face
+    public static FrameworkElement Nobody(double size)
+    {
+        var c = new Canvas { Width = 100, Height = 100 }; void part(string shape, string colour) => c.Children.Add(new System.Windows.Shapes.Path { Data = Geometry.Parse(shape), Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colour)) });
+        part("M50,13 C25,13 20,33 21,52 C21,66 18,74 13,81 C30,86 70,86 87,81 C82,74 79,66 79,52 C80,33 75,13 50,13 Z", "#2B2145"); // the hair at the back
+        part("M8,104 C10,86 26,80 42,77 L58,77 C74,80 90,86 92,104 Z", "#8D7CC9"); // shoulders
+        part("M42,60 L58,60 L58,77 C56,84 44,84 42,77 Z", "#C9C0E6"); // neck
+        part("M32,42 C32,58 40,69 50,72 C60,69 68,58 68,42 C68,24 32,24 32,42 Z", "#E6E0F7"); // face
+        part("M29,50 C27,28 38,17 51,17 C65,17 73,28 71,50 C67,46 64,40 63,33 C58,40 51,42 45,33 C43,41 37,46 29,50 Z", "#3B2F5F"); // fringe
+        return new Grid { Width = size, Height = size, Clip = new EllipseGeometry(new Rect(0, 0, size, size)), Background = Brush("mat"), VerticalAlignment = VerticalAlignment.Center, Children = { new Viewbox { Child = c } } };
     }
     /// A round headshot. url: null = no picture yet, then the first letter of the name
     public static FrameworkElement Head(string url, string name, double size)

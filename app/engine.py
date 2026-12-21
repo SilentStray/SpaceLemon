@@ -17,7 +17,10 @@ from PIL import Image
 from scipy import ndimage as ndi
 
 import animate
+import card
 import detail
+import dress
+import duo
 import edit
 import face
 import gaps
@@ -26,7 +29,9 @@ import pick
 import pose
 import mix
 import parts
+import people
 import store
+import style
 import timing
 import wall
 import wardrobe
@@ -47,6 +52,7 @@ TIMES = os.path.join(store.DATA, "times.json")  # how long things took on this c
 USUAL = {"draft": 8, "finish": 30, "full": 38, "edit": 10, "wall draft": 12, "wear draft": 8, "wall finish": 60, "wall full": 70, "anim quick": 36, "anim high": 96, "anim best": 125, "anim high follow": 65, "anim best follow": 90}  # seconds on an RTX 5070 Ti; for a second of animation
 TRIES = 3         # how often a figure that runs off the page is drawn again, each time on a page that is a little larger
 SHAPES = 2        # when the app chooses the shape, so many other shapes are tried before that
+ALONE = 3         # how often a drawing with more than one person is made again
 LITTLE = .2       # a figure that touches the edge over less than this part of the short side is only a little cut off: the missing strip is drawn
 MOST = 1_900_000  # pixels. On a larger page the model starts to draw people twice
 
@@ -93,7 +99,7 @@ def look_over(path, draft=False):
     sizes = sorted(np.bincount(lab.ravel())[1:], reverse=True)
     big = sum(x > sizes[0] * .25 for x in sizes) if n else 0
     return " ".join(x for x in (f"Runs off the picture at the {' and '.join(sides)}. It gets a straight edge there." if sides else "",
-                                f"There seem to be {big} separate figures in this picture." if big > 1 else "") if x)
+                                f"There are {big} separate parts in this picture." if big > 1 else "") if x)
 
 
 class Engine:
@@ -199,8 +205,8 @@ class Engine:
                                     continue
                                 j["part"] = 0
                                 j["stage"] = step[0] if step else STAGE.get(str(d["node"]), j.get("stage") or "Preparing")
-                                if j["phase"] == "draft" and str(d["node"]) == "13" and (j.get("grow") or j.get("try")):
-                                    j["stage"] = "Cut off a little, adding the rest" if j.get("grow") else f"Cut off, drawing again ({j['try']} of {self.tries(j)})"
+                                if j["phase"] == "draft" and str(d["node"]) == "13" and (j.get("grow") or j.get("try") or j.get("pairs")):
+                                    j["stage"] = "Cut off a little, adding the rest" if j.get("grow") else f"Two people, redrawing ({j['pairs']} of {ALONE})" if j.get("pair") else f"Cut off, drawing again ({j['try']} of {self.tries(j)})"
                                 j["step"] = step[1:] if step else None
                             elif j and e["type"] == "progress":
                                 if not (j["phase"] == "anim" and j.get("step") and not j["step"][0]):  # the first step is many small ones
@@ -229,7 +235,7 @@ class Engine:
             return f"anim {j.get('quality') or 'quick'}" + (" follow" if j.get("follow") and not j.get("redo") else ""), max(1, many * float(j.get("seconds") or 3))
         if j.get("kind") == "edit":
             return "edit", 1
-        return (f"{j['kind']} " if j.get("kind") in ("wall", "wear") else "") + ("full" if j.get("onward") or j["phase"] == "full" else j["phase"]), 1
+        return (f"{j['kind']} " if j.get("kind") in ("wall", "wear", "card") else "") + ("full" if j.get("onward") or j["phase"] == "full" else j["phase"]), 1
 
     def took(self, j):
         """Remembers how long it took, for the next time."""
@@ -387,8 +393,8 @@ class Engine:
                 if drawn:  # the face of a new character: the next steps and versions follow it
                     shutil.copyfile(os.path.join(DRAFTS, j["id"], drawn[0]["filename"]), face.file(j, INPUT))
                 name = files[0]["filename"]
-                if j["phase"] == "draft" and self.may_retry(j):
-                    more, name = await asyncio.get_running_loop().run_in_executor(None, self.settle, j, name)
+                if j["phase"] == "draft" and self.may_check(j):
+                    more, name = await asyncio.get_running_loop().run_in_executor(None, self.settle, j, name, self.may_retry(j))
                     if j["status"] not in LIVE or j["id"] not in self.jobs or j["prompt_id"] != pid:  # stopped meanwhile
                         continue
                     if more or j.get("onward"):
@@ -403,8 +409,18 @@ class Engine:
                         continue
                 if done == "done" and not j.get("kind") and not j.get("scene"):
                     await asyncio.get_running_loop().run_in_executor(None, self.tidy, os.path.join(DRAFTS, j["id"], name))
+                said = ""
+                if j.get("kind") == "card":
+                    j.update(views=name, face_files=[h["outputs"][f"37{i}"]["images"][0]["filename"] for i in range(len(j["faces"]))])
+                    try:
+                        name, said = await asyncio.get_running_loop().run_in_executor(None, card.compose, j, os.path.join(DRAFTS, j["id"]))
+                    except (OSError, ValueError) as e:
+                        self.fail(j, f"The card could not be put together: {e}")
+                        continue
                 j["draft" if done == "review" else "file"] = name
-                warn = "" if j.get("kind") in ("wall", "wear") or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
+                warn = said if j.get("kind") == "card" else "" if j.get("kind") in ("wall", "wear") or j.get("scene") else await asyncio.get_running_loop().run_in_executor(None, look_over, os.path.join(DRAFTS, j["id"], name), done == "review")
+                if j.get("pair") and not j.get("kind"):
+                    warn = " ".join(x for x in ("There seems to be more than one person.", re.sub(r"There are \d+ separate parts in this picture\.", "", warn).strip()) if x)
                 self.frames.pop(j["id"], None)
                 j.update(status=done, warn=warn, error=None, took=round(time.time() - j["began"]) if j.get("began") else None)
                 self.took(j)
@@ -431,9 +447,14 @@ class Engine:
             print("hair was not cleaned:", e)
 
     @staticmethod
+    def may_check(j):
+        """New drawings of one character on white are looked at before they are finished: is there one person, and does the figure fit?"""
+        return not (j.get("kind") or j["mode"] in ("redraw", "dress") or j.get("scene"))
+
+    @staticmethod
     def may_retry(j):
         """Only new drawings whose figure can fit: not when running off the picture is allowed, or when the pose itself does."""
-        if j.get("kind") or j["mode"] == "redraw" or j.get("scene") or j.get("crop", store.settings()["crop"]):
+        if not Engine.may_check(j) or j.get("crop", store.settings()["crop"]):
             return False
         return not any(q and not (0 <= q[0] <= 1 and 0 <= q[1] <= 1) for q in (j.get("pose") or {}).get("points") or [])
 
@@ -447,30 +468,36 @@ class Engine:
         return TRIES + (SHAPES if Engine.free(j) else 0)
 
     @staticmethod
-    def settle(j, name):
-        """After a drawing: (is there another step?, the best drawing so far). A figure that is cut off a little gets the missing strip;
-        otherwise, or when that did not help, it is drawn again. The drawing that is used gets the size it was asked for."""
+    def settle(j, name, fits=True):
+        """After a drawing: (is there another step?, the best drawing so far). One with several people is drawn again. A figure that is cut off a little gets the missing strip;
+        otherwise, or when that did not help, it is drawn again. fits: False when running off the picture is allowed. The drawing that is used gets the size it was asked for."""
         folder, grown = os.path.join(DRAFTS, j["id"]), j.pop("grow", None)
         with Image.open(os.path.join(folder, name)) as im:
             im.load()
         if grown:
             im = edit.even(im, INPUT, j["id"])
             im.save(os.path.join(folder, name))
-        sides = cut_sides(im)
+        else:  # the missing strip does not bring anybody else
+            j["pair"] = people.several(im)
+        sides = cut_sides(im) if fits else {}
         cut = sum(sides.values())
         j.setdefault("page", list(im.size))
-        best = j.get("best")
-        if not best or cut < best[0]:
-            best = j["best"] = [round(cut, 4), name, j["page"]]
+        best, score = j.get("best"), round(cut, 4) + 10 * j["pair"]  # one person who is cut off is better than two who are not
+        if not best or score < best[0]:
+            best = j["best"] = [score, name, j["page"]]
+        if j["pair"] and j.get("pairs", 0) < ALONE:
+            j["pairs"] = j.get("pairs", 0) + 1
+            return True, name
         touched = sum(v * (im.width if k in ("top", "bottom") else im.height) for k, v in sides.items()) / min(im.size)
-        if cut and not grown and touched < LITTLE:
+        if cut and not grown and not j["pair"] and touched < LITTLE:
             j["grow"] = edit.extend(im, sides, INPUT, j["id"])
             return True, name
-        if cut and j.get("try", 0) < Engine.tries(j):
+        if cut and not j["pair"] and j.get("try", 0) < Engine.tries(j):
             j["try"] = j.get("try", 0) + 1
             if Engine.free(j) and j["try"] <= SHAPES:
                 j["page"] = list(other_shape(*j["page"], sides))
             return True, name
+        j["pair"] = best[0] >= 10
         path = os.path.join(folder, best[1])
         with Image.open(path) as im:
             small = im.convert("RGB").resize(best[2], Image.LANCZOS) if list(im.size) != best[2] else None
@@ -508,7 +535,7 @@ class Engine:
     preparing = 0  # how many requests for new pictures are being worked out
 
     def guide(self, name, theme):
-        return wear.guides(name, theme, [j for j in self.jobs.values() if j.get("library", "") == store.current()["id"] and j.get("kind") != "wall"], self.draft)
+        return wear.guides(name, theme, [j for j in self.jobs.values() if j.get("library", "") == store.current()["id"] and j.get("kind") not in ("wall", "card")], self.draft)
 
     def build(self, j):
         """The work for one step of one picture, with the LoRAs. Finishing a draft uses the ones it was drawn with."""
@@ -517,12 +544,14 @@ class Engine:
             return loras.put_video(self.plan(j), j)
         if j["phase"] != "finish":
             j["loras"] = loras.chosen(j.get("kind"))
-        plain = j["full"]
-        j["full"] = loras.words(j, plain)
+        style.check(j.get("style"), j.get("rating"), j["full"])
+        plain = j["full"], j["full_negative"]
+        full, j["full_negative"] = style.put(j.get("style"), *plain)
+        j["full"] = loras.words(j, full)
         try:
             return loras.put(self.plan(j), j)
         finally:
-            j["full"] = plain
+            j["full"], j["full_negative"] = plain
 
     def plan(self, j):
         g, j["steps"] = copy.deepcopy(GRAPH), {}
@@ -534,6 +563,15 @@ class Engine:
             return g
         if j.get("kind") == "wear":
             return wardrobe.graph(g, j)
+        if j.get("duo"):
+            if j["phase"] != "finish":
+                face.keep_file(j, INPUT)
+                if j["mode"] == "redraw":
+                    self.page(j)
+            g, j["steps"] = duo.graph(g, j, INPUT, lambda t: loras.words(j, t), detail.load(GRAPH))
+            return g
+        if j.get("kind") == "card":
+            return card.graph(g, j, INPUT, lambda t: loras.words(j, t))
         if j["phase"] == "anim":
             g, j["steps"] = animate.graph(j, INPUT, GRAPH["17"]["inputs"]["model_name"])
             return g
@@ -541,14 +579,30 @@ class Engine:
         for n in ("49", "50", "55"):
             g[n]["inputs"].update(prompt=j["full"], name=j["stem"], prompt_folder=store.settings()["prompts"])
         if j["phase"] != "draft":
-            j["steps"] = detail.apply(g, j, detail.load(GRAPH))
+            rows = style.details(j.get("style"), detail.load(GRAPH))
+            if j["mode"] == "dress":  # the head comes from the old picture
+                rows = [{**x, "on": x["on"] and x["id"] not in ("face", "eyes")} for x in rows]
+            j["steps"] = detail.apply(g, j, rows)
             face.put(g, j, INPUT)
+            if j["mode"] == "dress":
+                dress.head_back(g, j)
         if j["phase"] == "finish":
             g["71"] = {"class_type": "LoadImage", "inputs": {"image": f"{j['id']}/{j['draft']} [output]"}}
             g["18"]["inputs"]["image"] = ["71", 0]
             for n in ("10", "11", "12", "13", "203"):
                 g.pop(n, None)
             return self.behind(g, j)
+        if j["mode"] == "dress":
+            g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = j["full"], j["full_negative"]
+            dress.draw(g, j)
+            g.pop("12", None)
+            wear.put(g, j, INPUT)
+            dress.soft(g)
+            if j["phase"] != "draft":
+                g["18"]["inputs"]["image"] = ["14", 0]
+                return g
+            g["70"] = {"class_type": "SaveImage", "inputs": {"images": ["14", 0], "filename_prefix": j["id"] + "/draft"}}
+            return {k: v for k, v in g.items() if int(k) < 15 or k in ("70", "80", "81", "82", "83", "84", "85", "100", "101", "102", "201", "202", "220", "221")}
         crop = j.get("shot", "full") != "full" if j.get("scene") else j.get("crop", store.settings()["crop"])  # a closer view of a scene cuts the figure off on purpose
         g["10"]["inputs"]["text"], g["11"]["inputs"]["text"] = (j["full"], j["full_negative"]) if crop else store.whole(j["full"], j["full_negative"])
         if j["phase"] == "draft" and j.get("grow"):
@@ -569,10 +623,10 @@ class Engine:
             pose.put(g, j, INPUT)
             if j["phase"] == "draft":
                 g["13"]["inputs"]["extra_tries"] = 0  # settle() decides what happens to a figure that is cut off
-            if j["phase"] == "draft" and j.get("try"):
-                W, H = larger(*j["page"], max(0, j["try"] - (SHAPES if self.free(j) else 0)))
+            if j["phase"] == "draft" and (j.get("try") or j.get("pairs")):
+                W, H = larger(*j["page"], max(0, j.get("try", 0) - (SHAPES if self.free(j) else 0)))
                 g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}
-                g["13"]["inputs"].update(seed=(j["seed"] + j["try"] * 7919) % 2 ** 48)  # the same seed always gives the same tries
+                g["13"]["inputs"].update(seed=(j["seed"] + j.get("try", 0) * 7919 + j.get("pairs", 0) * 104729) % 2 ** 48)  # the same seed always gives the same tries
             if j["phase"] != "draft":
                 wear.put(g, j, INPUT)
                 wardrobe.follow(g, j, INPUT)
@@ -631,9 +685,9 @@ class Engine:
     async def send_now(self, j, phase, again, front=False):
         """again: the next step of the same request, such as another try for a figure that was cut off. It goes before the rest of the queue. front: so does this one, from the start."""
         if not again and phase in ("draft", "full"):
-            for k in ("try", "best", "page", "onward", "grow"):
+            for k in ("try", "best", "page", "onward", "grow", "pairs", "pair"):
                 j.pop(k, None)
-            if phase == "full" and self.may_retry(j):  # the drawing is checked before it is finished
+            if phase == "full" and self.may_check(j):  # the drawing is checked before it is finished
                 j["onward"], phase = True, "draft"
         j["phase"] = phase
         extra = {"preview_method": "taesd" if store.settings()["preview"] else "none"}
@@ -740,7 +794,7 @@ class Engine:
             raise store.Problem(f"That is {len(todo) * times} pictures at once. The most is 100, so choose fewer.")
         extra, ready = str(r.get("extra") or "").strip(), []
         selection = {key: r[key] for key in store.APPEARANCE_OPTIONS if key in r}
-        same = r.get("clothes", store.settings()["clothes"]) and not (r.get("mode") == "redraw" and old)
+        same = r.get("clothes", store.settings()["clothes"]) and not (r.get("mode") in ("redraw", "dress") and old)
         leads = {}  # (character, theme) -> the pictures that show the clothes; [] when the first one is still to be made
         if same and where:  # a batch: everybody gets one set of clothes for each theme
             at_ = sorted(range(len(todo)), key=lambda i: wear.rank(where[i][1]))  # the mildest rating goes first, so it can guide the others
@@ -752,6 +806,9 @@ class Engine:
                     suits[x, t] = got[0]["clothes"] if got else wear.colour(wear.parts(store.choose(todo[i][1]))[0], wear.key(x, t))
                 todo[i] = (todo[i][0], wear.dress(todo[i][1], suits[x, t]), *todo[i][2:])
         redraw = r.get("mode") == "redraw" and bool(old)
+        clothes_only = r.get("mode") == "dress" and bool(old)
+        if clothes_only:
+            dress.ready()
         off = asyncio.get_running_loop().run_in_executor
         suit, ref = await off(None, wardrobe.find, r["garment"]) if r.get("garment") else None, await off(None, wardrobe.check, r.get("reference"))
         if ref and not face.ready(model):
@@ -776,9 +833,14 @@ class Engine:
         if redraw:
             was = store.prompt_of(old)
             want_scene, light, shot = was.get("scene") or "", was.get("light") or "", was.get("shot") or "full"
+        look = style.known(str(r["style"]) if r.get("style") is not None else store.prompt_of(old).get("style") if old else "")
+        for g in {rating, *(x[1] for x in where or [])}:
+            style.check(look, g, texts[0])
         light, shot = light if light in wall.LIGHTS else "", shot if shot in wall.SHOTS else "full"
         if want_scene == "auto":
             rows = wall.scenes()
+        both = r.get("duo") if r.get("duo") is not None else store.prompt_of(old).get("duo") if old else None
+        both = await off(None, duo.second, both, rating) if both and want_scene else None
         for (stem, p, c, n, suit), at in zip(todo, where or [(theme, rating)] * len(todo)):
             name = stem.split(f"_{store.slug(at[1])}_")[0].replace("_", " ")
             profile = store.character_appearance(name)
@@ -791,10 +853,11 @@ class Engine:
                     one, all_ = store.choose(whole), store.choose(c)
                     scene = wall.scene_for(at[0], rows) if rows is not None else want_scene
                     scene = store.choose(scene) if scene else ""
-                    ready.append((suit, at, i, stem, one, all_, n, scene, appearance, save_appearance, *wall.behind(wardrobe.stress(one, suit["words"]) if suit else one, all_, n, scene, light, shot, appearance)))
-        stands = [None] if redraw else [pose.check(x) for x in r.get("poses") or [r.get("pose")]]  # a redrawn picture keeps the pose it has
+                    ready.append((suit, at, i, stem, one, all_, n, scene, appearance, save_appearance, *wall.behind(wardrobe.stress(one, r["stress"]) if r.get("stress") else wardrobe.stress(one, suit["words"]) if suit else one, all_, n, scene, light, shot, appearance)))
+        stands = [None] if redraw or clothes_only else [pose.check(x) for x in r.get("poses") or [r.get("pose")]]  # a redrawn picture keeps the pose it has
         seed = int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else None
         follow = face.level(r.get("face"))
+        old_face = old if not old or (store.prompt_of(old).get("style") or "") in ("", look) else ""  # the face of a chibi is no guide for another style
         of = {}  # title -> the picture whose face is followed
         review, batch, made = r.get("review", store.settings()["review"]), uuid.uuid4().hex[:8], []
         stops = self.stops
@@ -805,15 +868,20 @@ class Engine:
                 first = random.randrange(1, 2 ** 48) if seed is None else seed
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n, "negative_how": how, "negative_own": own if how else "",
-                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "new", "look": str(r.get("look") or "") if r.get("label") and r.get("look") not in (None, "-") else "", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw else "",
-                 "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene, **({"light": light, "shot": shot} if scene else {}),
+                 "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "dress" if clothes_only else "new", "look": str(r.get("look") or "") if r.get("label") and r.get("look") not in (None, "-") else "", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw and not clothes_only else "",
+                 "style": look, "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene, **({"light": light, "shot": shot} if scene else {}),
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             j.update(appearance, save_appearance=save_appearance)
+            if both:
+                if both["name"].lower() == j["title"].lower():
+                    raise store.Problem("Choose somebody else as the second character.")
+                j["duo"], j["pose"] = dict(both), None
+                j["full"], j["duo"]["full"], j["full_negative"] = duo.words(p, theme, rating, both, scene, light, shot, n)
             if old and r.get("auto") in ("new", "replace"):  # goes into the library by itself
                 j["auto"] = r["auto"]
             if follow != face.OFF:
                 if j["title"] not in of:
-                    src = await asyncio.get_running_loop().run_in_executor(None, face.source, j["title"], old)
+                    src = await asyncio.get_running_loop().run_in_executor(None, face.source, j["title"], old_face)
                     draw = None if src or old else face.first(p, random.randrange(1, 2 ** 48), appearance)
                     # drafts of the same character that are still here: the new ones follow the same face
                     twin = draw and next((x for x in reversed(list(self.jobs.values())) if x.get("title") == j["title"] and (x.get("face_new") or {}).get("look") == draw["look"]), None)
@@ -824,6 +892,14 @@ class Engine:
                     shutil.copyfile(face.file(twin, INPUT), face.file(j, INPUT))
             os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
             wait = None
+            if both:
+                await off(None, duo.prepare, j, INPUT)
+            if clothes_only:
+                if made:  # the same picture: worked out once
+                    for x in dress.FILES:
+                        await off(None, shutil.copyfile, dress.file(made[0], x, INPUT), dress.file(j["id"], x, INPUT))
+                else:
+                    await off(None, dress.prepare, old, j["id"], INPUT)
             if suit:
                 j.update(garment=suit["id"], wear=suit["words"].split(", "))
                 await off(None, wardrobe.picture, suit["id"], wear.file(j, INPUT))
@@ -836,7 +912,7 @@ class Engine:
                     got = await asyncio.get_running_loop().run_in_executor(None, self.guide, *who)
                     if old:  # a remake follows the picture itself
                         got = [x for x in got if x["f"] == old]
-                    busy = next((x for x in self.jobs.values() if not got and not old and x["status"] in LIVE and x.get("kind") not in ("edit", "anim", "wall", "wear") and not wear.borrowed(x) and (x.get("title"), x.get("theme")) == who and not x.get("after")), None)
+                    busy = next((x for x in self.jobs.values() if not got and not old and x["status"] in LIVE and x.get("kind") not in ("edit", "anim", "wall", "wear", "card") and not wear.borrowed(x) and (x.get("title"), x.get("theme")) == who and not x.get("after")), None)
                     leads[who] = got, busy
                 got, lead = leads[who]
                 j["wear"] = got[0]["clothes"] if got else wear.parts(lead["prompt"])[0] if lead else wear.parts(p)[0]
@@ -855,6 +931,33 @@ class Engine:
             self.jobs[j["id"]] = j
             made.append(j["id"])
         return made
+
+    async def dress(self, r):
+        """r: f, garment (a saved outfit) and words (what it looks like), count, seed. The same picture in another outfit."""
+        f = str(r.get("f") or "")
+        was = await asyncio.get_running_loop().run_in_executor(None, store.prompt_of, f)
+        if not was.get("prompt"):
+            raise store.Problem("The prompt of this picture is not known, so its outfit can't be changed.")
+        words = ", ".join(wardrobe.tags(r.get("words")))
+        if not words:
+            raise store.Problem("Choose an outfit, or describe one.")
+        rating = next((x["rating"] for x in store.library() if x["f"] == f), None)
+        mild = rating == "sfw"  # the old picture may have had less on
+        return await self.generate({"old": f, "mode": "dress", "rating": rating, "prompt": wardrobe.put_on(was["prompt"], words), "common": dress.common(store.man(was["prompt"])), "garment": r.get("garment") or "", "dressed": True, "stress": words, "negative_how": was.get("negative_how") or ("add" if mild else ""), "negative_own": was.get("negative_own") or (dress.MILD if mild else ""),
+                                    "count": r.get("count"), "seed": r.get("seed"), "crop": True, "face": "off", "clothes": False})
+
+    async def make_card(self, r):
+        """r: f, name, line, profile, seed. One page about a character."""
+        self.need_ready()
+        off, model = asyncio.get_running_loop().run_in_executor, store.model()
+        card.ready(model)
+        x = await off(None, card.job, r)
+        j = {"id": uuid.uuid4().hex[:12], "batch": uuid.uuid4().hex[:8], **x, "seed": int(r["seed"]) if str(r.get("seed") or "").strip().isdigit() else random.randrange(1, 2 ** 48), "model": model, "made": time.time()}
+        os.makedirs(os.path.join(DRAFTS, j["id"]), exist_ok=True)
+        await off(None, card.prepare, j, INPUT)
+        await self.send(j, "full")
+        self.jobs[j["id"]] = j
+        return [j["id"]]
 
     async def make_clothes(self, r):
         """Draws clothes by themselves, for the Outfits screen."""
@@ -1029,6 +1132,8 @@ class Engine:
                     if j.get("look"):
                         j["look"] = ", ".join([*(["adult man", "male focus"] if store.man(j["prompt"]) else ["adult woman"]), *now])
             full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"), j.get("light") or "", j.get("shot") or "full", appearance)
+            if j.get("duo"):
+                full, j["duo"]["full"], neg = duo.words(prompt, j["theme"], j["rating"], j["duo"], j["scene"], j.get("light") or "", j.get("shot") or "full", j["negative"])
             j.update(prompt=prompt, full=full, full_negative=neg)
             if j.get("whole"):
                 j["empty"] = prompt
@@ -1112,7 +1217,7 @@ class Engine:
         for x in (self.frames, self.bodies, self.parked):
             x.pop(j["id"], None)
         shutil.rmtree(os.path.join(DRAFTS, j["id"]), ignore_errors=True)
-        for end in ("", "_face", "_clothes", "_ref", "_pose", "_page", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
+        for end in ("", "_face", "_face2", "_half1", "_half2", "_clothes", "_ref", "_pose", "_page", "_wear", "_large", "_head", "_crop", "_blend", "_area", "_anim", "_sharp", "_look", "_wide", "_strip", *(f"_{x}{n}" for x in ("keep", "hold", "free") for n in ("", "2", "3"))):
             p = os.path.join(INPUT, j["id"] + end + ".png")
             if os.path.exists(p):
                 os.remove(p)

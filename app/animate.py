@@ -13,6 +13,7 @@ from PIL import Image
 import heads
 import mix
 import store
+import style
 import wan
 import wear
 
@@ -241,7 +242,7 @@ def picture(f):
 
 def _prompt(f):
     j = _job(f)
-    return {"source": "picture", "prompt": j["prompt"]} if j else store.prompt_of(f)
+    return {"source": "picture", "prompt": j["prompt"], "style": j.get("style")} if j else store.prompt_of(f)
 
 
 def _item(f):
@@ -308,6 +309,7 @@ def job(f, r):
     if not os.path.isfile(path):
         raise store.Problem("That picture is no longer in Characters.")
     p = _prompt(f)
+    style.check(p.get("style"), x["rating"], p["prompt"])
     clothes = _worn(p) if p["source"] in ("picture", "list") else []
     text = suggest(f, r) if r.get("auto") or r.get("improve") else "\n".join(parts(r.get("text")))
     done = text.startswith(("An adult woman", "An adult man"))  # says what she wears already

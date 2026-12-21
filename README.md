@@ -17,6 +17,10 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Create characters.** Choose a character, or invent a new one, a woman or a man. Put them in any of 40 themes, from fantasy to feudal Japan, Halloween and motorsport. Choose tags for how they look, pose and act, or press a random button. The app picks the outfit for you.
 - **Keep them the same person.** New pictures follow the face and clothes of the character. Their look is fixed once you save a picture.
 - **Make scenes.** Draw your characters in a place, such as a castle or a rainy street. Every theme has its own backgrounds, and you choose the light, the weather and how close we are.
+- **Put two characters together.** Friends, rivals or a couple in one scene. Each keeps their own looks and clothes.
+- **Change the style.** Switch the whole look with one click: 90s anime, chibi, watercolour, bold comic lines and more.
+- **Change the outfit.** Swap only the clothes on a finished picture. The face, the hair and the pose stay.
+- **Make a character card.** One page with front, side and back views, expressions, colours and a short profile.
 - **Make outfits.** Describe one, or let a theme invent it. Save it, and dress any character in it.
 - **Follow a reference picture.** New pictures take over the outfit, or the style and colours, of a picture you choose. The app also reads the picture and fills in the tags for you.
 - **Make wallpapers.** Put a character in a complete scene, for a phone, a laptop or a very wide screen, up to 5120 pixels. Use a saved picture exactly as it is, and the app draws the scene around it.
@@ -76,6 +80,16 @@ Want to look around first? Open **Characters** and choose **Example** at the top
 Create draws one character on white and cuts it out, ready for sheets and stickers. For a picture with a background, open **Scene**: choose a character and a place, or describe your own. You can also set the light, the weather and how close we are. Then check the draft and press **Finish**, just as in Create.
 
 ![The Scene screen](docs/scene.png)
+
+For two characters, press **Add a second character** and choose what they do together.
+
+![Two characters in one scene](docs/two.jpg)
+
+## Showing a character to others
+
+Open a picture in **Characters** and press **Character card**. You get one page with three views, four expressions, the colours and a short profile. It is always PG.
+
+![A character card](docs/card.jpg)
 
 ## Deciding what the app draws
 
