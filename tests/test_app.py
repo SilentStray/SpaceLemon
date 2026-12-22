@@ -1001,7 +1001,7 @@ class Men(unittest.TestCase):
         self.assertEqual(animate._his("An adult woman. She turns her head and winks with her eyes; it suits her."), "An adult man. He turns his head and winks with his eyes; it suits him.")
 
 
-class Backgrounds(unittest.TestCase):
+class BackgroundList(unittest.TestCase):
     def test_every_theme_has_its_own(self):
         rows = wall.scenes()
         for t in store.themes():
@@ -1122,9 +1122,9 @@ class Backgrounds(unittest.TestCase):
         self.assertNotIn("scenery,", neg)
         plain, no = store.final_prompt(self.P, self.C, self.N)
         alone, never = wall.behind(self.P, self.C, self.N, "")
-        self.assertEqual(alone.split("), ", 1)[1], plain.replace("1girl, solo, ", "", 1).replace("simple background:1.2)", "plain background, simple background:1.5)"))
-        self.assertTrue(alone.startswith("(1girl, solo:1.5), "))
-        self.assertTrue(never.endswith(no))
+        self.assertEqual(alone, "(white background, plain background, simple background:1.5), (1girl, solo:1.5), " + plain.replace("1girl, solo, ", "", 1).replace("(white background, simple background:1.2), ", ""))
+        self.assertTrue(never.startswith("(scenery, detailed background, "))
+        self.assertTrue(never.endswith(no.replace("scenery, ", "")))
         near, _ = wall.behind(self.P, self.C, self.N, "beach", "night", "upper")
         self.assertIn("upper body", near)
         self.assertIn("moonlight", near)
@@ -1136,8 +1136,7 @@ class Backgrounds(unittest.TestCase):
         """Whatever the words say: no other people, no place, always solo on a white page."""
         import wall
         full, _ = wall.behind("red hair, 1boy, (2girls, coat:1.2), outdoors, city background, (blue sky:1.1), boots", "1girl, adult woman, {prompt}, masterpiece, detailed background", self.N, "")
-        self.assertTrue(full.startswith("(1girl, solo:1."), full)
-        self.assertIn("(white background, plain background, simple background:1.5)", full)
+        self.assertTrue(full.startswith("(white background, plain background, simple background:1.5), (1girl, solo:1."), full)
         self.assertEqual(full.count("white background"), 1)
         self.assertIn("(coat:1.2)", full)
         for x in ("1boy", "2girls", "outdoors", "city background", "blue sky", "detailed background"):
@@ -1147,20 +1146,35 @@ class Backgrounds(unittest.TestCase):
         self.assertNotIn("multiple boys", his)
         self.assertIn("white background", wall.behind("red hair, coat", "", "", "")[0])
 
+    def test_create_has_no_scenery(self):
+        """What stands around somebody goes, wherever it is written. What they wear, hold or are stays."""
+        import pick, rules, store, wall
+        full, neg = wall.behind("red hair, castle, city walker, (palm tree, starry sky print:1.2), on bed, snow boots, beach ball, enchanted forest, holding sword", "1girl, adult woman, {prompt}, (medieval:1.3), throne room, masterpiece", "scenery, blurry", "")
+        for x in ("castle", "palm tree", "on bed", "forest", "throne room"):
+            self.assertNotIn(x, full)
+        for x in ("city walker", "(starry sky print:1.2)", "snow boots", "beach ball", "holding sword", "(medieval:1.3)"):
+            self.assertIn(x, full)
+        self.assertEqual(neg.count("scenery"), 1)
+        self.assertTrue(store.whole(full, neg)[0].startswith("(white background, "))
+        self.assertIn("castle", wall.behind("red hair, castle", self.C, self.N, "hills")[0])  # Scene keeps its places
+        for t in store.themes():
+            self.assertEqual([x for x in rules.theme_tags(t).get("props", []) if store.PLACE.match(x)], [])
+        self.assertEqual([x for x in pick.KNOWN if store.PLACE.match(x)], [])
+
     def test_create_stresses_one_character(self):
         """1girl or 1boy and solo come first with weight, once, and other people weigh against it, once."""
         import wall
         for words, who in (("red hair, coat", "1girl"), ("adult man, male focus, red hair, coat", "1boy")):
             full, neg = wall.behind(words, self.C, "blurry, 2girls, (multiple girls, text:1.2), multiple views", "")
-            self.assertTrue(full.startswith(f"({who}, solo:1."), full)
+            self.assertTrue(full.startswith(f"{wall.WHITE}, ({who}, solo:1."), full)
             self.assertEqual((full.count(who), full.count("solo")), (1, 1))
-            self.assertTrue(neg.startswith("(multiple girls, multiple boys"), neg)
+            self.assertTrue(neg.startswith(f"{wall.NO_PLACE}, (multiple girls, multiple boys"), neg)
             self.assertEqual((neg.count("2girls"), neg.count("multiple girls"), neg.count("multiple views")), (1, 1, 1))
             self.assertIn("(text:1.2)", neg)
             self.assertIn("childlike", neg)
             self.assertIn("adult man" if who == "1boy" else "adult woman", full)
             whole, never = store.whole(full, neg)  # and the words for the whole body leave it alone
-            self.assertTrue(whole.startswith(f"({who}, solo:1."), whole)
+            self.assertTrue(whole.startswith(f"{wall.WHITE}, ({who}, solo:1."), whole)
             self.assertIn("multiple girls", never)
         self.assertNotIn("solo:1.", wall.behind(self.P, self.C, self.N, "forest")[0])  # a scene stays as it was
 
@@ -1246,6 +1260,72 @@ class AnimationLoras(unittest.TestCase):
             self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
         finally:
             loras.files = old
+
+
+class Deleting(unittest.TestCase):
+    A, B, C = "medieval/Vera_Lindqvist/sfw/Vera_Lindqvist_sfw_medieval_00001_.png", "beach/Vera_Lindqvist/sfw/Vera_Lindqvist_sfw_beach_00001_.png", "medieval/Ada_Thorn/sfw/Ada_Thorn_sfw_medieval_00001_.png"
+
+    def setUp(self):
+        import sheets
+        from PIL import Image
+        self.d = tempfile.TemporaryDirectory()
+        self.lib = os.path.join(self.d.name, "library")
+        real = store.settings()
+        for p in (mock.patch.object(store, "DATA", os.path.join(self.d.name, "data")), mock.patch.object(store, "settings", lambda: {**real, "library": self.lib})):
+            p.start()
+            self.addCleanup(p.stop)
+        for f in (self.A, self.B, self.C):
+            os.makedirs(os.path.dirname(self.at(f)), exist_ok=True)
+            Image.new("RGBA", (40, 60), (200, 30, 30, 255)).save(self.at(f))
+        store.library_changed()
+        self.addCleanup(store.library_changed)
+        self.sheet = sheets.save({"name": "One", "slots": [{"sticker": self.C}, {"sticker": self.A}]})["id"]
+
+    def tearDown(self):
+        self.d.cleanup()
+
+    def at(self, f):
+        return os.path.join(self.lib, *f.split("/"))
+
+    def on(self):
+        import sheets
+        return [x and x["sticker"] for x in sheets.get(self.sheet)["slots"][:2]]
+
+    def test_pictures(self):
+        import care
+        r = care.delete([self.A, self.B])
+        self.assertEqual((r["n"], len(r["stay"])), (1, 1))  # one is on a sheet
+        self.assertTrue(os.path.isfile(self.at(self.A)) and not os.path.isfile(self.at(self.B)))
+        r = care.delete([self.A], off_sheets=True)
+        self.assertEqual(self.on(), [self.C, None])
+        care.undo_delete(r["kept"])
+        self.assertEqual(self.on(), [self.C, self.A])
+        self.assertTrue(os.path.isfile(self.at(self.A)))
+        r = care.delete([self.C], off_sheets=True, good=True)
+        self.assertEqual((r["n"], r["kept"]), (1, []))
+        self.assertNotIn("Ada Thorn", [x["name"] for x in care.removed()])
+
+    def test_a_character(self):
+        import care
+        here = lambda: "Vera Lindqvist" in store.people_of(store.current())
+        everybody = {n: {} for n in ("Vera Lindqvist", "Ada Thorn")}
+        with mock.patch.object(mix, "data", lambda: type("D", (), {"people": everybody})()):
+            self.assertTrue(here())
+            r = care.delete([], "Vera Lindqvist", off_sheets=True)
+            self.assertEqual(r["n"], 2)
+            self.assertFalse(here())
+            self.assertTrue(store.stranger("Vera Lindqvist"))  # the name is free for somebody new
+            self.assertIn("Ada Thorn", store.people_of(store.current()))
+            self.assertTrue(os.path.isfile(self.at(self.C)))
+            care.undo_delete(r["kept"], "Vera Lindqvist")
+            self.assertTrue(here())
+            self.assertEqual(self.on(), [self.C, self.A])
+            care.delete([], "Vera Lindqvist", off_sheets=True)
+            care.put_back([x["f"] for x in care.removed()][:1])  # one picture is back, so is she
+            self.assertTrue(here())
+            care.delete([], "Vera Lindqvist", off_sheets=True)
+            store.add_person("Vera Lindqvist", True)
+            self.assertTrue(here())
 
 
 class EmptyStart(unittest.TestCase):

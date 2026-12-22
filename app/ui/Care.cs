@@ -5,6 +5,7 @@ using static U;
 
 public class Gone { public string f, name, theme, rating; public double t; public bool film, moves; }
 public class Collection { public string name; public List<string> files; }
+public class GoneRow { public string kept, f; public object[][] slots; } public class Went { public List<GoneRow> kept; public int n; public List<string> stay; }
 public class Files { public List<string> files; public int n; }
 public class BackupState { public bool busy; public string what, error, note, folder; public int done, total; public double at; }
 public class BackupLook { public int missing; public string settings; }
@@ -126,6 +127,37 @@ partial class Studio
             }));
             return Col(12, Soft("Turn the wheel to look closer, and drag to move. All pictures move together."), row, Bar(B("Close", () => d.Close(), "main")));
         }, Math.Min(ActualWidth * .95, 120 + items.Count * 420)).ShowDialog();
+    }
+
+    // ------------------------------------------------------------ deleting
+    /// Deletes pictures. heads: they were ticked as characters, so the whole characters can go. who: this character, with everything
+    async Task DeleteDialog(List<string> files, bool heads = false, string who = null)
+    {
+        var names = who != null ? new List<string> { who } : files.Select(NameOf).Distinct().ToList(); bool whole_ = who != null, good = false, off = true, go = false;
+        List<LibItem> these() => whole_ ? Lib.Where(x => names.Contains(x.name)).ToList() : files.Select(Item).Where(x => x != null).ToList();
+        int used(List<LibItem> l) => l.Count(x => Sheets.Any(s => s.slots.Any(y => y?.sticker == x.f)));
+        string whose = names.Count == 1 ? names[0] : Many(names.Count, "character");
+        new Dialog(whole_ ? "Delete character" : heads ? "Delete" : files.Count == 1 ? "Delete picture" : "Delete pictures", d =>
+        {
+            var say = T("", "text", 15, true); var more = Soft(""); CheckBox sheet = null; sheet = Tick("Take them off the character sheets too", off, v => { off = v; tell(); }, "Their places on the sheets become empty. If you switch this off, pictures that are on a sheet stay");
+            void tell()
+            {
+                var l = these(); int n = l.Count, on = used(l), films = l.Count(x => x.anim > 0); sheet.Visibility = on > 0 ? Visibility.Visible : Visibility.Collapsed;
+                say.Text = whole_ ? $"Delete {whose}{(n > 0 ? $" and all {(names.Count == 1 ? "their" : "of their")} pictures" : "")}?" : n == 1 ? $"Delete this picture of {l[0].name}?" : $"Delete {Many(n, "picture")} of {whose}?";
+                more.Text = (n > 0 ? $"{Many(n, "picture")}{(films > 0 ? $", {films} with an animation" : "")}. " : "") + (on > 0 ? $"{(on == 1 ? "1 is" : on + " are")} on a character sheet. " : "") + (whole_ ? $"{(names.Count == 1 ? "This character is" : "They are")} no longer in the lists of {LibName}; other libraries keep them. " : "") + (n == 0 ? "" : good ? "The pictures are gone from this computer, and this can't be undone." : "You find the pictures under Removed pictures, and can put them back.");
+            }
+            var ways = new ContentControl { Focusable = false }; void choice() => ways.Content = Tabs(whole_ ? "all" : "one", v => { whole_ = v == "all"; choice(); tell(); }, ("one", "Only the ticked pictures", "One picture for each tick"), ("all", names.Count == 1 ? "The whole character" : "The whole characters", "Every picture of the characters you ticked")); choice();
+            tell(); var yes = B("Delete", () => { go = true; d.Close(); }, "main", "Deletes what it says above"); yes.IsDefault = true;
+            return Col(14, say, !heads ? null : ways, more, sheet,
+                whole_ && who != null && these().Count == 0 ? null : Tick("Delete for good, not to Removed pictures", good, v => { good = v; tell(); }, "Frees the space on the disk. This can't be undone"), Bar(yes, B("Cancel", () => d.Close())));
+        }, 520).ShowDialog();
+        if (!go) return;
+        var done = new List<(string who, Went r)>(); Problem wrong = null;
+        try { if (whole_) foreach (var n in names) done.Add((n, await Api.Post<Went>("/api/delete", new { person = n, off_sheets = off, good }))); else done.Add(("", await Api.Post<Went>("/api/delete", new { files, off_sheets = off, good }))); } catch (Problem e) { wrong = e; }
+        async Task fresh() { await Task.WhenAll(LoadLib(), LoadSheets(), LoadFolders()); if (open != null && Item(open) == null) open = null; if (fName != "" && Lib.All(x => x.name != fName)) { fName = ""; libCentre = null; } bool lost(string l) => l.StartsWith("p:") && People.All(p => "p:" + p.name != l); if (lost(mLast)) mLast = ""; if (lost(mLabel)) { mLabel = ""; mVer = null; mGen = null; mPlace = null; mGot = ""; mMine.Clear(); } picked.RemoveAll(f => Item(f) == null); Render(); }
+        await fresh(); int gone = done.Sum(x => x.r.n); var stay = done.SelectMany(x => x.r.stay).ToList(); if (wrong != null && done.Count == 0) throw wrong;
+        string text = (whole_ ? (done.Count == 1 ? done[0].who : Many(done.Count, "character")) + (stay.Count > 0 ? ": " + Many(gone, "picture") + " deleted." : " deleted.") : Many(gone, "picture") + " deleted.") + (stay.Count > 0 ? $" {stay.Count} {(stay.Count == 1 ? "stays" : "stay")}: {stay[0]}" : "") + (wrong != null ? " " + wrong.Message : "");
+        if (good || gone == 0 && !whole_) Toast(text); else Toast(text, "Undo", async () => { foreach (var x in done) await Api.Do("/api/delete/undo", new { person = x.who, x.r.kept }); await fresh(); });
     }
 
     // ------------------------------------------------------------ removed pictures

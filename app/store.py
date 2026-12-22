@@ -175,10 +175,24 @@ def _pictured(path):
     return found
 
 
+def _still_there(path, names):
+    """Which of these have a picture in a library. Their folder stays when they are deleted, so an empty one doesn't count."""
+    found = set()
+    for t in os.scandir(path) if os.path.isdir(path) else []:
+        for x in os.scandir(t.path) if t.is_dir() else []:
+            if x.is_dir() and _plain(x.name) in names - found and any(f.lower().endswith(".png") for _, _, fs in os.walk(x.path) for f in fs):
+                found.add(_plain(x.name))
+    return found
+
+
 def people_of(x):
     """{name: character} of one library."""
     import mix
     everybody, own_ = mix.data().people, read_json(_people_file(x["id"]), {})
+    if own_.get("gone"):  # deleted from this library. Whoever has a picture again, also one that was put back, is there again
+        gone = {_plain(n) for n in own_["gone"]}
+        gone -= _still_there(x["path"], gone)
+        everybody = {n: p for n, p in everybody.items() if _plain(n) not in gone}
     if x["id"] or own_.get("names") is not None:
         if own_.get("names") is None:
             return everybody
@@ -214,12 +228,23 @@ def set_people(i, source):
         x = library_of(i)
         names = None if source == "*" else list(people_of(library_of(source[3:]))) if source.startswith("of:") else []
         f = _people_file(x["id"])
-        write_json(f, {**read_json(f, {}), "names": names})
+        write_json(f, {k: v for k, v in {**read_json(f, {}), "names": names}.items() if k != "gone"})
+
+
+def drop_person(name, back=False):
+    """A character is deleted from the open library, or comes back. Their words stay in the prompts folder, which all libraries share."""
+    with lock:
+        f = _people_file(current()["id"])
+        s = read_json(f, {})
+        gone = [n for n in s.get("gone") or [] if _plain(n) != _plain(name)] + ([] if back else [name])
+        if gone != (s.get("gone") or []):
+            write_json(f, {"names": None, **s, "gone": gone})
 
 
 def add_person(name, born):
     """A character that was saved belongs to the open library. born: there was nobody with this name yet."""
     i = current()["id"]
+    drop_person(name, back=True)
     with lock:
         f = _people_file(i)
         s = read_json(f, {})
@@ -794,6 +819,17 @@ def _without(text, gone):
         return f"({', '.join(kept)}{m[2] or ''})" if kept else ""
     text = re.sub(r"(?<!\\)\(([^()]*?)(:[\d.]+)?(?<!\\)\)", group, text)
     return ", ".join(x for x in (y.strip() for y in text.split(",")) if x and not gone.match(x))
+
+
+# tags for a place, or for something big that stands around somebody. A picture from Create has none of it. Only whole tags: 'city walker' and 'snow boots' are about the character
+PLACE = re.compile(
+    r"^(?:(?:in|on|at|against|behind) (?:an? |the )?)?(?:"
+    r"(?:[\w'-]+ )?(?:background|backdrop|scenery|landscape|cityscape|seascape|skyline|horizon|castle|palace|cathedral|church|temple|shrine|ruins|tavern|dungeon|village|street|alley|rooftop|bedroom|bathroom|kitchen|classroom|room|"
+    r"forest|jungle|garden|meadow|mountains?|waterfall|beach|ocean|river|lake|graveyard|stadium|building|buildings|skyscrapers?|architecture|house|trees?|sky|curtains|spacecraft|spaceship|airship|planet)|"
+    r"scenery focus|indoors|outdoors|city|cities|town|park|field|flower field|desert|sea|waves|poolside|pool|bar|cafe|office|gym|library|stage|arena|space|"
+    r"bed|bed sheets?|couch|sofa|carpet|rug|furniture|chair|table|desk|floor|wooden floor|ground|wall|brick wall|window|windows|door|doorway|fence|stairs|columns?|pillars?|fireplace|bookshelf|venetian blinds|stained glass|"
+    r"plant|potted plant|vines|jungle vines|bush|grass|cherry blossoms|torii|striped tent|tent|sand|snow|snowing|rain|fog|clouds?|stars|sunset|sunrise|night|day|vehicle|car|racing car|motor vehicle|ship|boat|"
+    r"neon lights|stage lights|studio lights|city lights|string lights|christmas lights|spotlight|laser light|disco ball|shadow)$", re.I)
 
 
 def _unframed(text):

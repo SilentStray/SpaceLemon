@@ -79,7 +79,7 @@ ACTIONS = (("", "Hold something", "holding flower|holding bouquet|holding book|h
 SPECIAL = (("", "Effects", "sparkle|glowing|light particles|petals|falling petals|falling leaves|snowflakes|bubble|fire|lightning|water drop|smoke|wind|wind lift|heart|star \\(symbol\\)|musical note|magic circle|aura|shiny skin|wet"),
            ("", "Animals beside them", "cat|dog|bird|rabbit|fox|horse|owl|snake|butterfly|dragon"),
            ("", "Drawing style", "pastel colors|limited palette|monochrome|sepia|sketch|lineart|flat color|watercolor \\(medium\\)|retro artstyle|1980s \\(style\\)|1990s \\(style\\)|art nouveau"),
-           ("", "Light", "backlighting|sunlight|dappled sunlight|neon lights"))
+           ("", "Light", "backlighting|sunlight|dappled sunlight"))
 FROM = {"poses": "pose", "arms": "pose", "views": "pose", "faces": "pose", "actions": "actions", "roles": "special", "props": "special", "details": "special",
         "outfits": "clothes", "tops": "clothes", "bottoms": "clothes", "shoes": "clothes", "extras": "clothes", "clothes": "clothes"}
 
@@ -161,7 +161,7 @@ def groups(theme, rating, man):
         return [{"key": key, "name": name, "one": False, "tags": tags}] if tags else []
     got["actions"] = fits("actions", "Fits the theme and rating") + plain(ACTIONS)
     close = rating in INTIMATE or later  # what the rating shows has a piece of its own
-    got["special"] = fits("roles", "Role in this theme") + fits("props", "Details of this theme") + fits("details", "What this rating shows", lambda x: not (close and bodily(x))) + plain(SPECIAL)
+    got["special"] = fits("roles", "Role in this theme") + fits("props", "Details of this theme", lambda x: not store.PLACE.match(x)) + fits("details", "What this rating shows", lambda x: not (close and bodily(x))) + plain(SPECIAL)
     got["intimate"] = fits("details", "Body details of this rating", bodily) if close else []
     for rows in got.values():
         for g in rows:

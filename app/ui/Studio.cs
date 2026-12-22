@@ -175,6 +175,7 @@ partial class Studio : Window
         if (ReviewKey(e)) { e.Handled = true; return; }
         if (whole.Visibility == Visibility.Visible) { if (e.Key == Key.Escape || e.Key == Key.Enter || e.Key == Key.Space) CloseWhole(); e.Handled = true; return; }
         if (View == "edit") { editor?.KeyDown(e); return; }
+        if (View == "library" && e.Key == Key.Delete && Keyboard.Modifiers == ModifierKeys.None && !(Keyboard.FocusedElement is TextBox) && (picked.Count > 0 || open != null && Item(open) != null)) { e.Handled = true; Run(() => picked.Count > 0 ? DeleteDialog(picked.ToList(), fPeople && fName == "" && tagged == null) : DeleteDialog(new List<string> { open })); return; }
         if (View == "sheets" && e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox)) { e.Handled = true; Run(Undo); }
     }
 

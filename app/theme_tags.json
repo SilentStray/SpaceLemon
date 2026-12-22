@@ -1,5 +1,5 @@
 {
- "_about": "Roles and special attributes that belong to each theme: accessories, things they carry and what is around them. They join the theme's own words from the prompts. Danbooru tags.",
+ "_about": "Roles and special attributes that belong to each theme: accessories and things they carry. Nothing that stands around them: Create draws only the character. They join the theme's own words from the prompts. Danbooru tags.",
  "adventure": {
   "roles": [
    "explorer",
@@ -16,9 +16,6 @@
    "torch",
    "binoculars",
    "climbing gear",
-   "dust",
-   "jungle vines",
-   "ancient ruins",
    "treasure chest"
   ]
  },
@@ -35,12 +32,10 @@
    "gold armlet",
    "amphora",
    "scroll",
-   "column",
    "ankh",
    "usekh collar",
    "torch",
    "olive branch",
-   "marble",
    "papyrus"
   ]
  },
@@ -61,8 +56,7 @@
    "seashell",
    "water drop",
    "inflatable ring",
-   "beach ball",
-   "palm tree"
+   "beach ball"
   ]
  },
  "beastkin": {
@@ -91,7 +85,6 @@
    "rose petals",
    "silk",
    "candle",
-   "vanity mirror",
    "perfume bottle",
    "feather boa",
    "garter",
@@ -112,8 +105,6 @@
    "juggling balls",
    "hoop",
    "confetti",
-   "spotlight",
-   "striped tent",
    "balloon",
    "magic wand",
    "playing card"
@@ -155,7 +146,6 @@
    "flour",
    "oven mitts",
    "cutting board",
-   "steam",
    "food on face"
   ]
  },
@@ -169,7 +159,6 @@
   "props": [
    "visor",
    "glowing tattoo",
-   "neon lights",
    "hologram",
    "cable",
    "earpiece",
@@ -195,7 +184,6 @@
    "oil lamp",
    "lantern",
    "silk scarf",
-   "sand",
    "crescent moon",
    "forehead jewel",
    "body chain"
@@ -238,8 +226,6 @@
    "paper fan",
    "folding fan",
    "oil-paper umbrella",
-   "torii",
-   "cherry blossoms",
    "paper lantern",
    "ofuda",
    "kanzashi",
@@ -264,7 +250,6 @@
    "veil",
    "rosary",
    "skull",
-   "stained glass",
    "red moon"
   ]
  },
@@ -308,7 +293,6 @@
    "torch",
    "lute",
    "basket",
-   "castle",
    "crest"
   ]
  },
@@ -374,9 +358,6 @@
    "racing helmet",
    "umbrella",
    "wrench",
-   "tire",
-   "sponsor logo",
-   "racing car",
    "headset",
    "trophy",
    "zipper pull tab"
@@ -396,10 +377,8 @@
    "guitar",
    "headphones",
    "musical note",
-   "stage lights",
    "drumsticks",
    "violin",
-   "piano",
    "glowstick",
    "sheet music"
   ]
@@ -421,7 +400,6 @@
    "lyre",
    "divine light",
    "feathers",
-   "clouds",
    "sun disc"
   ]
  },
@@ -433,11 +411,8 @@
   ],
   "props": [
    "cocktail",
-   "neon lights",
    "headphones",
-   "disco ball",
    "glowstick",
-   "laser light",
    "choker",
    "earrings",
    "lipstick",
@@ -456,9 +431,6 @@
    "cigarette holder",
    "revolver",
    "pearl necklace",
-   "smoke",
-   "rain",
-   "venetian blinds",
    "red lips",
    "elbow gloves"
   ]
@@ -540,7 +512,6 @@
    "feather boa",
    "cloche hat",
    "champagne coupe",
-   "art deco",
    "elbow gloves"
   ]
  },
@@ -558,11 +529,7 @@
    "glowing lines",
    "headset",
    "jetpack",
-   "spacecraft",
-   "planet",
-   "stars",
-   "energy sword",
-   "mecha"
+   "energy sword"
   ]
  },
  "sexy": {
@@ -589,9 +556,7 @@
    "rose petals",
    "candle",
    "lipstick mark",
-   "choker",
-   "pillow",
-   "bed sheet"
+   "choker"
   ]
  },
  "sports": {
@@ -630,9 +595,6 @@
    "pocket watch",
    "brass",
    "top hat",
-   "airship",
-   "pipes",
-   "steam",
    "monocle",
    "wrench"
   ]
@@ -644,12 +606,10 @@
   ],
   "props": [
    "stripper pole",
-   "neon lights",
    "money",
    "garter",
    "choker",
-   "glitter",
-   "spotlight"
+   "glitter"
   ]
  },
  "superhero": {
@@ -663,11 +623,9 @@
    "domino mask",
    "emblem",
    "energy",
-   "city",
    "glowing hands",
    "utility belt",
-   "lightning",
-   "explosion"
+   "lightning"
   ]
  },
  "tv": {
@@ -681,11 +639,9 @@
    "microphone",
    "cue cards",
    "camera",
-   "studio lights",
    "earpiece",
    "headset",
-   "clapperboard",
-   "spotlight"
+   "clapperboard"
   ]
  },
  "videogame": {
@@ -699,14 +655,11 @@
   "props": [
    "controller",
    "headset",
-   "health bar",
-   "pixel art",
    "sword",
    "potion",
    "glowing weapon",
    "game console",
-   "energy drink",
-   "user interface"
+   "energy drink"
   ]
  },
  "wasteland": {
@@ -724,7 +677,6 @@
    "dirty face",
    "torn clothes",
    "scrap metal",
-   "dust",
    "rust",
    "canteen",
    "makeshift weapon",
@@ -747,9 +699,6 @@
    "sheriff badge",
    "spurs",
    "bandana",
-   "tumbleweed",
-   "wanted poster",
-   "horse",
    "cactus"
   ]
  },
@@ -764,13 +713,10 @@
    "mittens",
    "earmuffs",
    "snowflakes",
-   "christmas tree",
    "gift box",
    "candy cane",
-   "snow",
    "hot chocolate",
-   "fur trim",
-   "christmas lights"
+   "fur trim"
   ]
  },
  "work": {

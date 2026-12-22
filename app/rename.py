@@ -138,7 +138,7 @@ def rename(old, new):
             f = store._people_file(x["id"])
             s = store.read_json(f, {})
             if s:
-                store.write_json(f, {k: [new if store._plain(str(n)) == store._plain(old) else n for n in v] if k in ("names", "born") and v else v for k, v in s.items()})
+                store.write_json(f, {k: [new if store._plain(str(n)) == store._plain(old) else n for n in v] if k in ("names", "born", "gone") and v else v for k, v in s.items()})
     return new, places, {"made:" + a: "made:" + b}
 
 

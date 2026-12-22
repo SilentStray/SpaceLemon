@@ -1,4 +1,4 @@
-# The backgrounds in Create and Wallpaper, one per line:  Name [themes] | tags
+# The backgrounds in Scene and Wallpaper, one per line:  Name [themes] | tags
 # Between the brackets stand the themes a background belongs to; only those are offered for a character. Without brackets it is for themes that have none of their own.
 Beach at sunset [beach] | beach, ocean, waves, sand, palm tree, sunset, orange sky, clouds
 Tropical bay [beach] | tropical beach, turquoise water, palm tree, blue sky, cumulonimbus cloud, summer

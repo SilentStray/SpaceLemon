@@ -241,9 +241,9 @@ def words(p, scene, light, shot):
 
 
 def alone(prompt, common):
-    """(prompt, common) for a picture from Create: one character on a plain white page, whatever the words say."""
+    """(prompt, common) for a picture from Create: one character and nothing around them, whatever the words say. behind() puts the white page in front."""
     him = store.man(prompt)
-    prompt, common = (drop(x, COMPANY, BACKDROP) for x in (prompt, common.replace("{sticker}", store.MARK)))
+    prompt, common = (drop(x, COMPANY, BACKDROP, store.PLACE) for x in (prompt, common.replace("{sticker}", store.MARK)))
     if not him:
         prompt = drop(prompt, re.compile(r"^(?:[12]boys?|solo)$", re.I))
         common = drop(common, re.compile(r"^1boy$", re.I))
@@ -253,7 +253,7 @@ def alone(prompt, common):
         first.append("solo")
     common = ", ".join(x for x in (*first, common) if x)
     a, mark, b = common.partition(store.MARK)
-    return prompt, ", ".join(x for x in (a.strip(" ,"), "(white background, plain background, simple background:1.5)", mark or store.MARK, b.strip(" ,")) if x)
+    return prompt, ", ".join(x for x in (a.strip(" ,"), mark or store.MARK, b.strip(" ,")) if x)
 
 
 # what a second person, or the same one drawn twice, is called. The weights are measured: with 1.4 and 1.3 the colours go wrong and pairs still come up; more words here gave odd furniture
@@ -267,10 +267,15 @@ def single(full, negative, him, weight=1.5):
     return f"({'1boy' if him else '1girl'}, solo:{weight}), {drop(full, COUNTS)}", ", ".join(x for x in (f"({NOT_TWO[0]}:{NOT_TWO[1]})", drop(negative, company)) if x)
 
 
+WHITE = "(white background, plain background, simple background:1.5)"  # the very first words of every picture from Create
+NO_PLACE = "(scenery, detailed background, architecture, building, landscape, indoors, outdoors:1.2)"
+
+
 def behind(prompt, common, negative, scene, light="", shot="full"):
     """(prompt, negative) for the engine: from Create on a white page, from Scene with a background."""
     if not scene:
-        return single(*store.final_prompt(*alone(prompt, common), negative), store.man(prompt))
+        full, never = single(*store.final_prompt(*alone(prompt, common), negative), store.man(prompt))
+        return f"{WHITE}, {full}", f"{NO_PLACE}, {drop(never, SCENERY, BACKDROP)}"
     person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, light if light in LIGHTS else "", shot if shot in SHOTS else "full")
     return store.final_prompt(person, common, negative)
 

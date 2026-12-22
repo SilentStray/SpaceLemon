@@ -671,6 +671,23 @@ async def remove(request):
     return web.json_response({"kept": await work(store.remove, f)})
 
 
+@routes.post("/api/delete")
+async def delete_pictures(request):
+    """Pictures, or a character with everything they have in the open library"""
+    r = await request.json()
+    who = str(r.get("person") or "")
+    if who and (E.preparing or any(store._plain(str(j.get("title") or "")) == store._plain(who) for j in E.live())):
+        raise store.Problem(f"Pictures of {who} are being made right now. Delete the character when they are ready, or stop them first.")
+    return web.json_response(await work(care.delete, r.get("files") or [], who, bool(r.get("off_sheets")), bool(r.get("good"))))
+
+
+@routes.post("/api/delete/undo")
+async def undo_delete(request):
+    r = await request.json()
+    await work(care.undo_delete, r.get("kept") or [], str(r.get("person") or ""))
+    return web.json_response({})
+
+
 # ---------------------------------------------------------------- removed pictures, collections, backup, storage, new versions
 @routes.get("/api/removed")
 async def removed(request):

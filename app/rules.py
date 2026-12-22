@@ -616,7 +616,7 @@ class Draw:
         self.few(out)
         details += self.pick(g["details"], CAPS["details"], want=lambda x: not bare(x))
         out["details"] = details
-        out["props"], out["world"] = self.pick(t["props"], CAPS["props"]), self.pick(t["world"], CAPS["world"], want=lambda x: t["world"]["terms"][x] != ALWAYS)
+        out["props"], out["world"] = self.pick(t["props"], CAPS["props"], want=lambda x: not store.PLACE.match(x)), self.pick(t["world"], CAPS["world"], want=lambda x: t["world"]["terms"][x] != ALWAYS)
         # ---- clothes
         worn = []
         if level in DRESS[:2]:
