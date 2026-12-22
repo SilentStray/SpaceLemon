@@ -202,10 +202,10 @@ partial class Studio
         string who = mLabel.StartsWith("p:") ? mLabel.Substring(2) : ""; if (who != "" && !People.Any(p => p.name == who)) { who = ""; mLabel = ""; }
         // an outfit that was picked at random stays until the choice changes
         if (mVer != null && (Item(mVer) == null || mLabel != "new" && plain(NameOf(mVer)) != plain(who))) mVer = null; if (mGen != null && mLabel != "new" && plain(mGen.title) != plain(who)) mGen = null; if (mVer == null && mGen == null && mOutfit == "picture") mOutfit = "auto";
-        var ver = mGen != null ? new PromptInfo { prompt = mGen.prompt, common = mGen.common, negative_how = mGen.negative_how, negative_own = mGen.negative_own, seed = mGen.seed, pose = mGen.pose } : mVer == null ? null : await PromptOf(mVer);
+        var ver = mGen != null ? new PromptInfo { prompt = mGen.prompt, common = mGen.common, negative_how = mGen.negative_how, negative_own = mGen.negative_own, seed = mGen.seed, pose = mGen.pose, extras = mGen.extras } : mVer == null ? null : await PromptOf(mVer);
         if (mOutfit != "picture") mOutfit = "auto"; string wish = mOutfit != "auto" ? "" : mGot != "" ? mGot : "auto"; var c = await Api.Get<MixInfo>($"/api/mix?name={Api.Enc(who)}&theme={Api.Enc(mTheme)}&rating={Api.Enc(mRating)}&outfit={Api.Enc(wish)}&garment={Api.Enc(gWear)}" + (mLabel == "new" ? $"&text={Api.Enc(string.IsNullOrWhiteSpace(mLook) ? mMan ? "adult man, male focus" : "adult woman" : mLook)}&called={Api.Enc(mName)}" : ""));
         if (mOutfit == "auto") mGot = c.outfit; string start = mLabel == "new" ? c.scene : c.prompt; // a new character: only the outfit and the pose. The look has its own box
-        if (gWear != "" && mOutfit == "picture" && ver != null && mGen?.garment != gWear) ver = new PromptInfo { prompt = await Dressed(ver.prompt, mGen?.garment), common = ver.common, negative_how = ver.negative_how, negative_own = ver.negative_own, seed = ver.seed, pose = ver.pose };
+        if (gWear != "" && mOutfit == "picture" && ver != null && mGen?.garment != gWear) ver = new PromptInfo { prompt = await Dressed(ver.prompt, mGen?.garment), common = ver.common, negative_how = ver.negative_how, negative_own = ver.negative_own, seed = ver.seed, pose = ver.pose, extras = ver.extras };
         foreach (var t in new[] { start, mOutfit == "picture" ? ver?.prompt : null }) if (!string.IsNullOrEmpty(t)) await CutUp(t, mTheme, mRating, gWear);
         return () =>
         {

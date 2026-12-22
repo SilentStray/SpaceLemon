@@ -157,6 +157,19 @@ def put_on(text, mine, theme="", rating="", man=False):
     return ", ".join([*left, *more, *mine])
 
 
+def there(mine, text):
+    """Which of these tags are in the prompt, whatever their influence is."""
+    had = {rules.same(bare(x)) for x in words(text)}
+    return [x for x in words(mine) if rules.same(bare(x)) in had]
+
+
+def with_extras(text, mine):
+    """The prompt with the extra details of the person behind it. One that is in it already gets the influence they gave it."""
+    mine = list({rules.same(bare(x)): x for x in words(mine)}.values())
+    names = {rules.same(bare(x)) for x in mine}
+    return ", ".join([*(x for x in words(text) if rules.same(bare(x)) not in names), *mine])
+
+
 def _own(theme, rating):
     out = {}
     for kind, name in (("theme", theme), ("rating", rating)):
@@ -316,7 +329,7 @@ def _sorted():
 def find(part, q, limit=40):
     """Booru tags for one piece, the most used first. Special takes everything that is not a look: that is what it is for."""
     of = _sorted()
-    return [x for x in store.tags(q, 10 ** 6) if (k := of.get(x["tag"])) and (k == part or part in ("special", "intimate") and k != "look")][:limit]
+    return [x for x in store.tags(q, 10 ** 6) if (k := of.get(x["tag"])) and (k == part or part == "extras" or part in ("special", "intimate") and k != "look")][:limit]
 
 
 # ---------------------------------------------------------------- how a saved character looks does not change any more

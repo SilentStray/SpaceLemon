@@ -1534,6 +1534,13 @@ class Pieces(unittest.TestCase):
                 self.assertFalse(store.YOUNG.search(x), x)
         self.assertEqual(rules.ORDER[:3], ("world", "roles", "clothes"))
 
+    def test_extras(self):
+        self.assertEqual(pick.with_extras("red hair, smile, red coat", "holding lantern, (smile:1.2), Holding Lantern"), "red hair, red coat, Holding Lantern, (smile:1.2)")
+        self.assertEqual(pick.with_extras("red hair, smile", ""), "red hair, smile")
+        self.assertEqual(pick.there("(holding lantern:1.3), black cat", "red hair, holding lantern"), ["(holding lantern:1.3)"])
+        self.assertTrue(any(x["tag"] == "freckles" for x in pick.find("extras", "freckles")))
+        self.assertTrue(any(x["tag"] == "lantern" for x in pick.find("extras", "lantern")))
+
     def test_every_look_has_a_skin_tone(self):
         tones = {"pale skin", "fair skin", "tan", "dark skin"}
         self.assertEqual(mix.toned("adult woman, red hair"), "adult woman, red hair, fair skin")

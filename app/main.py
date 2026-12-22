@@ -164,7 +164,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "clothing", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "clothing", "extras", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"], "tags": s["tags"],
@@ -1087,6 +1087,8 @@ async def keep_job(j, r):
         meta.update(scene=j["scene"], light=j.get("light") or "", shot=j.get("shot") or "full")
     if j.get("style"):
         meta["style"] = j["style"]
+    if j.get("extras"):
+        meta["extras"] = j["extras"]
     if j.get("duo"):
         meta["duo"] = {k: j["duo"][k] for k in ("f", "name", "act")}
     if j.get("group"):  # it is kept with the first one, and has their prompt
@@ -1198,7 +1200,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", "group") if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", "group", "extras") if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

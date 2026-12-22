@@ -122,6 +122,7 @@ partial class Studio
         return cuts[k] = await Api.Post<Cut>("/api/pieces", new { text = text ?? "", theme = theme ?? "", rating = rating ?? "", garment });
     }
 
+    static readonly System.Text.RegularExpressions.Regex Fixed = new System.Text.RegularExpressions.Regex(@"\b(hair|eyes|skin)$|^(tan|bald)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase); // of the look, only these can't be an extra: two hair colours work against each other
     /// The chosen tags of one piece, with a button that opens the lists. fixed_: they can only be read
     FrameworkElement TagField(string part, string name, List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, string empty, bool fixed_ = false, object[] more = null, Func<bool> many = null)
     {
@@ -139,7 +140,7 @@ partial class Studio
             var now = Words(type.Text); type.Text = ""; now = now.Where(x => !have.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); if (now.Count == 0) return;
             have.AddRange(now); draw(); changed(); end();
             var looks = (await Api.Post<Cut>("/api/pieces", new { text = string.Join(", ", now), theme = "", rating = "", garment = "" })).look;
-            var wrong = now.Where(x => looks.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase)) != (part == "look")).ToList();
+            var wrong = now.Where(x => looks.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase)) && (part != "extras" || Fixed.IsMatch(Bare(x))) != (part == "look")).ToList();
             foreach (var x in wrong) have.Remove(x);
             if (part == "look" && !(many != null && many())) await OneEach(have, of); // a new hair colour takes the place of the old one
             draw(); changed();
@@ -170,7 +171,7 @@ partial class Studio
     async Task ChooseTags(string part, string title, List<string> have, Action changed, string theme, string rating, bool man, bool many = false)
     {
         // many: several tags of a "one" group may be chosen, such as hair colours to share out
-        var groups = (await Api.Get<Dictionary<string, List<TagGroup>>>($"/api/choices?theme={Api.Enc(theme ?? "")}&rating={Api.Enc(rating ?? "")}&man={(man ? 1 : 0)}"))[part]; int turn = 0;
+        var groups = (await Api.Get<Dictionary<string, List<TagGroup>>>($"/api/choices?theme={Api.Enc(theme ?? "")}&rating={Api.Enc(rating ?? "")}&man={(man ? 1 : 0)}"))[part == "extras" ? "special" : part]; int turn = 0;
         new Dialog(title, d =>
         {
             var tiles = new List<(string tag, Button b)>(); var board = new StackPanel(); var mine = new WrapPanel(); var all = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Height = Math.Max(240, Math.Min(500, ActualHeight * .5)), Content = board };
