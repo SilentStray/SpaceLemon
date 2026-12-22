@@ -2,11 +2,46 @@
 
 ## Download
 
-Get **SpaceLemon-Studio-1.5.0.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
+Get **SpaceLemon-Studio-1.6.0.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
 
 Do you have an older version? See [Updating](#updating) at the end.
 
 ![The Create screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.5.0/docs/create.png)
+
+## New in 1.6.0
+
+### Group pictures
+
+Two to twelve of your characters together in one scene or wallpaper. Select them in *Characters* and press **Put together in one picture**, or open *Scene*, *Group*. Everybody keeps their look, clothes and pose, and the app paints them into the background.
+
+### Prompts that fit the theme
+
+- **Every theme has its own roles and attributes**, such as a spyglass and a ship's wheel for *pirate*, or a witch hat and a pumpkin for *halloween*. They are in the theme's rules in *Prompts*, where you can change them.
+- **Only what a theme really uses.** Tags of a rating come up only in themes whose prompts use them, and a tag about a garment only goes with an outfit that has it.
+- **A better order of tags**, the one Illustrious models like: who, what they wear, then the expression, pose and view.
+- **Character pictures ask harder for one person on a plain white background.**
+
+### Create
+
+- **Special attributes are gone from Create.** The theme and rating bring their own, and tags a prompt already has stay in it.
+- **Tags in the *Always* column are left out of the boxes.** They go into every picture by themselves. The editor in *Prompts* says so.
+- **New characters have no rating.** The first picture is PG and defines the character. A note at the top says so.
+- **Intimate details** (R and 18+ only) are chosen when a character is made, kept with them, and added by themselves to their pictures above PG. *Multi*, *New ones* can pick them at random for each character.
+- The random buttons give each body part only once, and leave out tags that change the body, such as wings or fins.
+
+### Animations
+
+- **Choose the rating of the animation and a movement, and press Animate.** *Surprise me* picks a simple ready-made movement that fits the rating. Write your own and keep it with **Save as preset**.
+- **Keep the mouth still** is on by default, and **Quick** is the standard quality.
+- Fewer odd extras: the prompt asks for one character and nothing new in the scene.
+
+### Also new
+
+- **Clickable tags in every prompt box**: the negative prompt, shared prompts, Edit, detailers, backgrounds and outfits. *Edit as text* shows the plain words.
+- **Edit:** the tags and strength stay visible next to new versions, so *Try again* needs no discarding first. The strength starts at 0.35. **Delete** erases what the magic wand marked.
+- **A faster window.** Choosing a rating or theme, shuffling and building prompts no longer wait for the whole library to be read.
+
+Do you have 1.5.0 or older? Press *Update now* in the app, or follow [Updating](#updating). Nothing else has to be downloaded.
 
 ## New in 1.5.0
 
@@ -36,8 +71,6 @@ Swap only the clothes on a finished picture. The face, the hair and the pose sta
 
 - **A random look for many characters at once**, in *Multi*, *New ones*.
 - Help about all of the above, behind the ? button.
-
-Do you have 1.4.2 or 1.4.3? Press *Update now* in the app, or follow [Updating](#updating). Nothing else has to be downloaded.
 
 ## New in 1.4.3
 
@@ -129,4 +162,4 @@ Older pictures get their prompt written into the file once, so they work with th
 
 To read tags from pictures, open *Advanced*, *Set up models*, and tick **Read tags from pictures**.
 
-**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.5.0
+**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.6.0
