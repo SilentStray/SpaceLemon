@@ -1,0 +1,336 @@
+{
+ "_about": "Words that belong to the feel of each theme: materials, colors, patterns, craft and attitude, in plain English. They go into the prompt when a picture is drawn and are never shown in the app. Only what is on or about the character: no places, poses, light, or body and hair.",
+ "contemporary": [
+  "effortless city style",
+  "modern tailoring",
+  "clean lines",
+  "layered everyday textures",
+  "understated accessories",
+  "runway-ready polish"
+ ],
+ "fantasy": [
+  "heroic saga feel",
+  "hand-forged metalwork",
+  "elven jewelry craft",
+  "embossed leather details",
+  "runic engravings",
+  "gemstone inlay",
+  "richly woven cloth"
+ ],
+ "scifi": [
+  "sleek futuristic design",
+  "advanced alloy panels",
+  "seamless technical fabric",
+  "modular gear",
+  "subtle glowing trim",
+  "space age engineering"
+ ],
+ "western": [
+  "frontier spirit",
+  "weathered tooled leather",
+  "sun-faded denim",
+  "silver conchos",
+  "soft worn suede",
+  "trail-worn finish",
+  "rugged gunslinger attitude"
+ ],
+ "military": [
+  "disciplined bearing",
+  "field-tested gear",
+  "ripstop fabric",
+  "utility webbing",
+  "parade-ready precision",
+  "polished brass insignia"
+ ],
+ "gothic": [
+  "brooding romantic elegance",
+  "black lace and velvet",
+  "antique silver jewelry",
+  "victorian mourning dress influence",
+  "melancholy grandeur",
+  "raven and rose embroidery"
+ ],
+ "pirate": [
+  "swashbuckling swagger",
+  "salt-worn leather",
+  "tarnished gold jewelry",
+  "billowing linen",
+  "well-worn seafarer clothes",
+  "seafaring rogue",
+  "brocade trim"
+ ],
+ "steampunk": [
+  "clockwork ingenuity",
+  "polished brass fittings",
+  "engraved copper details",
+  "riveted leather",
+  "gear-shaped jewelry",
+  "victorian inventor flair",
+  "industrial revolution craft"
+ ],
+ "cyberpunk": [
+  "rebel hacker attitude",
+  "futuristic techwear details",
+  "chrome cybernetic details",
+  "glossy synthetic fabric",
+  "iridescent accents",
+  "street-smart edge",
+  "rebellious underground style"
+ ],
+ "ancient": [
+  "classical antiquity",
+  "draped linen folds",
+  "hammered gold jewelry",
+  "lapis and turquoise inlay",
+  "meander patterns",
+  "ceremonial regalia",
+  "timeless nobility"
+ ],
+ "medieval": [
+  "age of chivalry",
+  "hand-stitched wool and linen",
+  "riveted steel",
+  "heraldic embroidery",
+  "worn leather straps",
+  "embroidered trim",
+  "courtly romance feel"
+ ],
+ "noir": [
+  "hardboiled detective mood",
+  "sharp forties tailoring",
+  "quiet mystery",
+  "gumshoe era intrigue",
+  "understated danger",
+  "after-hours intrigue"
+ ],
+ "sports": [
+  "peak athletic energy",
+  "breathable performance fabric",
+  "championship confidence",
+  "sleek racing lines",
+  "competitive spirit",
+  "dynamic sporty cut"
+ ],
+ "music": [
+  "rock star charisma",
+  "studded leather and denim",
+  "glittering stagewear",
+  "headliner cool",
+  "tour merchandise style",
+  "electrifying showmanship"
+ ],
+ "circus": [
+  "vaudeville charm",
+  "candy-striped fabric",
+  "gold braid and tassels",
+  "harlequin pattern fabric",
+  "sequined showmanship",
+  "ringmaster grandeur",
+  "playful theatrical flair"
+ ],
+ "culinary": [
+  "seasoned kitchen professional",
+  "crisp starched cotton",
+  "hands-on know-how",
+  "well-loved kitchen craft",
+  "artisan bakery charm",
+  "pride in the craft"
+ ],
+ "superhero": [
+  "selfless heroism",
+  "dynamic graphic color blocking",
+  "form-fitting armored weave",
+  "heroic costume emblem",
+  "larger than life presence",
+  "sculpted costume panels"
+ ],
+ "wasteland": [
+  "hardened survivor",
+  "scavenged scrap armor",
+  "patched and frayed cloth",
+  "rusted metal plates",
+  "improvised gear",
+  "wind-battered finish",
+  "makeshift straps and buckles"
+ ],
+ "mythic": [
+  "legendary presence",
+  "celestial regalia",
+  "flowing ethereal drapery",
+  "radiant gold jewelry",
+  "divine embroidery",
+  "otherworldly majesty",
+  "constellation embroidery"
+ ],
+ "beastkin": [
+  "untamed animal grace",
+  "soft natural fur texture",
+  "woodland folk craft",
+  "carved bone and bead jewelry",
+  "tribal weaving",
+  "feral charm",
+  "keen instincts"
+ ],
+ "boudoir": [
+  "old hollywood glamour",
+  "satin and silk sheen",
+  "delicate lacework",
+  "old love letter charm",
+  "timeless allure",
+  "refined romance"
+ ],
+ "videogame": [
+  "epic game hero design",
+  "distinctive readable silhouette",
+  "ornate layered armor details",
+  "legendary craftsmanship",
+  "color-coded class outfit",
+  "boss-battle readiness"
+ ],
+ "tv": [
+  "soap opera glamour",
+  "prime time glitz",
+  "big personality",
+  "retro broadcast era charm",
+  "shiny metallic fabric",
+  "sitcom star charisma"
+ ],
+ "adventure": [
+  "seasoned traveler spirit",
+  "worn canvas and leather clothes",
+  "brass buckles",
+  "well-traveled gear",
+  "daring explorer attitude"
+ ],
+ "beach": [
+  "carefree holiday mood",
+  "easygoing summer charm",
+  "breezy light fabric",
+  "tropical prints",
+  "seashell and coral jewelry",
+  "laid-back surf style"
+ ],
+ "work": [
+  "honest hard-working look",
+  "heavy-duty cotton and denim",
+  "reinforced seams",
+  "workshop-proven durability",
+  "high-visibility accents",
+  "skilled trade pride"
+ ],
+ "party": [
+  "festive celebration mood",
+  "shimmering sequins",
+  "cheerful charm",
+  "dressed up for the night",
+  "sparkling accessories",
+  "joyful energy"
+ ],
+ "nightclub": [
+  "late night glamour",
+  "metallic mirror-like fabric",
+  "glossy vinyl accents",
+  "bold evening style",
+  "all-night confidence",
+  "velvet rope chic"
+ ],
+ "strip_club": [
+  "classic burlesque showmanship",
+  "feather and rhinestone trim",
+  "cabaret star presence",
+  "vintage revue glamour",
+  "theatrical confidence",
+  "velvet and satin"
+ ],
+ "milf": [
+  "mature confidence",
+  "timeless luxury",
+  "cashmere and silk",
+  "tasteful gold jewelry details",
+  "sophisticated poise",
+  "quiet wealth style"
+ ],
+ "sexy_activities": [
+  "playful charm",
+  "confident energy",
+  "cheeky humor",
+  "carefree fun",
+  "lively modern style"
+ ],
+ "professions": [
+  "seasoned expert",
+  "crisp professional tailoring",
+  "neatly pressed fabric",
+  "hands-on professionalism",
+  "trustworthy presence",
+  "polished details"
+ ],
+ "mom_wife": [
+  "mid-century domestic charm",
+  "gingham and polka dot patterns",
+  "soft cotton and knitwear",
+  "vintage homemaker style",
+  "warm caring presence",
+  "neat everyday elegance"
+ ],
+ "sexy": [
+  "magnetic confidence",
+  "sleek figure-flattering cut",
+  "luxurious fabric",
+  "red carpet glamour",
+  "bold statement style",
+  "polished finish"
+ ],
+ "feudal_japan": [
+  "sengoku era craftsmanship",
+  "woven silk brocade",
+  "lacquered finish",
+  "edo textile patterns",
+  "family crest embroidery",
+  "traditional crane patterns",
+  "quiet samurai dignity"
+ ],
+ "winter_holiday": [
+  "cozy festive warmth",
+  "chunky cable knit",
+  "nordic patterns",
+  "soft fleece lining",
+  "homespun comfort",
+  "snowflake embroidery",
+  "satin ribbon trim"
+ ],
+ "roaring_twenties": [
+  "jazz age decadence",
+  "geometric beadwork",
+  "art deco jewelry",
+  "swaying beaded trim",
+  "gilded gatsby glamour",
+  "champagne-era extravagance",
+  "speakeasy sophistication"
+ ],
+ "halloween": [
+  "playful spooky mischief",
+  "tattered costume edges",
+  "witchy elegance",
+  "cobweb and bat embroidery",
+  "all hallows eve spirit",
+  "macabre whimsy"
+ ],
+ "motorsport": [
+  "pit lane adrenaline",
+  "embroidered sponsor patches",
+  "fire-resistant quilted fabric",
+  "carbon fiber details",
+  "aerodynamic racing graphics",
+  "bold team livery",
+  "winner's confidence"
+ ],
+ "desert_nights": [
+  "desert traveler elegance",
+  "gauzy layered silk",
+  "small coin jewelry",
+  "sun-worn linen",
+  "spice trader flair",
+  "wind-swept robes and scarves"
+ ]
+}

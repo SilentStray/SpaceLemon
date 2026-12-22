@@ -287,6 +287,33 @@ def theme_tags(theme):
         return {}
 
 
+FEEL = .7  # measured with the same seeds: at full strength they color the white page and draw things around the character
+THEME_WORDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme_words.json")
+
+
+@lru_cache(maxsize=1)
+def _theme_words(stamp):
+    import json
+    with open(THEME_WORDS, encoding="utf-8") as f:
+        return {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+
+
+def with_feel(full, theme):
+    """The prompt for the engine, with the words for the feel of the theme in front of the quality tags.
+    engine.py adds them just before a picture is drawn, so they are never saved or shown."""
+    try:
+        words = _theme_words(os.path.getmtime(THEME_WORDS)).get(theme) or []
+    except (OSError, ValueError):
+        words = []
+    words = [x for x in words if x.lower() not in full.lower()]
+    if not words:
+        return full
+    who = re.search(r"\badult (?:fe)?male\b|\badult (?:wo)?man\b", full, re.I)
+    at = re.compile(r", \(*masterpiece\b", re.I).search(full, who.end() if who else 0)
+    at = at.start() if at else len(full)
+    return f"{full[:at]}, ({', '.join(words)}:{FEEL}){full[at:]}"
+
+
 WORN = ("outfits", "tops", "bottoms", "shoes", "extras")
 ABOVE = ("nsfw+", "nsfw++")  # R and 18+
 STEPS = (("nsfw",), ABOVE)  # PG13 first, then R and 18+ together

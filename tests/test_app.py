@@ -1534,6 +1534,39 @@ class Pieces(unittest.TestCase):
                 self.assertFalse(store.YOUNG.search(x), x)
         self.assertEqual(rules.ORDER[:3], ("world", "roles", "clothes"))
 
+    def test_every_theme_has_words_that_nobody_sees(self):
+        every = rules._theme_words(0)
+        self.assertEqual(set(every), set(rules._theme_tags(0)))
+        tags = {rules.same(x) for v in rules._theme_tags(0).values() for x in v["roles"] + v["props"]}
+        for theme, words in every.items():
+            self.assertTrue(4 <= len(words) <= 8, theme)
+            for x in words:
+                self.assertFalse(store.YOUNG.search(x) or store.PLACE.match(x) or store.level(x) or style.CHIBI.search(x) or rules.same(x) in tags or re.search(r"[,()\[\]:|{}]|\b(?:hair|eyes|skin|breasts?|background)\b", x), x)
+                self.assertEqual(store._unframed(x), x)
+        full = "(1girl, solo:1.2), adult female, adult woman, red hair, pirate, masterpiece, best quality"
+        got = rules.with_feel(full, "pirate")
+        self.assertTrue(got.startswith("(1girl, solo:1.2), adult female, adult woman, red hair, pirate, (" + every["pirate"][0]))
+        self.assertTrue(got.endswith(", masterpiece, best quality"))
+        self.assertEqual(rules.with_feel(got, "pirate"), got)
+        self.assertEqual(rules.with_feel(full, "a theme of my own"), full)
+        self.assertTrue(rules.with_feel("adult man, red hair", "pirate").startswith("adult man, red hair, ("))
+
+    def test_theme_words_are_only_in_what_the_engine_gets(self):
+        word, seen = rules._theme_words(0)["pirate"][0], []
+        e = main.eng.Engine.__new__(main.eng.Engine)
+        e.plan = lambda j: seen.append((j["full"], (j.get("duo") or {}).get("full"))) or {}
+        base = {"theme": "pirate", "rating": "sfw", "phase": "draft", "full": "adult woman, red hair, masterpiece", "full_negative": "bad"}
+        with mock.patch.object(main.eng.loras, "chosen", lambda kind=None: []), mock.patch.object(main.eng.loras, "put", lambda g, j: g):
+            for more, there in (({}, True), ({"kind": "wall"}, True), ({"duo": {"full": "adult man, masterpiece"}}, True), ({"kind": "card"}, False), ({"kind": "wall", "whole": True}, False), ({"group": [{}], "whole": True}, False), ({"kind": "wear"}, False)):
+                j = {**base, **more}
+                was = json.dumps(j, sort_keys=True)
+                e.build(j)
+                j.pop("loras")
+                self.assertEqual(json.dumps(j, sort_keys=True), was)  # nothing stays in the job, so nothing is saved or shown
+                self.assertEqual(word in seen[-1][0], there, more)
+                if j.get("duo"):
+                    self.assertIn(word, seen[-1][1])
+
     def test_intimate_details_go_into_pictures_above_pg(self):
         with mock.patch.object(mix, "intimate_for", lambda name, rating, man=False: ["small navel", "(freckled skin:0.8)"] if rating != "sfw" and name == "Ann Reed" else []):
             self.assertEqual(mix.with_intimate("adult woman, red hair", "Ann Reed", "nsfw"), "adult woman, red hair, (small navel:1.2), (freckled skin:0.8)")

@@ -29,6 +29,7 @@ import gaps
 import loras
 import pick
 import pose
+import rules
 import mix
 import parts
 import people
@@ -551,13 +552,18 @@ class Engine:
         if j["phase"] != "finish":
             j["loras"] = loras.chosen(j.get("kind"))
         style.check(j.get("style"), j.get("rating"), j["full"])
-        plain = j["full"], j["full_negative"]
+        plain, two = (j["full"], j["full_negative"]), (j.get("duo") or {}).get("full")
         full, j["full_negative"] = style.put(j.get("style"), *plain)
-        j["full"] = loras.words(j, full)
+        feel = j["phase"] != "edit" and not j.get("whole") and not j.get("group") and j.get("kind") not in ("card", "wear", "edit")  # those keep to the picture they start from, or have nobody in them
+        j["full"] = loras.words(j, rules.with_feel(full, j.get("theme")) if feel else full)
+        if two:
+            j["duo"]["full"] = rules.with_feel(two, j.get("theme"))
         try:
             return loras.put(self.plan(j), j)
         finally:
             j["full"], j["full_negative"] = plain
+            if two:
+                j["duo"]["full"] = two
 
     def plan(self, j):
         g, j["steps"] = copy.deepcopy(GRAPH), {}
@@ -851,7 +857,7 @@ class Engine:
         mine = ", ".join(x for x in pick.words(r.get("clothing")) if not store.YOUNG.search(x))
         if mine:  # the clothes that were chosen in Create go together with those of the theme
             todo = [(s, await off(None, pick.put_on, store.choose(p), mine, *at, store.man(p)), c, n, x) for (s, p, c, n, x), at in zip(todo, where or [(theme, rating)] * len(todo))]
-        has = lambda clothes: {pick.rules.same(pick.bare(x)) for x in pick.words(mine)} <= {pick.rules.same(pick.bare(x)) for x in clothes}  # a guide without the chosen clothes would draw its own
+        has = lambda clothes: {rules.same(pick.bare(x)) for x in pick.words(mine)} <= {rules.same(pick.bare(x)) for x in clothes}  # a guide without the chosen clothes would draw its own
         # the background: '' none, 'auto' one that fits the theme, otherwise in words. A redrawn picture keeps what it has
         want_scene, rows = " ".join(str(r.get("scene") or "").split()).strip(" ,"), None
         light, shot = str(r.get("light") or ""), str(r.get("shot") or "full")
