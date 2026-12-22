@@ -30,8 +30,10 @@ THE SCREENS
 
 Create   Make new characters, one or several at once. They go into Characters when you press "Save to Characters".
          Theme: choose "New theme..." to make one in the Prompts tab. Its words are only changed there.
-         You build the prompt from booru tags, in three parts: How they look, Pose and
-         Actions. Type a tag and press Enter, or press Choose and click tags. Left-click a chosen tag for
+         You build the prompt from booru tags. Every box takes its own kind: How they look, Clothing (goes together with
+         the clothes of the theme), Pose, Actions, and everything else in Extras. For R and 18+ there is also Intimate
+         details: saved with the character, and then they stay the same. If a tag belongs in another box, the app says which.
+         Type a tag and press Enter, or press Choose and click tags. Left-click a chosen tag for
          more influence, right-click for less (1.0 is normal). A new character needs a name, a hair colour and an
          eye colour. Once a picture of them is saved, their look can't be changed any more. Finishing one
          discards their other drafts with another look, after asking.

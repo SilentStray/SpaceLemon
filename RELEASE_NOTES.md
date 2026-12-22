@@ -2,11 +2,40 @@
 
 ## Download
 
-Get **SpaceLemon-Studio-1.6.0.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
+Get **SpaceLemon-Studio-1.7.0.zip** below, unpack it, and double-click **SpaceLemon Studio**. The app gets the rest when it starts for the first time, and asks you first. You need Windows 10 or 11 and an NVIDIA graphics card with 8 GB or more.
 
 Do you have an older version? See [Updating](#updating) at the end.
 
 ![The Create screen](https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/v1.5.0/docs/create.png)
+
+## New in 1.7.0
+
+### Creating characters
+
+- **Any rating from the start.** A new character can begin in every rating you have, also several at once in *Multi*.
+- **Clothing.** Add pieces of your own. They go together with the clothes of the theme: red boots take the place of its shoes, and the rest stays. The line below the box says what is worn.
+- **Extras.** A box for everything else, such as an animal, a thing, an effect or the light. It is saved with the picture and comes back when you click its tile.
+- **Every box takes its own kind of tag.** Suggestions and lists only show what fits. If a tag belongs in another box, the app says which one.
+- **Every look has a skin tone**, and every prompt says adult female or adult male.
+- **Intimate details** are only used in R and 18+. Choose them, or leave them empty for a random choice. They are saved with the character and stay the same.
+- **Only the character.** Pictures from *Create* have no background any more, whatever the tags say. Lying poses are drawn in landscape.
+
+### New prompt setup
+
+- **New standard words and frequencies** for PG, PG13, and the themes *adventure* and *boudoir*. What you changed yourself stays as it is.
+- **Every theme has clothes for every rating**, and words of its own for its materials and mood.
+- **Simpler prompts**, for cleaner drawings.
+- **The optional R and 18+ files are updated too.** To get them, open *Prompts*, *Ratings*, *Get R and 18+*, or import the zip again. The files you had move to `data\removed`.
+- In the editor, tags are in alphabetical order, and you can search and add them at the top of every column.
+
+### Looking after your pictures
+
+- **Go through drafts with the keyboard:** the arrows choose, Space shows it large, F finishes or saves, R draws it again, Delete discards, E edits and T ticks.
+- **Delete pictures or whole characters**, with *Undo*.
+- **Group by** theme, rating, character or date in *Characters*, and **Show in library** after saving.
+- **Cleaner cut-outs:** the white inside loops of hair goes too. White and silver hair are treated more carefully, so a little can stay there.
+
+Do you have 1.6.0 or older? Press *Update now* in the app, or follow [Updating](#updating). The drawing engine and models stay as they are, unless you come from a version before 1.3.
 
 ## New in 1.6.0
 
@@ -40,8 +69,6 @@ Two to twelve of your characters together in one scene or wallpaper. Select them
 - **Clickable tags in every prompt box**: the negative prompt, shared prompts, Edit, detailers, backgrounds and outfits. *Edit as text* shows the plain words.
 - **Edit:** the tags and strength stay visible next to new versions, so *Try again* needs no discarding first. The strength starts at 0.35. **Delete** erases what the magic wand marked.
 - **A faster window.** Choosing a rating or theme, shuffling and building prompts no longer wait for the whole library to be read.
-
-Do you have 1.5.0 or older? Press *Update now* in the app, or follow [Updating](#updating). Nothing else has to be downloaded.
 
 ## New in 1.5.0
 
@@ -162,4 +189,4 @@ Older pictures get their prompt written into the file once, so they work with th
 
 To read tags from pictures, open *Advanced*, *Set up models*, and tick **Read tags from pictures**.
 
-**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.6.0
+**All changes:** https://github.com/edgeofsanity76/SpaceLemon/compare/v1.3.1...v1.7.0
