@@ -11,7 +11,7 @@ public class Setup { public List<string> ratings; public string template, standa
 public class PackRow { public string name; public int files, prompts, there; public bool @new; }
 public class Pack { public List<PackRow> ratings; public int left; public List<string> choices; }
 public class Packed { public List<string> ratings; public int files, prompts, left; }
-public class AnimRow { public string name, prompt; public List<string> ratings; }
+public class AnimRow { public string name, prompt, story; public List<string> ratings; }
 public class AnimList { public List<AnimRow> items; public Dictionary<string, string> adds; }
 public class StripInfo { public string key; public int n, cols, w, h; public double fps; public int[] order; }
 public class LibItem { public string f, name, rating, theme; public double t, anim; public bool head, face, fav, favp; public double When => Math.Max(t, anim); }
@@ -19,7 +19,7 @@ public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, look, style; public RefPick @ref; public Duo duo;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, clothing, extras, intimate, look, style; public RefPick @ref; public Duo duo; public List<Duo> group;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
     public string quality, auto; public double? seconds; public double left; public int place, redoing; public bool redo, better;
     public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
@@ -27,9 +27,10 @@ public class Job
     public bool Done => status == "done";
 }
 public class State { public Dictionary<string, int> tags; public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
-public class PromptInfo { public Duo duo; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
+public class PromptInfo { public Duo duo; public List<Duo> group; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style, extras, skin_tone, undertone, bust_size; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
-public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label, skin_tone, undertone, bust_size; public bool own, lent; public List<Person> outfits; }
+public class Sifted { public List<string> names; public Dictionary<string, string> home; }
+public class MixInfo { public bool locked; public string intimate, clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label, skin_tone, undertone, bust_size; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated2 { public string name; public List<Moved> moved; }
 public class Rated { public List<Moved> moved; public List<string> left; }
@@ -112,7 +113,7 @@ static class Glyph
         Tell("Erase marked", "Makes the marked part transparent. Key: Delete"); Tell("Paint marked", "Fills the marked part with the paint colour");
         Tell("Save all", "Saves every finished picture and animation here to Characters, and clears them from this page"); Tell("Close saved", "Takes the saved pictures off this page. They stay in Characters"); Tell("Close", "Takes it off this page. It stays in Characters");
         Tell("Regenerate selected", "Draws the selected pictures again at once, with their own prompt and a new seed. The old ones stay until you replace them");
-        Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
+        Tell("Make wallpapers", "Opens the Wallpaper tab with the selected pictures chosen"); Add("E902", "Put together in one picture"); Tell("Put together in one picture", "All selected characters together in one scene or wallpaper. Select 2 to 12 pictures"); Tell("Other size", "Draws the scene further, for a wider or taller screen. This wallpaper stays as it is");
         Add("E70F", "Edit theme"); Add("E7B3", "Edit rating"); Add("E8C8", "Duplicate"); Add("E8D2", "Prompts"); Add("E74D", "Remove theme", "Remove rating"); Add("E777", "Start again");
         Add("E790", "Paint marked"); Add("E75C", "Erase marked"); Add("E7A7", "Undo removal"); Add("E78C", "Save all"); Add("E711", "Close", "Close saved"); Add("E72C", "Regenerate selected"); Add("E91B", "Make wallpapers"); Add("E740", "Other size"); Add("F272", "Magic wand");
         Tell("Clear marks", "Takes your marks away. The picture stays as it is");
@@ -130,7 +131,7 @@ static class Glyph
         Tell("Put on a character sheet", "Puts the selected pictures on a new sheet or one you already have");
         Tell("Select all shown", "Selects every picture that the filters show");
         Tell("Clear selection", "Nothing is selected any more. The pictures stay");
-        Tell("Remove from Characters", "Moves this picture to Removed pictures. Nothing is deleted for good");
+        Tell("Delete picture", "Only this picture. It asks first, and you can get it back"); Tell("Delete character", "This character with all their pictures. It asks first, and you can get them back"); Tell("Delete selected", "The ticked pictures or characters. It asks first, and you can get them back. The Delete key does the same");
         Tell("All of these", "Ticks all characters in this list");
         Tell("None of these", "Unticks all characters in this list");
         Tell("All", "Ticks everything");
@@ -174,14 +175,14 @@ static class Glyph
         Tell("Generate new version", "Draws this character again with this prompt");
         Tell("Show old", "Hold it down to see the old picture");
         Add("E734", "Add to favourites"); Add("E735", "Remove from favourites");
-        Add("E8AC", "Rename character"); Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from Characters", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
-        Add("E711", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
+        Add("E8AC", "Rename character"); Add("E8F8", "Delete character"); Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Delete picture", "Delete selected", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
+        Add("E711", "Take off the page", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
         Add("E8B1", "Another", "Random", "Random names", "Pick at random"); Add("E838", "Open folder", "Show folder", "Prompts folder", "Folders"); Add("E713", "Manage libraries"); Add("E710", "Add", "New library", "New sheet", "Add page", "Add detailer", "Create new version");
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");
         Add("E7C3", "Put on a character sheet", "Make sheet"); Add("E7A7", "Undo"); Add("E7A6", "Redo"); Add("E749", "Print", "Test print"); Add("E7AD", "Portrait", "Landscape"); Add("E8C8", "Fill"); Add("E8AB", "Use another character", "Mirror"); Add("E734", "Put the logo here");
         Add("E74E", "Save as my template", "Save to Characters", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
         Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E7F4", "Live preview");
-        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E8EC", "Change tags"); Add("E9E9", "Movements and quality"); Add("E76E", "New face"); Add("E8AB", "Save and remove old"); Add("E8DA", "Show in folder"); Add("E771", "Paint", "Create"); Add("EB9F", "Scene"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look", "Random pose", "Random action", "Random special attributes"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E8EC", "Read the tags"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
+        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E8EC", "Change tags"); Add("E9E9", "Movements and quality"); Add("E76E", "New face"); Add("E8AB", "Save and remove old"); Add("E8DA", "Show in folder"); Add("E771", "Paint", "Create"); Add("EB9F", "Scene"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters", "Show in library"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look", "Random pose", "Random action", "Random special attributes", "Random intimate details"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E8EC", "Read the tags"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");
         Tell("Put back", "They go back to where they were"); Tell("Delete for good", "Deletes the ticked pictures from this computer. It asks first");
         Add("E74E", "Backup and storage"); Add("E777", "Removed pictures"); Add("E8B7", "Collections"); Add("E89A", "Compare"); Add("E768", "Go on"); Add("E769", "Pause"); Add("E74A", "Move up"); Add("E74B", "Move down"); Add("E898", "Move to the top"); Add("E71D", "Animations last"); Add("E714", "Export as video"); Add("E74D", "Delete for good", "Delete collection", "Clear space", "Clear file"); Add("E72C", "Make this movement again"); Add("E710", "New collection"); Add("E738", "Take out of the collection"); Add("E74D", "Remove variation"); Add("E896", "Update");
@@ -542,19 +543,32 @@ class VGrid : ScrollViewer
         VerticalScrollBarVisibility = ScrollBarVisibility.Visible; HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled; Focusable = false; Content = canvas; canvas.Background = Brushes.Transparent; canvas.VerticalAlignment = VerticalAlignment.Top;
         ScrollChanged += (s, e) => Place(e.ViewportWidthChange != 0);
     }
-    public void Set(int n, bool top) { count = n; canvas.Children.Clear(); live.Clear(); if (top) ScrollToTop(); Place(true); }
+    const double Title = 34; List<(string name, int count)> groups; readonly List<FrameworkElement> titles = new List<FrameworkElement>();
+    /// groups: a heading above so many of them, one group after the other. null = no headings
+    public void Set(int n, bool top, List<(string name, int count)> groups = null)
+    {
+        count = n; this.groups = groups; canvas.Children.Clear(); live.Clear(); titles.Clear(); if (top) ScrollToTop();
+        if (groups != null) foreach (var g in groups) { var t = new StackPanel { Orientation = Orientation.Horizontal, Children = { U.T(g.name, "text", 15, true), U.T(g.count.ToString(), "soft", 12) } }; ((FrameworkElement)t.Children[1]).Margin = new Thickness(8, 3, 0, 0); AutomationProperties.SetName(t, "Group " + g.name); titles.Add(t); canvas.Children.Add(t); }
+        Place(true);
+    }
     void Place(bool all)
     {
         double w = ViewportWidth; if (w < 1) return;
         cols = Math.Max(1, (int)((w + Gap - 6) / (least + Gap))); cell = (w - 6 - Gap * (cols - 1)) / cols;
-        double step = row + Gap; canvas.Height = Math.Ceiling(count / (double)cols) * step;
-        int a = Math.Max(0, (int)(VerticalOffset / step) - 1) * cols, b = Math.Min(count, ((int)((VerticalOffset + ViewportHeight) / step) + 2) * cols);
-        foreach (var i in live.Keys.Where(i => i < a || i >= b).ToList()) { canvas.Children.Remove(live[i]); live.Remove(i); }
-        for (int i = a; i < b; i++)
+        double step = row + Gap, y = 0, from = VerticalOffset - step, to = VerticalOffset + ViewportHeight + step; int start = 0; var want = new HashSet<int>(); var spot = new List<(int i, double x, double y)>();
+        for (int g = 0; g < (groups?.Count ?? 1); g++)
+        {
+            int many = groups?[g].count ?? count, rows = (many + cols - 1) / cols; if (groups != null) { Canvas.SetTop(titles[g], y + 6); y += Title; }
+            for (int r = Math.Max(0, (int)((from - y) / step)); r < rows && y + r * step < to; r++) for (int c = 0; c < cols && r * cols + c < many; c++) { int i = start + r * cols + c; want.Add(i); spot.Add((i, c * (cell + Gap), y + r * step)); }
+            y += rows * step; start += many;
+        }
+        canvas.Height = y;
+        foreach (var i in live.Keys.Where(i => !want.Contains(i)).ToList()) { canvas.Children.Remove(live[i]); live.Remove(i); }
+        foreach (var (i, x, top) in spot)
         {
             bool fresh = !live.TryGetValue(i, out var e);
             if (fresh) { live[i] = e = make(i); e.Height = row; canvas.Children.Add(e); }
-            if (fresh || all) { e.Width = cell; Canvas.SetLeft(e, i % cols * (cell + Gap)); Canvas.SetTop(e, i / cols * step); }
+            if (fresh || all) { e.Width = cell; Canvas.SetLeft(e, x); Canvas.SetTop(e, top); }
         }
     }
     public int Shown => live.Count;
@@ -580,10 +594,12 @@ class Dialog : Window
         SourceInitialized += (s, e) => Program.DarkTitle(this);
         PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
     }
-    public static bool Sure(string text, string yes)
+    /// Enter presses this button
+    static Button Easy(Button b, bool on) { b.IsDefault = on; return b; }
+    public static bool Sure(string text, string yes, bool enter = false)
     {
         bool ok = false;
-        new Dialog("SpaceLemon Studio", d => U.Col(16, U.T(text), U.Bar(U.B(yes, () => { ok = true; d.Close(); }, "main", "Goes ahead"), U.B("Cancel", () => d.Close()))), 440).ShowDialog();
+        new Dialog("SpaceLemon Studio", d => U.Col(16, U.T(text), U.Bar(Easy(U.B(yes, () => { ok = true; d.Close(); }, "main", "Goes ahead"), enter), U.B("Cancel", () => d.Close()))), 440).ShowDialog();
         return ok;
     }
     public static string Ask(string title, string label, string hint)
@@ -623,7 +639,7 @@ static class TagHelp
             row.MouseLeftButtonDown += (s, e) => { e.Handled = true; pick = k; Put(); };
             col.Children.Add(row);
         }
-        pop.Child = new Border { Background = U.Brush("raise"), BorderBrush = U.Brush("lemon"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Width = at.ActualWidth, Child = col };
+        pop.Child = new Border { Background = U.Brush("raise"), BorderBrush = U.Brush("lemon"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Width = Math.Max(at.ActualWidth, 230), Child = col };
     }
     static void Put()
     {
@@ -641,10 +657,10 @@ static class TagHelp
             int mine = ++turn; await Task.Delay(130);
             if (mine != turn) return;
             var w = Word(t); if (w.text.Trim().Length < 2 || t.SelectionLength > 0) { Close(); return; }
-            List<TagRow> found; try { found = await Api.Get<List<TagRow>>(from + "?q=" + Api.Enc(w.text)); } catch (Problem) { return; }
+            List<TagRow> found; try { found = await Api.Get<List<TagRow>>(from + (from.Contains("?") ? "&q=" : "?q=") + Api.Enc(w.text)); } catch (Problem) { return; }
             if (mine != turn || !t.IsKeyboardFocused) return;
             if (found.Count == 0 || found.Count == 1 && found[0].tag == w.text.Trim()) { Close(); return; }
-            at = t; list = found; pick = 0; Draw(); pop.PlacementTarget = t; pop.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; pop.VerticalOffset = 3; pop.IsOpen = true;
+            at = t; list = found.Take(12).ToList(); pick = 0; Draw(); pop.PlacementTarget = t; pop.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; pop.VerticalOffset = 3; pop.IsOpen = true;
         };
         t.PreviewKeyDown += (s, e) =>
         {

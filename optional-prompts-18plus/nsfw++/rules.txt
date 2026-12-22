@@ -1,0 +1,44 @@
+# The rules of the rating nsfw++, as they come with the app. Changes made in the app are kept elsewhere.
+# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out.
+
+--- DETAILS ---
+in use: yes
+rarely means: 2.99%
+always: (breasts out:1.1), (pussy:1.2), (nipples:1.1)
+regularly: clitoris, anus, ass, half-closed eyes, leg up, naughty face, anal fingering, dildo, top-down bottom-up, breasts apart
+normal: bottomless, dress lift, skirt lift, shirt lift, female masturbation, full-face blush, bouncing breasts, red dildo, revealing clothes, sagging breasts, holding, holding sex toy
+rarely: huge ass, bent over, m legs, breast sucking, heart-shaped pubic hair, leotard aside, vaginal object insertion, unzipped, barefoot, all fours, breasts squeezed together, arched back, clitoral stimulation, clothes lift, bikini top lift, crotch rub, bikini bottom aside, cunnilingus, anal object insertion, female orgasm, split, sports bra lift, sweater lift, crotch rope, fellatio, full nelson, leg lock, reverse cowgirl position, reverse suspended congress, shiny skin, folded, white pubic hair, whipped cream, upside-down, shibari, black pubic hair, anal hair, blonde pubic hair, brown pubic hair, bra pull, lotion, red pubic hair, purple dildo, pasties, colored pubic hair, one-piece swimsuit pull, swimsuit aside, body writing, nipple tassels, orange pubic hair, ribbon bondage, ahegao, cowgirl position, cream on body, food on body, leash, leg lift, missionary, prone bone, selfie, suspended congress, tape on nipples, whip, 69, anal beads, blindfold, butt plug, buttjob, candle wax, chocolate on body, cum on ass, flower in mouth, food on breasts, hug from behind, imminent anal, paizuri, reverse upright straddle, rose, rose petals, thigh sex, tiptoes, upright straddle, wax play, wine bottle, bottle between breasts, candle, chocolate on breasts, contortion, finger sucking, heart, ice cube, nipple chain, nipple clamps, nipple pull, paint splatter, pink dildo, red bow, soap bubbles, strawberry, vibrator, breast bondage, bridge, champagne bottle, crotch grab, foam, jack-o' challenge, panties around one leg, red rope, between breasts, victorian, aqua pubic hair, torn clothes, facepaint, spikes, adjusting clothes, dirty face, man wearing black silk robe hanging open, man wearing blue superhero suit with open front, man wearing white greek chiton lifted up, man wearing white roman toga lifted up, man wearing white space suit with open front, medieval, green pubic hair, hair brush, man wearing black armored bodysuit with open front, man wearing black armored hero suit with open front, man wearing blue work coveralls with open front, man wearing bronze gladiator armor and lifted kilt, man wearing burgundy velvet robe hanging open, man wearing red cape and hero suit with open front, man wearing striped strongman leotard pulled aside, man wearing white robe with gold trim lifted up, pole dancing, robot joints, gothic lolita, antennae, bandaged arm, crotchless, fringe trim, bandages, blue pubic hair, chain, purple pubic hair, cable, chained, pink pubic hair, rope, between legs, bindi, electricity, levitation, red cross, sari, tape bondage
+never: anal, cum on breasts, facial, cumshot, imminent vaginal, sex from behind, (1boy:1.1), (faceless:1.2), (faceless male:1.3), hetero, penis, vaginal, erection, doggystyle, shaped pubic hair, sparse pubic hair, mismatched pubic hair, pubic stubble, hug, grey pubic hair, paint on body
+
+--- ACTIONS ---
+in use: yes
+rarely means: 1.36%
+regularly: female masturbation, masturbation, fingering, grabbing own ass, holding sex toy
+normal: licking own nipple, presenting pussy, grabbing another's breast, licking finger, grabbing another's ass, tweaking own nipple
+rarely: clothing aside, pouring onto self, trembling, straddling, holding lipstick tube, holding own leash, melting, spinning
+never: deep penetration, mating press, spooning, grinding, licking penis, sex from behind, vaginal, sex, rolling eyes, folding fan, pouring, holding fruit, glowing, applying makeup, holding flower
+
+--- POSES ---
+in use: yes
+rarely means: 2.83%
+regularly: (spread legs:1.2), (spread pussy:1.1), kneeling, squatting, leaning back, spreading own pussy, spread anus, on back, lying
+normal: standing, squatting cowgirl position, spread ass, sitting, on side, on stomach, legs up, standing split, legs apart, leaning forward
+rarely: knees up, standing on one leg, stool, feet up, legs behind head, legs over head, sitting on object
+never: standing sex, on one knee, handcuffs, handjob, handstand, dancing, walking
+
+--- ARMS ---
+in use: yes
+rarely means: 0.61%
+regularly: grabbing own breast, grabbing own ass
+normal: hands on own ass, hand on own ass
+rarely: hand on own crotch, arms behind back, arms up, hand mirror, hands on own hips, hands on own knees, outstretched arms
+
+--- VIEWS ---
+in use: yes
+rarely means: 3.00%
+normal: looking back, from behind, from side, from below, from above
+
+--- FACES ---
+in use: yes
+rarely means: 2.00%
+normal: open mouth, parted lips, closed eyes, blush, seductive smile, tongue out, licking lips, biting own lip, smile, smirk

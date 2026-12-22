@@ -12,7 +12,7 @@ partial class Studio
     string StyleName(string id) => string.IsNullOrEmpty(id) ? "Standard" : styles.FirstOrDefault(x => x.id == id)?.name ?? "Standard";
     static string StyleUrl(string id) => "/img/style/" + (string.IsNullOrEmpty(id) ? "none" : id);
     /// The line under the name of a tile: theme, rating, style and who else is there
-    string TileLine(Job j) => $"{j.theme}, {Rated(j.rating)}" + (string.IsNullOrEmpty(j.style) ? "" : ", " + StyleName(j.style)) + (j.duo == null ? "" : ", with " + j.duo.name);
+    string TileLine(Job j) => $"{j.theme}, {Rated(j.rating)}" + (string.IsNullOrEmpty(j.style) ? "" : ", " + StyleName(j.style)) + (j.duo == null ? "" : ", with " + j.duo.name) + (j.group == null ? "" : j.group.Count == 2 ? ", with " + j.group[1].name : $", with {j.group.Count - 1} others");
 
     // ------------------------------------------------------------ styles
     FrameworkElement StyleField()
@@ -50,10 +50,10 @@ partial class Studio
         var x = Item(f); if (x == null) return; await LoadGarments(); bool man = IsMan((await PromptOf(f)).prompt); string theme = Themes.ContainsKey(x.theme) ? x.theme : Themes.Keys.FirstOrDefault() ?? ""; if (garments.All(g => g.id != dressGarment)) { dressGarment = ""; dressWords = ""; }
         new Dialog("Change the outfit", d =>
         {
-            TextBox words = null; var side = new ContentControl { Focusable = false }; Button go = null; var shown = new Border { Width = 96, Height = 128, CornerRadius = new CornerRadius(8), Background = Brush("raise"), Margin = new Thickness(0, 0, 12, 0) }; DockPanel.SetDock(shown, Dock.Left);
+            TagPrompt words = null; var side = new ContentControl { Focusable = false }; Button go = null; var shown = new Border { Width = 96, Height = 128, CornerRadius = new CornerRadius(8), Background = Brush("raise"), Margin = new Thickness(0, 0, 12, 0) }; DockPanel.SetDock(shown, Dock.Left);
             void show() { var g = garments.FirstOrDefault(y => y.id == dressGarment); shown.Child = g == null ? null : Pics.Show(GarmentUrl(g.id), 200, 120, g.name); if (go != null) go.IsEnabled = Ready && dressWords.Trim() != ""; }
             var saved = Pick(new[] { ("", "None: use the words below") }.Concat(garments.Select(g => (g.id, g.name))), dressGarment, v => { dressGarment = v; var g = garments.FirstOrDefault(y => y.id == v); if (g != null) words.Text = g.words; show(); }, "Saved outfit");
-            words = Area(dressWords, 4, v => { dressWords = v; show(); }, "For example: red kimono, gold obi, black haori, sandals", false); AutomationProperties.SetName(words, "The new outfit in words");
+            words = TagArea(dressWords, 4, v => { dressWords = v; show(); }, "For example: red kimono, gold obi, black haori, sandals", false); AutomationProperties.SetName(words, "The new outfit in words");
             var invent = B("Invent an outfit", async () => { var w = (await Api.Get<Garment>($"/api/wardrobe/invent?theme={Api.Enc(theme)}&man={(man ? 1 : 0)}&seed={Guid.NewGuid():N}")).words; saved.SelectedIndex = 0; words.Text = w; }, "", "Fills in an outfit that fits the theme. Press it again for another one. You can change the words");
             var many = Pick(Enumerable.Range(1, 4).Select(n => (n.ToString(), n == 1 ? "1 try" : n + " tries")), dressCount, v => dressCount = v, "How many tries"); many.Width = 110; many.HorizontalAlignment = HorizontalAlignment.Left;
             go = B(T("Change outfit", "dark", 14, true), async () => { await Api.Post<Started>("/api/dress", new { f, words = dressWords, garment = dressGarment, count = int.Parse(dressCount) }); d.Close(); await Poll(); Render(); Toast("The new outfit is being drawn. The tries come under Image Generation in Create.", "Open Create", () => { Go("create"); return Task.CompletedTask; }); }, "main", "Draws the new clothes on this picture");
@@ -82,6 +82,33 @@ partial class Studio
     Border CardTile(Job j, Func<Job, Task> drop) => Tile(j.id + j.Live, One(j.title, "text", 14, true), "Character card", j.Live ? (StackPanel)Progress(j) : j.status == "failed" ? Failed(j, TilePic, B("Try again", async () => { await Redraw(j); await Poll(); DrawJobs(); }, "main"), B("Discard", () => drop(j)))
         : Inside(Look(Draft(j), "Character card of " + j.title), TilePic, Warned(j, "Finished. Save it to keep it."), B("Save card", () => SaveCard(j), "main", "Saves it as a picture in the folder Character cards"),
             Icons(B("Retry", async () => { await Again(j); DrawJobs(); }, "", "Draws all pictures of this card again, with a new seed"), B("Change the words", () => CardDialog(null, j), "", "Another name, line or profile. The drawings stay"), null, null, null, B("Discard", () => drop(j)))));
+
+    // ------------------------------------------------------------ a group: finished pictures together in one
+    readonly List<string> tOn = new List<string>(); string tMany = "1", tSeed = "";
+    void GroupOn(List<Duo> who) { tOn.Clear(); tOn.AddRange(who.Select(x => x.f).Where(f => Item(f) != null)); mLabel = "group"; mDuo = null; }
+    /// The selected pictures of Characters, all in one picture
+    void TogetherFrom(List<string> files)
+    {
+        files = files.Where(f => Item(f) != null).ToList(); if (files.Count < 2) return;
+        new Dialog("Put together in one picture", d => Col(14, Faces(files, null), T($"{files.Count} pictures, together in one. The app draws a scene and paints everybody into it, with their own look, clothes and pose. What should it be?"),
+            Bar(B("Scene", () => { d.Close(); Into("scene"); tOn.Clear(); tOn.AddRange(files); mGen = null; mVer = null; mLabel = "group"; Go("scene"); }, "main", "Opens Scene: a picture to share or print, saved in Characters"), B(T("Wallpaper"), () => { d.Close(); WallFrom(files, true); }, "", "Opens Wallpaper: a picture in the exact size of a screen, saved with your wallpapers"), B("Cancel", () => d.Close()))), 600).ShowDialog();
+    }
+    /// Small pictures in a row. off: what a click does
+    WrapPanel Faces(List<string> files, Action<string> off) => Bar(files.Select(f => { var b = B(Pics.Show(Thumb(f), 200, 72, NameOf(f)), () => { if (off == null) Whole(Full(f), NameOf(f)); else off(f); }, "card", off == null ? NameOf(f) : $"{NameOf(f)}. Click to take them out"); AutomationProperties.SetName(b, NameOf(f)); return (UIElement)b; }).ToArray());
+    void GroupForm()
+    {
+        tOn.RemoveAll(f => Item(f) == null); var themes = tOn.Select(f => Item(f).theme).Distinct().ToArray(); bool right = tOn.Count >= 2 && tOn.Count <= 12;
+        async Task add() { if (tOn.Count >= 12) throw new Problem("Twelve is the most."); var f = await PickSticker("Choose a character for the group"); if (f == null) return; if (tOn.Contains(f)) throw new Problem("This picture is in the group already."); tOn.Add(f); Render(); }
+        var go = B("Generate", async () =>
+        {
+            await Api.Post<NewJobs>("/api/wallpapers", new { files = tOn, together = true, into = "scene", shape = Shape == "portrait" ? "portrait" : "landscape", scene = SceneText(), light = Light, shot = Shot, count = (int)Read(tMany, "How many", 1, 10), seed = tSeed }); await Poll(); DrawJobs();
+        }, "main", "Draws the scene and paints everybody into it", Ready && right);
+        var people = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8), MinHeight = 104, Child = tOn.Count == 0 ? (UIElement)Soft("Nobody yet. Press Add, or select pictures in Characters and press Put together in one picture.") : Faces(tOn, f => { tOn.Remove(f); Render(); }) };
+        Put(Keep(Col(10, Col(4, Join(H2("Scene"), HelpButton("scene")), Soft("Your characters in a place, drawn together with a background.")), Tabs("group", v => { if (v == "group") return; mGen = null; mVer = null; mLabel = v == "one" ? mLast : v; Render(); }, ("one", "One character", "One of your characters in a scene"), ("several", "Multi", "Many scenes in one go"), ("group", "Group", "Two to twelve of your characters together in one picture")),
+            H3("1. Choose who is in it"), Soft("Two to twelve pictures without a background. Everybody keeps their look, clothes and pose."), people, Bar(B(T("Add a character"), add, "", "Adds a picture from Characters"), B("Clear", () => { tOn.Clear(); Render(); }, "", "Takes everybody out of the group", tOn.Count > 0)),
+            H3("2. Choose a background"), BackField(themes), H3("3. Choose the picture"), Field("Orientation", Pick(new[] { ("landscape", "Landscape (wide)"), ("portrait", "Portrait (upright)") }, Shape == "portrait" ? "portrait" : "landscape", v => Shape = v, "Orientation of the picture"), "Wide suits most groups. In an upright picture they stand in more rows."),
+            Row(Field("How many", Box(tMany, v => tMany = v)), Field("Seed", Box(tSeed, v => tSeed = v, "Random"), "The same seed and words give the same picture")), Soft(right ? $"{tOn.Count} characters in one picture." : tOn.Count < 2 ? "Choose at least two characters." : "Twelve characters is the most."), Bar(go)), "scene:group"), 400, jobsBox, null, 0, true); DrawJobs();
+    }
 
     // ------------------------------------------------------------ two characters in one scene
     FrameworkElement DuoField(string who)

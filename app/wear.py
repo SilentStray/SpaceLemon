@@ -119,7 +119,7 @@ def guides(name, theme, jobs, draft):
         if clothes:
             out.append({"clothes": clothes, "rating": x["rating"], "path": store.sticker_path(x["f"]), "f": x["f"], "job": "", "chosen": x["f"] == chosen})
     for j in sorted(jobs, key=lambda j: j["made"]):
-        if j.get("kind") not in ("edit", "anim", "wear") and not borrowed(j) and j.get("theme") == theme and (j.get("title") or "").lower() == k.split("|")[0] and j["status"] in ("review", "done") and os.path.isfile(draft(j)):
+        if j.get("kind") not in ("edit", "anim", "wear") and not borrowed(j) and not j.get("group") and j.get("theme") == theme and (j.get("title") or "").lower() == k.split("|")[0] and j["status"] in ("review", "done") and os.path.isfile(draft(j)):
             clothes = parts(j["prompt"])[0]
             if clothes:
                 out.append({"clothes": clothes, "rating": j["rating"], "path": draft(j), "f": "", "job": j["id"], "chosen": False})

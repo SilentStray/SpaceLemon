@@ -19,7 +19,7 @@ FILES = ("page", "wear", "pose", "large", "head")
 
 def common(man):
     """What goes with the prompt: nothing about the theme, whose clothes would come back."""
-    return ("1boy, solo, adult man, (mature male:1.2)" if man else "1girl, solo, adult woman, (mature female:1.2)") + f", (full body, wide shot:1.2), (white background, simple background:1.2), {store.MARK}, thick outlines, masterpiece, best quality, amazing quality"
+    return ("(1boy, solo:1.5), adult male, adult man, (mature male:1.2)" if man else "(1girl, solo:1.5), adult female, adult woman, (mature female:1.2)") + f", (full body, wide shot:1.2), (white background, plain background, simple background:1.5), {store.MARK}, thick outlines, masterpiece, best quality, amazing quality"
 
 
 def file(name, what, folder):

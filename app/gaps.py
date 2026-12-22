@@ -3,6 +3,7 @@ A patch goes when it is as flat and white as the page was, hair is on all sides 
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
+from scipy.spatial import ConvexHull
 
 import heads
 
@@ -26,6 +27,26 @@ def _hair(rgb, alpha, box):
     return out if len(out) else None
 
 
+def _like(c, hair, skin):
+    """Which of these colours are hair: one of its colours, or the same tint in shadow. Grey and black have no tint to go by."""
+    near = np.abs(c[:, None] - hair[None]).max(-1).min(-1) <= 26
+    tinted = hair[hair.max(1) - hair.min(1) > .35 * hair.max(1)]
+    if len(tinted) * 2 < len(hair):
+        return near
+    top = np.maximum(c.max(1), 1)
+    tint = np.abs(c[:, None] / top[:, None, None] - (tinted / tinted.max(1, keepdims=True))[None]).max(-1).min(-1) <= .16
+    own = np.abs(c / top[:, None] - skin / max(1, skin.max())).max(1) <= .08  # skin can have the tint of the hair: a white shell on it stays
+    return near | tint & (top <= hair.max() + 10) & (top > 60) & ~own
+
+
+def _jagged(me):
+    """Bones and letters: much smaller than the smooth outline around them. A gap is a drop or a crescent."""
+    at = np.argwhere(me & ~ndi.binary_erosion(me))
+    if len(at) < 12 or np.ptp(at, axis=0).min() < 4:
+        return False
+    return me.sum() < ConvexHull(at).volume * .62
+
+
 def find(im, box=None):
     """-> the mask of the patches, or None. box: the square around the head, when it is known"""
     px = np.asarray(im.convert("RGBA"))
@@ -33,60 +54,96 @@ def find(im, box=None):
     h, w = alpha.shape
     if alpha.min() > 250:  # not cut out
         return None
-    white = (rgb.min(-1) >= 246) & (alpha > 200)
-    lab, n = ndi.label(white)
-    if not n:
-        return None
-    size = np.bincount(lab.ravel())
     u = max(h, w) / 2400
-    body = (alpha > 200).sum()
-    fit = np.flatnonzero((size >= 45 * u * u) & (size <= body * .006))
-    fit = fit[fit > 0]
-    if not len(fit):
+    if ((rgb.min(-1) >= 210) & (alpha > 200)).sum() < 45 * u * u:
         return None
+    body = (alpha > 200).sum()
     box = box or heads.where(im)[0]
     side = box[2] - box[0]
     hair = _hair(rgb, alpha, box)
     if hair is None or hair.mean() > 205:  # white hair: a gap and a curl look the same
         return None
-    places, out = ndi.find_objects(lab), np.zeros((h, w), bool)
+    pale = hair.mean() > 150 and (hair.max(1) - hair.min(1)).mean() < 40  # silver: only what is as clear as before counts, or its shine goes too
+    face = np.s_[max(0, int(box[1] + side * .5)):max(1, int(box[1] + side * .8)), max(0, int(box[0] + side * .35)):max(1, int(box[0] + side * .65))]
+    seen = rgb[face][alpha[face] > 200]
+    skin = np.median(seen, axis=0) if len(seen) else np.zeros(3)
+    out = np.zeros((h, w), bool)
+
+    def inside(x, y):  # eyes and teeth are here
+        x, y = (x - box[0]) / side, (y - box[1]) / side
+        return .24 < x < .76 and .35 < y < .76 or .36 < x < .64 and .35 < y < .95
     r = max(4, round(13 * u))
     rand = ndi.distance_transform_edt(np.pad(alpha > 128, 1))[1:-1, 1:-1]  # how far inside the figure
-    for k in fit:
-        sy, sx = places[k - 1]
-        cy, cx = (sy.start + sy.stop) / 2, (sx.start + sx.stop) / 2
-        if not (box[0] - side * .6 < cx < box[2] + side * .6 and box[1] - side * .2 < cy < box[3] + side * 1.6):
+    low_, high, badges = rgb.min(-1), rgb.max(-1), []
+    for cream in (False, True):  # first the white of the page, then patches that were drawn a little darker, with stricter rules
+        if cream and pale:
+            break
+        lab, n = ndi.label((low_ >= 210) & (high >= 235) & (high - low_ < 40) & (alpha > 200) & ~out if cream else (low_ >= 246) & (alpha > 200))
+        if not n:
             continue
-        part = np.s_[max(0, sy.start - r):sy.stop + r, max(0, sx.start - r):sx.stop + r]
-        me, c, a = lab[part] == k, rgb[part], alpha[part]
-        if cy < box[1] + side * .42 and rand[part][me].min() > 22 * u:  # inside a hat: a badge, a skull
-            continue
-        far = ndi.distance_transform_edt(~me)
-        ring = (far > 5 * u) & (far <= r)
-        flat = c[ndi.binary_erosion(me, iterations=2)] if me.sum() > 150 else c[me]
-        if len(flat) and (flat.min(-1) >= 250).mean() < .9:
-            continue
-        lum = c.mean(-1)
-        seen = ring & (a > 128)
-        if seen.sum() < ring.sum() * .5:
-            continue
-        near = np.abs(c[seen][:, None] - hair[None]).max(-1).min(-1) <= 26
-        dark = lum[seen] < 70
-        level = np.median(hair.mean(-1))
-        # hair on every side: looked at in eight directions
-        ys, xs = np.nonzero(seen)
-        my, mx = np.argwhere(me).mean(0)
-        way = ((np.arctan2(ys - my, xs - mx) + np.pi) / (2 * np.pi) * 8).astype(int) % 8
-        good = near | dark
-        sides = [good[way == d].mean() for d in range(8) if (way == d).any()]
-        if near.mean() < .45 or good.mean() < .8 or min(sides) < .45:
-            continue
-        # the line: the darkest point just outside the patch, all around it
-        edge = me & ~ndi.binary_erosion(me)
-        low = ndi.minimum_filter(np.where(me, 255, np.where(a > 128, lum, 0)), size=2 * max(2, round(5 * u)) + 1)[edge]
-        if (low < (110 if level < 90 else min(level * .72, 120))).mean() < .85:
-            continue
-        out[part] |= me
+        size = np.bincount(lab.ravel())
+        fit = np.flatnonzero((size >= 45 * u * u) & (size <= body * .006))
+        fit, places = fit[fit > 0], ndi.find_objects(lab)
+        fit = fit[np.argsort(-size[fit])]  # the large ones first
+        for k in fit:
+            sy, sx = places[k - 1]
+            cy, cx = (sy.start + sy.stop) / 2, (sx.start + sx.stop) / 2
+            if not (box[0] - side * .6 < cx < box[2] + side * .6 and box[1] - side * .2 < cy < box[3] + side * 1.6):
+                continue
+            part = np.s_[max(0, sy.start - r):sy.stop + r, max(0, sx.start - r):sx.stop + r]
+            me, c, a = lab[part] == k, rgb[part], alpha[part]
+            edge = me & ~ndi.binary_erosion(me)
+            deep = np.percentile(rand[part][edge], 25) / u  # shine and badges lie in the figure, a loop of hair follows its outline
+            top, low = cy < box[1] + side * .42, cy > box[1] + side * 1.1
+            holes = top and (ndi.binary_fill_holes(me).sum() > me.sum() * 1.04 or _jagged(me))
+            if holes or top and deep > 22 and size[k] > 800 * u * u:
+                badges.append((cx, cy))
+            if top and (holes or deep > 22 or any(np.hypot(cx - x, cy - y) < side * .3 for x, y in badges)):  # a skull comes in pieces  # inside a hat: a badge, a skull
+                continue
+            far = ndi.distance_transform_edt(~me)
+            ring = (far > 5 * u) & (far <= r)
+            flat = c[ndi.binary_erosion(me, iterations=2)] if me.sum() > 150 else c[me]
+            if cream:  # only around the head and at the outline, or the shine on boots and cloth goes too
+                if not (box[0] - side * .25 < cx < box[2] + side * .25 and cy < box[3] + side * .25) or inside(cx, cy) or deep > 14:
+                    continue
+                if not len(flat) or np.ptp(np.percentile(flat, (10, 90), axis=0), axis=0).max() > 24:
+                    continue
+            if not cream and len(flat) and ((flat.min(-1) >= (250 if pale or deep > 14 else 246)).mean() < .9 or np.median(flat.min(-1)) < 247):
+                continue
+            lum = c.mean(-1)
+            seen = ring & (a > 128)
+            if seen.sum() < ring.sum() * (.5 if pale else .3):
+                continue
+            near = np.abs(c[seen][:, None] - hair[None]).max(-1).min(-1) <= 26 if pale else _like(c[seen], hair, skin)
+            dark = lum[seen] < 70
+            level = np.median(hair.mean(-1))
+            # hair on every side: looked at in eight directions
+            ys, xs = np.nonzero(seen)
+            my, mx = np.argwhere(me).mean(0)
+            way = ((np.arctan2(ys - my, xs - mx) + np.pi) / (2 * np.pi) * 8).astype(int) % 8
+            good, least = near | dark, .45
+            if not (pale or inside(cx, cy) or low or top or deep > 30):  # a curl may lie against the neck or a shoulder
+                most = np.maximum(c[seen].max(1), 1)
+                good, least = good | (np.abs(c[seen] / most[:, None] - skin / max(1, skin.max())).max(1) <= .12) & (most > 60), .3
+            sides = [good[way == d].mean() for d in range(8) if (way == d).sum() > len(way) * .04]
+            if near.mean() < (.7 if low else .45) or good.mean() < (.88 if cream else .8) or min(sides, default=0) < least:
+                continue
+            if box[0] < cx < box[2] and box[1] + side * .35 < cy < box[3]:  # lips can have the colour of the hair: then there is skin around them
+                m = round(45 * u)
+                wide = np.s_[max(0, sy.start - m):sy.stop + m:3, max(0, sx.start - m):sx.stop + m:3]
+                o = rgb[wide][alpha[wide] > 200]
+                bare = (np.abs(o / np.maximum(o.max(1), 1)[:, None] - skin / max(1, skin.max())).max(1) <= .08) & (o.max(1) > 150)
+                if bare.sum() > _like(o, hair, skin).sum():
+                    continue
+            # the line: the darkest point just outside the patch, all around it
+            line = ndi.minimum_filter(np.where(me, 255, np.where(a > 128, lum, 0)), size=2 * max(2, round(5 * u)) + 1)[edge]
+            if (line < (110 if level < 90 else min(level * .72, 120))).mean() < .85:
+                continue
+            out[part] |= me
+            if not pale:  # the page is a little darker towards the line in some drawings: that part goes too
+                wide = ndi.binary_propagation(me, mask=(c.min(-1) >= 222) & (c.max(-1) - c.min(-1) < 26) & (a > 128))
+                if wide.sum() <= me.sum() * 4:
+                    out[part] |= wide
     return out if out.any() else None
 
 

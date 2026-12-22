@@ -71,12 +71,12 @@ def job(r):
     x, p, c = _of(f)
     said, him = words(r), store.man(p["prompt"])
     worn, look = _worn(x, p, c), ", ".join(y for y in c["look"] if mix.bare(y).lower() not in pick.WHO)
-    who = "1boy, adult man, (mature male:1.1)" if him else "1girl, adult woman, (mature female:1.1)"
+    who = "1boy, adult male, adult man, (mature male:1.1)" if him else "1girl, adult female, adult woman, (mature female:1.1)"
     negative = f"{MILD}, {store.AGE_NEGATIVE}, {store.negative()}"
     full = (f"(turnaround, character sheet, multiple views:1.2), {who}, {look}, ({', '.join(worn)}:1.1), (full body:1.2), from front, from side, from behind, standing, arms at sides, straight-on, "
-            f"(white background, simple background:1.2), {GOOD}")
+            f"(white background, plain background, simple background:1.5), {GOOD}")
     hats = [y for y in worn if HAT.search(y)]
-    faces = [[n, f"({'1boy' if him else '1girl'}, solo:1.25), {who[6:].strip(', ')}, (portrait, head and shoulders:1.2), straight-on, ({e}:1.25), {', '.join([look, *worn[:4], *[y for y in hats if y not in worn[:4]]])}, (white background, simple background:1.2), {GOOD}"]
+    faces = [[n, f"({'1boy' if him else '1girl'}, solo:1.5), {who[6:].strip(', ')}, (portrait, head and shoulders:1.2), straight-on, ({e}:1.25), {', '.join([look, *worn[:4], *[y for y in hats if y not in worn[:4]]])}, (white background, plain background, simple background:1.5), {GOOD}"]
              for n, e in FACES]
     if store.YOUNG.search(store.booru(full)):
         raise store.Problem("The prompt has a word for a child or teenager. These characters are adults only, so take it out.")

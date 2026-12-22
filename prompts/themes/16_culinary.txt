@@ -1,2 +1,2 @@
 # Everybody in the theme culinary gets these tags.
-(chef:1.3), (kitchen clothes:1.2), apron, neckerchief, chef hat, rolled up sleeves, cheerful mood, warm colors
+chef, kitchen clothes

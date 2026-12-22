@@ -78,11 +78,12 @@ def _pictures(root, old, new, done):
 
 
 def _lists(old, new):
+    mix.rename_intimate(old, new)
     root = store.settings()["prompts"]
     for kind in ("characters", *store.ratings()):
         d = os.path.join(root, kind)
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if not f.lower().endswith(".txt") or f.lower() == "rating.txt":
+            if not f.lower().endswith(".txt") or f.lower() in store.FIXED:
                 continue
             p = os.path.join(d, f)
             with open(p, encoding="utf-8-sig") as t:
@@ -137,7 +138,7 @@ def rename(old, new):
             f = store._people_file(x["id"])
             s = store.read_json(f, {})
             if s:
-                store.write_json(f, {k: [new if store._plain(str(n)) == store._plain(old) else n for n in v] if k in ("names", "born") and v else v for k, v in s.items()})
+                store.write_json(f, {k: [new if store._plain(str(n)) == store._plain(old) else n for n in v] if k in ("names", "born", "gone") and v else v for k, v in s.items()})
     return new, places, {"made:" + a: "made:" + b}
 
 

@@ -1,0 +1,78 @@
+# The rules of the theme boudoir, as they come with the app. Changes made in the app are kept elsewhere.
+# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out.
+
+--- WORLD ---
+in use: yes
+rarely means: 3.00%
+
+--- ROLES ---
+in use: yes
+rarely means: 3.00%
+normal: model, pin-up
+
+--- OUTFITS ---
+in use: yes
+rarely means: 2.29%
+regularly: thighhighs, high heels, high heel boots
+normal: black panties, black bra, negligee, pink panties
+rarely: robe, lace bra, white panties, red panties, blue panties, green bra, leotard, open robe, green panties, purple panties, blue bra, brown panties, orange bra, orange panties, purple bra, white bra, blue babydoll, blue negligee, green negligee, grey negligee, grey panties, highleg leotard, orange babydoll, pink babydoll, pink bra, pink negligee, polka dot bra, purple babydoll, purple negligee, red babydoll, red bra, red negligee, white babydoll, white negligee, yellow bra, yellow negligee, yellow panties
+
+--- TOPS ---
+in use: yes
+rarely means: 3.00%
+always: corset
+
+--- BOTTOMS ---
+in use: yes
+rarely means: 3.00%
+
+--- SHOES ---
+in use: yes
+rarely means: 3.00%
+regularly: high heels, slippers
+
+--- EXTRAS ---
+in use: yes
+rarely means: 3.00%
+regularly: thighhighs, choker
+normal: garter belt, garter straps, elbow gloves, lace trim
+rarely: detached sleeves, hair ribbon, hairband, off shoulder, black bodystocking, pearl necklace, bodystocking, feather boa, fishnet thighhighs, fur shawl, green nightgown, grey bodystocking, hair scarf, lace choker, white nightgown
+
+--- COLOURS ---
+in use: yes
+rarely means: 3.00%
+regularly: black, green
+normal: white, blue, red, purple, grey, yellow, brown, orange, pink
+
+--- ACTIONS ---
+in use: yes
+rarely means: 1.78%
+rarely: pouring champagne, adjusting a garter, applying lipstick, biting a pearl necklace, blowing bubbles, brushing own hair, dangling a room key, eating, eating a chocolate, holding a high heel, holding book, holding chocolate, holding letter, holding mask, holding mirror, holding paintbrush, holding palette, holding quill, holding up lace, licking cream from a spoon, lighting a candle, looking into a hand mirror, playing a small harp, playing a violin, pouring massage oil into a palm, pouring oil on own hand, pulling off a glove, pulling up a stocking, putting on a necklace, raising both arms, reading, shaking hips, shuffling cards, singing into an old microphone, smelling a rose, snapping fingers, spraying perfume, stroking velvet cloth, swirling red wine, taking a photo, twirling a veil, tying a ribbon bow, tying a robe, writing a letter, writing with a quill
+
+--- POSES ---
+in use: yes
+rarely means: 2.96%
+normal: knees up, standing
+rarely: crossed legs, leaning back, sitting, contrapposto, leaning forward, legs apart, on one knee, on side, seiza, standing on one leg, dancing with feather fans, feet up, indian style, leaning to the side, on back, on stomach, squatting, stool, fighting stance, jumping, kneeling, lunging, running, stretching one leg, walking
+
+--- ARMS ---
+in use: yes
+rarely means: 3.00%
+rarely: finger to mouth, hand on own hip, crossed arms, hand on own cheek
+
+--- VIEWS ---
+in use: yes
+rarely means: 3.00%
+normal: from behind, looking back, from side, profile, from above, from below
+
+--- FACES ---
+in use: yes
+rarely means: 3.00%
+normal: light smile, parted lips, smirk, grin, happy
+rarely: biting own lip, one eye closed, seductive smile, smile, smug, crazy smile, curious, determined, evil smile, licking lips, raised eyebrow, serious, tongue out
+
+--- PROPS ---
+in use: yes
+rarely means: 2.00%
+normal: lace choker, pearl necklace, satin ribbon, rose petals, silk, candle, perfume bottle, feather boa, garter, string of pearls
+rarely: own hands together

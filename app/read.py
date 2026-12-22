@@ -16,7 +16,7 @@ import wear
 
 FILES = [os.path.join(store.ENGINE, "models", "tagger", x) for x in ("wd-swinv2-tagger-v3.onnx", "wd-swinv2-tagger-v3.csv")]
 SURE = .35  # how sure the reader has to be; for the rest, which is often about the drawing and not the character, a little more
-MANY = {"actions": (.35, 3), "special": (.55, 8), "pose": (.35, 8), "clothes": (.35, 16), "look": (.35, 16)}
+MANY = {"actions": (.35, 3), "special": (.55, 8), "intimate": (.55, 8), "pose": (.35, 8), "clothes": (.35, 16), "look": (.35, 16)}
 # about the file or the drawing as a whole, not about the character
 JUNK = re.compile(r"^(?:solo(?: focus)?|[1-6]\+?(?:girls?|boys?|others?)|female focus|breasts|(?:upper|lower|full) body|cowboy shot|portrait|close-up|feet out of frame|head out of frame|cropped.*|out of frame|"
                   r".*\b(?:text|signature|watermark|username|logo|artist name|character name|copyright name|web address|commentary|border|virtual youtuber|page number)|dated|sticker|outline|white outline|outside border|"

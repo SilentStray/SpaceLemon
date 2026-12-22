@@ -9,10 +9,14 @@ import gaps
 import heads
 
 HEAD = {"thigh": .27, "upper": .4, "face": .7}  # how much of the height the square around the head takes
-OTHERS = "(person, people, crowd, extra person, extra arms, extra legs, floating objects:1.2), (cape, veil, hood, loose fabric, cloth on floor:1.1), (watermark, signature, artist name, web address, text:1.3)"
+OTHERS = "(person, people, crowd, extra person, extra arms, extra legs, floating objects:1.2), (cape, veil, hood, loose fabric, cloth on floor:1.1), (animal ears, cat ears, bear ears, horns, extra hat, wings, tail:1.3), (watermark, signature, artist name, web address, text:1.3)"
 
 
 def solid(im):
+    return _solid(im)
+
+
+def _solid(im):
     return im.mode != "RGBA" or im.getchannel("A").getextrema()[0] > 250
 
 

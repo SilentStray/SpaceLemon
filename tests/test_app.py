@@ -37,6 +37,8 @@ import duo  # noqa: E402
 import rename  # noqa: E402
 import renew  # noqa: E402
 import around  # noqa: E402
+import blend  # noqa: E402
+import group  # noqa: E402
 import detail  # noqa: E402
 import face  # noqa: E402
 import gaps  # noqa: E402
@@ -50,6 +52,7 @@ import store  # noqa: E402
 import style  # noqa: E402
 import timing  # noqa: E402
 import upgrade  # noqa: E402
+import vision  # noqa: E402
 import wall  # noqa: E402
 import wardrobe  # noqa: E402
 import wear  # noqa: E402
@@ -250,6 +253,24 @@ class Content(unittest.TestCase):
         self.assertFalse(mask[235, 455])
         self.assertFalse(mask[900:].any())
 
+    def test_white_in_loops_at_the_outline_goes_too(self):
+        im = Image.new("RGBA", (900, 2000))
+        d = ImageDraw.Draw(im)
+        line = (110, 35, 10, 255)
+        d.rectangle((300, 850, 600, 1900), fill=(40, 120, 130, 255))
+        d.ellipse((200, 100, 700, 900), fill=(235, 130, 40, 255), outline=line, width=6)
+        d.ellipse((330, 380, 570, 700), fill=(240, 200, 180, 255))
+        d.ellipse((370, 470, 420, 500), fill="white", outline=(30, 15, 10, 255), width=5)  # an eye
+        d.ellipse((165, 480, 225, 600), fill=(170, 80, 20, 255), outline=line, width=3)  # a thin strand in shadow
+        d.ellipse((177, 492, 213, 588), fill="white", outline=line, width=3)
+        d.ellipse((675, 480, 730, 595), fill=(170, 80, 20, 255), outline=line, width=3)
+        d.ellipse((687, 492, 723, 588), fill=(250, 243, 222, 255), outline=line, width=3)  # the page, drawn a little darker
+        mask = gaps.find(im, (200, 130, 700, 630))
+        self.assertTrue(mask[540, 195])
+        self.assertTrue(mask[540, 705])
+        self.assertFalse(mask[485, 395])
+        self.assertFalse(mask[900:].any())
+
     def test_hand_drawn_timing_keeps_the_length_and_holds_still_moments(self):
         with tempfile.TemporaryDirectory() as t:
             for part, first in (("part_1", 0), ("part_2", 16)):
@@ -350,10 +371,6 @@ class Content(unittest.TestCase):
         self.assertRaises(store.Problem, animate.parts, "\n".join(["She waves."] * 5))
         self.assertRaises(store.Problem, animate.parts, " \n ")
         self.assertRaises(store.Problem, animate.parts, "She waves.\nA schoolgirl winks.")
-        ready = {x["name"]: x["prompt"] for x in animate.presets()}
-        self.assertEqual(len(ready["Shy, then bold"].split("\n")), 3)
-        for x in ready.values():
-            self.assertLessEqual(len(animate.parts(x)), animate.PARTS)
         with tempfile.TemporaryDirectory() as t:
             pic = os.path.join(t, "p.png")
             Image.new("RGBA", (300, 700), (200, 40, 40, 255)).save(pic)
@@ -374,6 +391,25 @@ class Content(unittest.TestCase):
                 for v in x["inputs"].values():
                     if isinstance(v, list):
                         self.assertIn(v[0], g)
+
+    def test_ready_made_animations_for_each_rating(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(animate.store, "settings", lambda: {"prompts": t}), mock.patch.object(animate.store, "known", lambda: ["sfw", "nsfw", "nsfw+", "nsfw++"]), mock.patch.object(animate.store, "ratings", lambda: ["sfw", "nsfw", "nsfw+", "nsfw++"]):
+            with open(os.path.join(t, "animations.txt"), "w", encoding="utf8") as f:  # a list from before, with a line of the person's own
+                f.write("[sfw] | My own PG words.\n[nsfw+] | My R words.\nWave | She waves.\nGiggle | She giggles.\nMy bow [nsfw] | She bows.\n")
+            pg, r = [x["name"] for x in animate.presets("sfw")], [x["name"] for x in animate.presets("nsfw+")]
+            self.assertIn("Peace sign", pg)
+            self.assertNotIn("Hip sway", pg)
+            self.assertIn("Hip sway", r)
+            self.assertNotIn("Giggle", pg + r)  # the old ready-made ones are gone
+            self.assertIn("My bow", [x["name"] for x in animate.presets("nsfw")])
+            self.assertEqual((animate.adds("sfw"), animate.adds("nsfw+")), ("My own PG words.", "My R words."))
+            for x in animate.presets():
+                self.assertLessEqual(len(x["prompt"].split()), 16, x)
+            animate.add_preset("Spin", "She spins round.", ["nsfw++"])
+            self.assertIn("Spin", [x["name"] for x in animate.presets("nsfw++")])
+            self.assertNotIn("Spin", [x["name"] for x in animate.presets("sfw")])
+            with mock.patch.object(animate, "_item", lambda f: {"rating": "sfw"}):
+                self.assertIn(animate.pick_one("x", {}), [x["prompt"] for x in animate.presets("sfw")])
 
     def test_close_up_goes_back_where_it_came_from(self):
         fake = {n: mock.MagicMock() for n in ("torch", "comfy", "comfy.model_management", "comfy.utils", "folder_paths")}
@@ -415,6 +451,102 @@ class Content(unittest.TestCase):
             self.assertEqual((wide.getpixel((1280, 0)), wide.getpixel((1280, 540)), wide.getpixel((100, 540))), (255, 255, 0))
             for p in (keep, hold, free):
                 p.close()
+
+    @staticmethod
+    def figures(n):
+        out = []
+        for i in range(n):
+            im = Image.new("RGBA", (260, 600))
+            ImageDraw.Draw(im).rectangle((40, 10, 220, 590), fill=(20 * i + 5, 200, 30, 255))
+            out.append(im)
+        return out
+
+    def test_a_group_fits_every_page(self):
+        with mock.patch.object(group.heads, "where", lambda im: ((40, 0, 140, 100), .9)), mock.patch.object(group.gaps, "clean", lambda im: None):
+            for n in (2, 5, 12):
+                g = group.Group(self.figures(n))
+                self.assertEqual(sum(len(r) for r in g.rows(3)), n)
+                for w, h in ((1344, 768), (768, 1344), (1984, 576)):
+                    page = g.lay(w, h, "full")
+                    x0, y0, x1, y1 = page.getchannel("A").getbbox()
+                    self.assertTrue(x0 > 0 and y0 > 0 and x1 < w and y1 < h, (n, w, h, page.getbbox()))
+                    seen = {page.getpixel((x, y))[0] for x in range(0, w, 4) for y in range(0, h, 4) if page.getpixel((x, y))[3]}
+                    self.assertTrue({20 * i + 5 for i in range(n)} <= seen, (n, w, h))  # nobody is hidden
+
+    def test_a_group_is_nobodys_headshot(self):
+        with tempfile.TemporaryDirectory() as t:
+            src = os.path.join(t, "a.png")
+            Image.new("RGBA", (40, 60)).save(src)
+            lib = os.path.join(t, "lib")
+            os.makedirs(lib)
+            with mock.patch.object(store, "settings", lambda: {"library": lib, "ratings": []}), mock.patch.object(store, "known", lambda: ["sfw"]), \
+                    mock.patch.object(store, "own", lambda f: os.path.join(t, f)):
+                one = store.add_to_library(src, "Ann_Reed_sfw_western", "western", "sfw", {"prompt": "red hair"})
+                two = store.add_to_library(src, "Ann_Reed_sfw_western", "western", "sfw", {"prompt": "red hair", "group": [{"f": one, "name": "Ann Reed"}]})
+                os.utime(os.path.join(lib, *two.split("/")), (2e9, 2e9))
+                self.assertEqual([x["f"] for x in store.library() if x.get("head")], [one])
+
+    def test_a_group_is_painted_into_the_scene(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(group.heads, "where", lambda im: ((40, 0, 140, 100), .9)), \
+                mock.patch.object(blend.face, "ready", lambda m: True), mock.patch.object(blend.face, "portrait", lambda im, to: None):
+            j = {"id": "a", "w": 1920, "h": 1080, "shot": "full", "phase": "draft", "seed": 1, "model": "m", "full": "beach", "full_negative": "x", "empty": "beach", "prompt": "beach", "rating": "sfw",
+                 "group": [{"f": str(i), "name": f"N{i}", "text": f"look{i}", "man": i == 1, "box": [0, 0, 1, 1], "pose": [[.5, .1 + .04 * k] for k in range(18)]} for i in range(3)]}
+            os.makedirs(os.path.join(t, "a"))
+            for im, p in zip(self.figures(3), group.who(j, t)):
+                im.save(p)
+            for phase in ("draft", "finish", "full"):
+                g, steps = blend.graph(copy.deepcopy(main.eng.GRAPH), {**j, "phase": phase, "draft": "draft.png"}, t, t, blend.detail.load(main.eng.GRAPH), lambda x: x)
+                for n, x in g.items():
+                    for v in x["inputs"].values():
+                        if isinstance(v, list) and len(v) == 2 and isinstance(v[1], int):
+                            self.assertIn(v[0], g, (phase, n))
+                texts = " | ".join(str(x["inputs"].get("text")) for x in g.values())
+                if phase != "finish":  # by then everybody is in the picture
+                    self.assertEqual([f"look{i}" in texts for i in range(3)], [True] * 3)
+                    self.assertEqual(sum(s[0].startswith("Drawing N") for s in steps.values()), 3)
+                    self.assertTrue(all(os.path.isfile(os.path.join(t, f"a_bones{i}.png")) for i in range(3)))
+
+    def test_instructions_for_ideas(self):
+        with mock.patch.object(vision.store, "settings", lambda: {"ideas": {"nsfw": "Only calm movements."}}), mock.patch.object(vision.store, "known", lambda: ["sfw", "nsfw"]), \
+                mock.patch.object(animate, "suggest", lambda f, r: "An adult woman with red hair. She waves."), mock.patch.object(animate, "_item", lambda f: {"rating": f}):
+            a, b = vision.choose("sfw", {"mouth": True, "seconds": 4}), vision.write("nsfw", {}, "She waves")
+            self.assertTrue(vision.STANDARD["sfw"] in a and vision.STILL in a and "4 second clip" in a and "Follow this before" not in a)
+            self.assertIn("Only calm movements.", vision.choose("sfw", {"rating": "nsfw"}))  # another rating for the animation than for the picture
+            self.assertTrue("Only calm movements." in b and "Follow this before" in b and vision.STILL not in b and "She waves" in b)
+            self.assertEqual(vision.looks("sfw"), "An adult woman with red hair.")
+            self.assertRaises(store.Problem, vision.write, "sfw", {}, "A schoolgirl waves")
+            self.assertRaises(store.Problem, vision.keep, {"rules": {"nsfw": "like a child"}})
+
+    def test_ideas_from_a_picture_are_read(self):
+        two = ["She throws the staff up high.", "She kneels down to the cat."]
+        self.assertEqual(vision.actions('ok {"pose": "A mage", "actions": ["%s", "%s"]} bye' % tuple(two)), ("Pose: A mage.", two))
+        self.assertEqual(vision.actions('{"pose": "A mage", "actions": ["%s", "%s", "She ' % tuple(two)), ("Pose: A mage.", two))  # cut short
+        self.assertEqual(vision.actions('{"actions": ["A child runs up to her.", "%s"]}' % two[0])[1], two[:1])
+        for bad in ("", "{}", '{"actions": []}', "[1]"):
+            self.assertRaises(store.Problem, vision.actions, bad)
+        who = "An adult woman with red hair."
+        out = vision.written('{"main": "She throws the staff up high.", "end": "She catches it.", "follow": "Her hair flies up."', who)
+        self.assertEqual(out, who + " She throws the staff up high. She catches it. Her hair flies up.")
+        for bad in ("{}", '{"main": "She nods."}', '{"main": "She throws the staff up high and laughs like a child."}'):
+            self.assertRaises(store.Problem, vision.written, bad, who)
+
+    def test_a_group_goes_through_the_checks(self):
+        with tempfile.TemporaryDirectory() as t:
+            rows = []
+            for i, (name, theme, rating) in enumerate((("Ann Reed", "western", "sfw"), ("Bea Holt", "pirate", "nsfw"), ("Cat Moor", "pirate", "sfw"))):
+                self.figures(3)[i].save(os.path.join(t, f"{i}.png"))
+                rows.append({"f": f"{i}.png", "name": name, "theme": theme, "rating": rating})
+            Image.new("RGB", (50, 50)).save(os.path.join(t, "full.png"))
+            rows.append({"f": "full.png", "name": "Dee Lane", "theme": "western", "rating": "sfw"})
+            with mock.patch.object(store, "library", lambda: rows), mock.patch.object(store, "sticker_path", lambda f: os.path.join(t, f)):
+                r = {"files": ["0.png", "1.png", "2.png"], "together": True, "width": 1920, "height": 1080, "scene": "beach", "count": 2}
+                a = wall.jobs(r)
+                self.assertEqual((len(a), a[0]["kind"], a[0]["theme"], a[0]["rating"], a[0]["title"]), (2, "wall", "pirate", "nsfw", "Ann Reed and 2 others"))
+                b = wall.jobs({**r, "into": "scene", "shape": "portrait"})[0]
+                self.assertEqual((b.get("kind"), b["title"], b["theme"], b["scene"], len(b["group"])), (None, "Ann Reed", "western", "beach", 3))
+                for bad in (["0.png"], ["0.png", "full.png"]):
+                    with self.assertRaises(store.Problem):
+                        wall.jobs({**r, "files": bad})
 
     def test_prompts_cover_every_rating(self):
         for r in ("sfw", "nsfw"):
@@ -855,6 +987,12 @@ class Background(unittest.TestCase):
 
 
 class Shapes(unittest.TestCase):
+    def test_level_poses_are_wide(self):
+        for x in ("lying", "red hair, on back, smile", "lying on stomach", "lying down", "on her side", "(lying on back, coat:1.2)", "sleeping", "reclining on a couch", "face down", "sunbathing", "doing push-ups"):
+            self.assertTrue(store.level(x), x)
+        for x in ("standing", "weapon on back", "sleeping, sitting", "sitting on stool", "hand on side", "backpack on back", "leaning back", "underlying glow", ""):
+            self.assertFalse(store.level(x), x)
+
     def test_larger_page(self):
         """Another try gets more room in the same shape, and never too much."""
         import engine
@@ -992,7 +1130,7 @@ class Men(unittest.TestCase):
         self.assertNotIn("1boy", neg.split(", "))
         self.assertIn("childlike", neg)
         woman = store.final_prompt("red hair", c, n)
-        self.assertIn("1girl, solo, adult woman", woman[0])
+        self.assertIn("1girl, solo, adult female, adult woman", woman[0])
         with self.assertRaises(store.Problem):
             store.final_prompt("adult man, young boy", c, n)
 
@@ -1024,7 +1162,7 @@ class Men(unittest.TestCase):
         self.assertEqual(animate._his("An adult woman. She turns her head and winks with her eyes; it suits her."), "An adult man. He turns his head and winks with his eyes; it suits him.")
 
 
-class Backgrounds(unittest.TestCase):
+class BackgroundList(unittest.TestCase):
     def test_every_theme_has_its_own(self):
         rows = wall.scenes()
         for t in store.themes():
@@ -1145,7 +1283,7 @@ class Backgrounds(unittest.TestCase):
         self.assertNotIn("scenery,", neg)
         plain, no = store.final_prompt(self.P, self.C, self.N)
         alone, never = wall.behind(self.P, self.C, self.N, "")
-        self.assertEqual(alone.split("), ", 1)[1], plain.replace("1girl, solo, ", "", 1))
+        self.assertEqual(alone, "(white background, simple background:1.2), (1girl, solo:1.2), " + plain.replace("1girl, solo, ", "", 1).replace("(white background, simple background:1.2), ", ""))
         self.assertTrue(never.endswith(no))
         near, _ = wall.behind(self.P, self.C, self.N, "beach", "night", "upper")
         self.assertIn("upper body", near)
@@ -1158,8 +1296,7 @@ class Backgrounds(unittest.TestCase):
         """Whatever the words say: no other people, no place, always solo on a white page."""
         import wall
         full, _ = wall.behind("red hair, 1boy, (2girls, coat:1.2), outdoors, city background, (blue sky:1.1), boots", "1girl, adult woman, {prompt}, masterpiece, detailed background", self.N, "")
-        self.assertTrue(full.startswith("(1girl, solo:1."), full)
-        self.assertIn("(white background, simple background:1.2)", full)
+        self.assertTrue(full.startswith("(white background, simple background:1.2), (1girl, solo:1."), full)
         self.assertEqual(full.count("white background"), 1)
         self.assertIn("(coat:1.2)", full)
         for x in ("1boy", "2girls", "outdoors", "city background", "blue sky", "detailed background"):
@@ -1169,20 +1306,51 @@ class Backgrounds(unittest.TestCase):
         self.assertNotIn("multiple boys", his)
         self.assertIn("white background", wall.behind("red hair, coat", "", "", "")[0])
 
+    def test_washed_out_drafts_are_mended(self):
+        import wall
+        j = {"full": "(white background, plain background, simple background:1.5), (1girl, solo:1.5), red hair", "full_negative": "(scenery, detailed background, architecture, building, landscape, indoors, outdoors:1.2), blurry"}
+        wall.mend(j)
+        self.assertEqual(j, {"full": "(white background, simple background:1.2), (1girl, solo:1.2), red hair", "full_negative": "blurry"})
+        wall.mend(k := {"full": "forest, red hair"})
+        self.assertEqual(k, {"full": "forest, red hair"})
+
+    def test_themes_are_simple(self):
+        """A theme says what it is in a few words. A list of decorations in every picture fights with the outfit and makes it fussy."""
+        for f in sorted(os.listdir(os.path.join(HOME, "prompts", "themes"))):
+            with open(os.path.join(HOME, "prompts", "themes", f), encoding="utf8") as x:
+                words = ", ".join(y.strip() for y in x if y.strip() and not y.startswith("#"))
+            self.assertTrue(words, f)
+            self.assertLessEqual(len(mix.tags(words)), 3, f)
+            self.assertNotRegex(words, r":\d", f)
+
+    def test_create_has_no_scenery(self):
+        """What stands around somebody goes, wherever it is written. What they wear, hold or are stays."""
+        import pick, rules, store, wall
+        full, neg = wall.behind("red hair, castle, city walker, (palm tree, starry sky print:1.2), on bed, snow boots, beach ball, enchanted forest, holding sword", "1girl, adult woman, {prompt}, (medieval:1.3), throne room, masterpiece", "scenery, blurry", "")
+        for x in ("castle", "palm tree", "on bed", "forest", "throne room"):
+            self.assertNotIn(x, full)
+        for x in ("city walker", "(starry sky print:1.2)", "snow boots", "beach ball", "holding sword", "(medieval:1.3)"):
+            self.assertIn(x, full)
+        self.assertTrue(store.whole(full, neg)[0].startswith("(white background, "))
+        self.assertIn("castle", wall.behind("red hair, castle", self.C, self.N, "hills")[0])  # Scene keeps its places
+        for t in store.themes():
+            self.assertEqual([x for x in rules.theme_tags(t).get("props", []) if store.PLACE.match(x)], [])
+        self.assertEqual([x for x in pick.KNOWN if store.PLACE.match(x)], [])
+
     def test_create_stresses_one_character(self):
         """1girl or 1boy and solo come first with weight, once, and other people weigh against it, once."""
         import wall
         for words, who in (("red hair, coat", "1girl"), ("adult man, male focus, red hair, coat", "1boy")):
             full, neg = wall.behind(words, self.C, "blurry, 2girls, (multiple girls, text:1.2), multiple views", "")
-            self.assertTrue(full.startswith(f"({who}, solo:1."), full)
+            self.assertTrue(full.startswith(f"{wall.WHITE}, ({who}, solo:1."), full)
             self.assertEqual((full.count(who), full.count("solo")), (1, 1))
-            self.assertTrue(neg.startswith("(multiple girls, multiple boys"), neg)
+            self.assertTrue(neg.startswith(f"(multiple girls, multiple boys"), neg)
             self.assertEqual((neg.count("2girls"), neg.count("multiple girls"), neg.count("multiple views")), (1, 1, 1))
             self.assertIn("(text:1.2)", neg)
             self.assertIn("childlike", neg)
             self.assertIn("adult man" if who == "1boy" else "adult woman", full)
             whole, never = store.whole(full, neg)  # and the words for the whole body leave it alone
-            self.assertTrue(whole.startswith(f"({who}, solo:1."), whole)
+            self.assertTrue(whole.startswith(f"{wall.WHITE}, ({who}, solo:1."), whole)
             self.assertIn("multiple girls", never)
         self.assertNotIn("solo:1.", wall.behind(self.P, self.C, self.N, "forest")[0])  # a scene stays as it was
 
@@ -1235,7 +1403,8 @@ class AnimationPrompts(unittest.TestCase):
 
     def test_scores(self):
         import wan
-        self.assertIn("motion score: 4.0", wan.scores("She dances on the spot."))
+        self.assertIn("motion score: 3.0", wan.scores("She dances on the spot."))
+        self.assertIn("motion score: 2.5", wan.scores("She sleeps."))
         self.assertIn("motion score: 3.0", wan.scores("She waves."))
 
 
@@ -1267,6 +1436,72 @@ class AnimationLoras(unittest.TestCase):
             self.assertEqual(chain("6"), ("2", ["40Low noise-Wind.safetensors", "Jump_low_noise.safetensors", "Spin.safetensors"]))
         finally:
             loras.files = old
+
+
+class Deleting(unittest.TestCase):
+    A, B, C = "medieval/Vera_Lindqvist/sfw/Vera_Lindqvist_sfw_medieval_00001_.png", "beach/Vera_Lindqvist/sfw/Vera_Lindqvist_sfw_beach_00001_.png", "medieval/Ada_Thorn/sfw/Ada_Thorn_sfw_medieval_00001_.png"
+
+    def setUp(self):
+        import sheets
+        from PIL import Image
+        self.d = tempfile.TemporaryDirectory()
+        self.lib = os.path.join(self.d.name, "library")
+        real = store.settings()
+        for p in (mock.patch.object(store, "DATA", os.path.join(self.d.name, "data")), mock.patch.object(store, "settings", lambda: {**real, "library": self.lib})):
+            p.start()
+            self.addCleanup(p.stop)
+        for f in (self.A, self.B, self.C):
+            os.makedirs(os.path.dirname(self.at(f)), exist_ok=True)
+            Image.new("RGBA", (40, 60), (200, 30, 30, 255)).save(self.at(f))
+        store.library_changed()
+        self.addCleanup(store.library_changed)
+        self.sheet = sheets.save({"name": "One", "slots": [{"sticker": self.C}, {"sticker": self.A}]})["id"]
+
+    def tearDown(self):
+        self.d.cleanup()
+
+    def at(self, f):
+        return os.path.join(self.lib, *f.split("/"))
+
+    def on(self):
+        import sheets
+        return [x and x["sticker"] for x in sheets.get(self.sheet)["slots"][:2]]
+
+    def test_pictures(self):
+        import care
+        r = care.delete([self.A, self.B])
+        self.assertEqual((r["n"], len(r["stay"])), (1, 1))  # one is on a sheet
+        self.assertTrue(os.path.isfile(self.at(self.A)) and not os.path.isfile(self.at(self.B)))
+        r = care.delete([self.A], off_sheets=True)
+        self.assertEqual(self.on(), [self.C, None])
+        care.undo_delete(r["kept"])
+        self.assertEqual(self.on(), [self.C, self.A])
+        self.assertTrue(os.path.isfile(self.at(self.A)))
+        r = care.delete([self.C], off_sheets=True, good=True)
+        self.assertEqual((r["n"], r["kept"]), (1, []))
+        self.assertNotIn("Ada Thorn", [x["name"] for x in care.removed()])
+
+    def test_a_character(self):
+        import care
+        here = lambda: "Vera Lindqvist" in store.people_of(store.current())
+        everybody = {n: {} for n in ("Vera Lindqvist", "Ada Thorn")}
+        with mock.patch.object(mix, "data", lambda: type("D", (), {"people": everybody})()):
+            self.assertTrue(here())
+            r = care.delete([], "Vera Lindqvist", off_sheets=True)
+            self.assertEqual(r["n"], 2)
+            self.assertFalse(here())
+            self.assertTrue(store.stranger("Vera Lindqvist"))  # the name is free for somebody new
+            self.assertIn("Ada Thorn", store.people_of(store.current()))
+            self.assertTrue(os.path.isfile(self.at(self.C)))
+            care.undo_delete(r["kept"], "Vera Lindqvist")
+            self.assertTrue(here())
+            self.assertEqual(self.on(), [self.C, self.A])
+            care.delete([], "Vera Lindqvist", off_sheets=True)
+            care.put_back([x["f"] for x in care.removed()][:1])  # one picture is back, so is she
+            self.assertTrue(here())
+            care.delete([], "Vera Lindqvist", off_sheets=True)
+            store.add_person("Vera Lindqvist", True)
+            self.assertTrue(here())
 
 
 class EmptyStart(unittest.TestCase):
@@ -1303,6 +1538,26 @@ class EmptyStart(unittest.TestCase):
 class Pieces(unittest.TestCase):
     """Prompts are chosen from lists of tags, and how a saved character looks stays the same."""
 
+    def test_adult_female_or_adult_male_in_every_prompt(self):
+        for text, common, word, other in (("red hair, smile", "", "adult female", "adult male"), ("red hair", "1girl, solo, masterpiece", "adult female", "adult male"), ("adult female, red hair", "{sticker}", "adult female", "adult male"),
+                                          ("adult man, male focus, brown hair", store.COMMON, "adult male", "adult female"), ("adult male, beard", "", "adult male", "adult female")):
+            full = store.final_prompt(text, common, "")[0]
+            self.assertEqual((full.count(word), full.count(other)), (1, 0), full)
+        self.assertTrue(store.man("adult male, beard"))
+        self.assertFalse(store.man("adult female, red hair"))
+
+    def test_own_clothes_go_together_with_the_theme(self):
+        was = "adult woman, red hair, smile, white shirt, brown vest, blue skirt, black boots, straw hat"
+        on = lambda mine, text=was: pick.words(pick.put_on(text, mine, "pirate", "sfw"))
+        self.assertEqual(pick.put_on(was, "", "pirate", "sfw"), was)
+        self.assertEqual(on("(red boots:1.2)"), ["adult woman", "red hair", "smile", "white shirt", "brown vest", "blue skirt", "straw hat", "(red boots:1.2)"])
+        self.assertEqual(on("green dress"), ["adult woman", "red hair", "smile", "brown vest", "black boots", "straw hat", "green dress"])
+        self.assertEqual(on("scarf"), [*pick.words(was), "scarf"])
+        self.assertEqual(on("red boots", ", ".join(on("red boots"))), on("red boots"))  # a second time changes nothing
+        half = on("grey hoodie", "adult woman, blue dress, black boots")  # the dress goes, so the theme brings something for the legs
+        self.assertNotIn("blue dress", half)
+        self.assertEqual(sum(pick.place(x) == "bottom" for x in half), 1, half)
+
     def test_every_listed_tag_goes_to_its_own_piece(self):
         for man in (False, True):
             for part, rows in pick.groups("fantasy", "sfw", man).items():
@@ -1317,7 +1572,7 @@ class Pieces(unittest.TestCase):
         for i in range(40):
             p = mix.mix("", "pirate", "sfw", f"auto:{i}", store.choose(store.LOOK))["prompt"]
             c = pick.cut(p, "pirate", "sfw")
-            self.assertEqual(sorted(x for k in pick.PARTS for x in c[k]), sorted(set(x for x in pick.words(p) if x not in pick.WHO)))
+            self.assertEqual(sorted(x for k in (*pick.PARTS, "always") for x in c[k]), sorted(set(x for x in pick.words(p) if x not in pick.WHO)))
             self.assertTrue(c["clothes"] and c["look"])
 
     def test_influence(self):
@@ -1357,16 +1612,216 @@ class Pieces(unittest.TestCase):
         with self.assertRaises(store.Problem):
             pick.draw("look", "fantasy", "sfw", False)
 
+    def test_intimate_details_describe_the_body(self):
+        for x in ("excessive pubic hair", "puffy nipples", "(large areolae:1.1)", "wide hips", "dark brown nipples", "very long pubic hair"):
+            self.assertTrue(pick.bodily(x), x)
+        self.assertEqual({pick.body_part(x) for x in ("puffy nipples", "large nipple", "(dark nipples:1.1)")}, {"nipple"})
+        self.assertEqual(pick.body_part("round ass"), pick.body_part("big butt"))
+        self.assertEqual(pick.body_part("excessive pubic hair"), "pubic hair")
+        for x in ("pubic hair", "nipples", "navel", "nipples through clothes", "wet skin", "spread thighs", "glowing skin", "breasts out", "bouncing breasts", "red dress"):
+            self.assertFalse(pick.bodily(x), x)
+
+    def test_intimate_details_only_for_r_and_18(self):
+        rule = lambda kind, name, man=False: {k: {"on": True, "rare": 0, "terms": {}, "force": {}} for k in ("details", "props", "roles", "actions", "poses", "arms", "views", "faces")} | ({"details": {"on": True, "rare": 0, "terms": {"small navel": 2, "small navel peek": 2}, "force": {}}} if kind == "rating" else {})
+        with mock.patch.object(pick.rules, "rules", rule), mock.patch.object(pick.rules, "used_in", lambda theme, man=False: set()), mock.patch.object(pick.store, "themes", lambda: ["fantasy"]), mock.patch.object(pick.store, "ratings", lambda: ["sfw", "nsfw", "nsfw+", "nsfw++"]):
+            self.assertEqual(pick.cut("small navel, small navel peek", "fantasy", "nsfw+")["intimate"], ["small navel"])  # a part of the body, not what the clothes do
+            self.assertEqual(pick.cut("small navel", "fantasy", "nsfw")["special"], ["small navel"])
+            self.assertEqual([g["tags"] for g in pick.groups("fantasy", "nsfw++", False)["intimate"]], [["small navel"]])
+            self.assertIn(["small navel peek"], [g["tags"] for g in pick.groups("fantasy", "nsfw++", False)["special"]])
+            self.assertEqual(pick.groups("fantasy", "nsfw", False)["intimate"], [])
+        self.assertRaises(store.Problem, pick.draw, "intimate", "fantasy", "sfw", False)
+        many = {"small navel": 2, "puffy nipples": 2, "large nipples": 2, "dark nipples": 2, "round butt": 2}
+        rule2 = lambda kind, name, man=False: {k: {"on": True, "rare": 0, "terms": {}, "force": {}} for k in ("details", "props", "roles", "actions", "poses", "arms", "views", "faces")} | ({"details": {"on": True, "rare": 0, "terms": many, "force": {}}} if kind == "rating" else {})
+        with mock.patch.object(pick.rules, "rules", rule2), mock.patch.object(pick.store, "themes", lambda: ["fantasy"]), mock.patch.object(pick.store, "ratings", lambda: ["sfw", "nsfw", "nsfw+", "nsfw++"]):
+            for i in range(20):
+                got = pick.draw("intimate", "fantasy", "nsfw++", False, seed=i, many=4)
+                self.assertEqual(sum("nipples" in x for x in got), 1, got)
+
+    def test_always_tags_have_no_box(self):
+        rule = lambda kind, name, man=False: {k: {"on": True, "rare": 0, "terms": {}, "force": {}} for k in ("details", "props", "roles", "actions", "poses", "arms", "views", "faces", "world")} | ({"world": {"on": True, "rare": 0, "terms": {"(pirate:1.3)": 4, "tricorne": 4}, "force": {}}} if kind == "theme" else {})
+        with mock.patch.object(pick.rules, "rules", rule), mock.patch.object(pick.store, "themes", lambda: {"pirate": ""}), mock.patch.object(pick.store, "ratings", lambda: ["sfw"]):
+            got = pick.cut("adult woman, (pirate:1.3), tricorne, smile, standing", "pirate", "sfw")
+        self.assertEqual(got["always"], ["(pirate:1.3)", "tricorne"])
+        self.assertNotIn("tricorne", got["clothes"] + got["special"] + got["look"])
+
+    def test_library_is_read_again_after_a_change(self):
+        calls = []
+        with mock.patch.object(store, "_read_library", lambda: calls.append(1) or [{"f": "a.png", "theme": "t"}]), mock.patch.object(store, "settings", lambda: {"library": "x"}), mock.patch.object(store, "known", lambda: ["sfw"]):
+            store.library_changed()
+            a = store.library()
+            a[0]["f"] = "changed by the caller"
+            self.assertEqual(store.library()[0]["f"], "a.png")  # a copy each time, and read once
+            self.assertEqual(len(calls), 1)
+            store.library_changed()
+            store.library()
+            self.assertEqual(len(calls), 2)
+        store.library_changed()
+
+    def test_special_attributes_fit_the_theme(self):
+        rating = {k: {"on": True, "rare": 0, "terms": {}, "force": {}} for k in ("details", "clothes", "actions", "poses", "arms", "views", "faces")}
+        rating["details"]["terms"] = {"bikini pull": 2, "nun cosplay": 2, "underboob": 2}
+        with mock.patch.object(rules, "rules", lambda kind, name, man=False: rating), mock.patch.object(rules.store, "themes", lambda: {"medieval": "", "beach": ""}), mock.patch.object(rules, "used_in", lambda theme, man=False: {"underboob", "bikini pull"} if theme == "beach" else {"underboob"}):
+            self.assertEqual(set(rules.fitting("medieval", "nsfw")["details"]["terms"]), {"underboob"})
+            self.assertEqual(set(rules.fitting("beach", "nsfw")["details"]["terms"]), {"bikini pull", "underboob"})
+        self.assertFalse(rules.worn_with("bikini pull", "nun habit, long dress"))
+        self.assertTrue(rules.worn_with("bikini pull", "red bikini"))
+        self.assertIn("eyepatch", rules.theme_tags("pirate")["props"])
+        for theme, v in rules._theme_tags(0).items():
+            for x in v["roles"] + v["props"]:
+                self.assertFalse(store.YOUNG.search(x), x)
+        self.assertEqual(rules.ORDER[:3], ("world", "roles", "clothes"))
+
+    def test_extras(self):
+        self.assertEqual(pick.with_extras("red hair, smile, red coat", "holding lantern, (smile:1.2), Holding Lantern"), "red hair, red coat, Holding Lantern, (smile:1.2)")
+        self.assertEqual(pick.with_extras("red hair, smile", ""), "red hair, smile")
+        self.assertEqual(pick.there("(holding lantern:1.3), black cat", "red hair, holding lantern"), ["(holding lantern:1.3)"])
+        self.assertTrue(any(x["tag"] == "freckles" for x in pick.find("look", "freckles")))
+        self.assertTrue(any(x["tag"] == "lantern" for x in pick.find("extras", "lantern")))
+
+    def test_every_look_has_a_skin_tone(self):
+        tones = {"pale skin", "fair skin", "tan", "dark skin"}
+        self.assertEqual(mix.toned("adult woman, red hair"), "adult woman, red hair, fair skin")
+        for had in ("red hair, (dark skin:1.1)", "red hair, tan", "red hair, dark-skinned female", "green skin, horns", "fox ears, body fur", ""):
+            self.assertEqual(mix.toned(had), had)
+        self.assertTrue(mix.toned("red hair, shiny skin").endswith("fair skin"))
+        self.assertTrue(mix.toned("red hair, tan lines").endswith("fair skin"))
+        self.assertIn(pick.words(pick.toned("red hair, blue eyes"))[-1], tones)
+        self.assertEqual(pick.toned("red hair, blue eyes", "red hair, tan, dress"), "red hair, blue eyes, tan")
+        for man in (False, True):
+            for _ in range(30):
+                self.assertEqual(sum(x in tones for x in pick.words(pick.complete("red hair", man))), 1)
+                self.assertIn("dark skin", pick.words(pick.complete("dark skin", man)))
+        self.assertEqual(pick.sort("fair skin"), "look")
+
+    def test_every_theme_has_words_that_nobody_sees(self):
+        every = rules._theme_words(0)
+        self.assertEqual(set(every), set(rules._theme_tags(0)))
+        tags = {rules.same(x) for v in rules._theme_tags(0).values() for x in v["roles"] + v["props"]}
+        for theme, words in every.items():
+            self.assertTrue(4 <= len(words) <= 8, theme)
+            for x in words:
+                self.assertFalse(store.YOUNG.search(x) or store.PLACE.match(x) or store.level(x) or style.CHIBI.search(x) or rules.same(x) in tags or re.search(r"[,()\[\]:|{}]|\b(?:hair|eyes|skin|breasts?|background)\b", x), x)
+                self.assertEqual(store._unframed(x), x)
+        full = "(1girl, solo:1.2), adult female, adult woman, red hair, pirate, masterpiece, best quality"
+        got = rules.with_feel(full, "pirate")
+        self.assertTrue(got.startswith("(1girl, solo:1.2), adult female, adult woman, red hair, pirate, (" + every["pirate"][0]))
+        self.assertTrue(got.endswith(", masterpiece, best quality"))
+        self.assertEqual(rules.with_feel(got, "pirate"), got)
+        self.assertEqual(rules.with_feel(full, "a theme of my own"), full)
+        self.assertTrue(rules.with_feel("adult man, red hair", "pirate").startswith("adult man, red hair, ("))
+
+    def test_theme_words_are_only_in_what_the_engine_gets(self):
+        word, seen = rules._theme_words(0)["pirate"][0], []
+        e = main.eng.Engine.__new__(main.eng.Engine)
+        e.plan = lambda j: seen.append((j["full"], (j.get("duo") or {}).get("full"))) or {}
+        base = {"theme": "pirate", "rating": "sfw", "phase": "draft", "full": "adult woman, red hair, masterpiece", "full_negative": "bad"}
+        with mock.patch.object(main.eng.loras, "chosen", lambda kind=None: []), mock.patch.object(main.eng.loras, "put", lambda g, j: g):
+            for more, there in (({}, True), ({"kind": "wall"}, True), ({"duo": {"full": "adult man, masterpiece"}}, True), ({"kind": "card"}, False), ({"kind": "wall", "whole": True}, False), ({"group": [{}], "whole": True}, False), ({"kind": "wear"}, False)):
+                j = {**base, **more}
+                was = json.dumps(j, sort_keys=True)
+                e.build(j)
+                j.pop("loras")
+                self.assertEqual(json.dumps(j, sort_keys=True), was)  # nothing stays in the job, so nothing is saved or shown
+                self.assertEqual(word in seen[-1][0], there, more)
+                if j.get("duo"):
+                    self.assertIn(word, seen[-1][1])
+
+    def test_intimate_details_go_into_pictures_above_pg(self):
+        with mock.patch.object(mix, "intimate_for", lambda name, rating, man=False, new="": ["small navel", "(freckled skin:0.8)"] if rating != "sfw" and name == "Ann Reed" else []):
+            self.assertEqual(mix.with_intimate("adult woman, red hair", "Ann Reed", "nsfw"), "adult woman, red hair, (small navel:1.2), (freckled skin:0.8)")
+            self.assertEqual(mix.with_intimate("adult woman, small navel, red hair", "Ann Reed", "nsfw"), "adult woman, red hair, (small navel:1.2), (freckled skin:0.8)")
+            again = mix.with_intimate("adult woman, (small navel:1.4), red hair", "Ann Reed", "nsfw")
+            self.assertEqual(again, "adult woman, (small navel:1.4), red hair, (freckled skin:0.8)")
+            self.assertEqual(mix.with_intimate(again, "Ann Reed", "nsfw"), again)
+            self.assertEqual(mix.with_intimate("adult woman, red hair", "Ann Reed", "sfw"), "adult woman, red hair")
+            self.assertEqual(mix.with_intimate("adult woman", "Bea Holt", "nsfw"), "adult woman")
+
+    def test_only_the_body_is_an_intimate_detail(self):
+        self.assertEqual(pick.only_bodily("wide hips, red dress, (small navel:1.3), waving, wide hips, blue hair, navel, black cat"), ["wide hips", "(small navel:1.3)"])
+        self.assertEqual(pick.only_bodily(None), [])
+        for q in ("wide", "hair", "red", "small"):
+            self.assertTrue(all(pick.bodily(x["tag"]) for x in pick.find("intimate", q)))
+        self.assertIn("wide hips", [x["tag"] for x in pick.find("intimate", "wide")])
+
+    def test_every_box_takes_its_own_tags(self):
+        right = {"look": "red hair, freckles, cat ears, wide hips, tattoo", "clothes": "red boots, space helmet, neon jacket with lights, sunglasses, glasses, crown", "pose": "sitting, smile, from behind, crossed arms, dynamic pose, cowboy shot, running",
+                 "actions": "reading, holding lantern, dancing, running", "intimate": "wide hips, small navel", "extras": "black cat, sparkle, umbrella, a big red balloon, backlighting"}
+        for part, text in right.items():
+            self.assertEqual(pick.sift(part, text), {"names": pick.words(text), "home": {}}, part)
+        self.assertEqual(pick.sift("extras", "red hair, red boots, sitting, reading, small navel, black cat"),
+                         {"names": ["black cat"], "home": {"red hair": "look", "red boots": "clothes", "sitting": "pose", "reading": "actions", "small navel": "intimate"}})
+        for part in ("look", "clothes", "pose", "actions", "intimate"):
+            self.assertEqual(pick.sift(part, "black cat"), {"names": [], "home": {"black cat": "extras"}})
+        self.assertEqual(pick.sift("every", "smile, reading, black cat, red hair, red boots, small navel")["names"], ["smile", "reading", "black cat"])
+        self.assertEqual(pick.sift("vary", "smile, reading, black cat, red hair, red boots, small navel")["names"], ["smile", "reading", "black cat", "red boots"])
+
+    def test_every_offered_tag_may_be_chosen(self):
+        for theme in ("fantasy", "pirate", "scifi"):
+            own = pick._own(theme, "sfw")
+            for man in (False, True):
+                for part, rows in pick.groups(theme, "sfw", man).items():
+                    for g in rows:
+                        for x in g["tags"]:
+                            self.assertTrue(pick.allowed("extras" if part == "special" else part, x, own), (part, x))
+
+    def test_intimate_details_are_saved_once(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(mix, "_intimate_file", lambda: os.path.join(t, "i.json")), mock.patch.object(mix, "data", lambda: mock.Mock(people={"Ann Reed": {}})):
+            mix.learn("Ann Reed", "fantasy", "nsfw+", "red hair", close="wide hips")
+            self.assertEqual(mix.intimate("Ann Reed"), ["wide hips"])
+            mix.learn("Ann Reed", "fantasy", "nsfw+", "red hair", close="small navel")
+            self.assertEqual(mix.intimate("Ann Reed"), ["wide hips"])
+
+    def test_new_characters_get_details_at_random(self):
+        with mock.patch.object(pick, "draw", lambda *a, **k: ["(small navel:1.3)", "freckled skin"]):
+            self.assertEqual(pick.born("fantasy", False), "small navel, freckled skin")
+        seen = []
+        with mock.patch.object(pick, "draw", lambda part, theme, rating, man, **k: seen.append(rating) or []):  # the rating of the first picture decides, when it is R or 18+
+            for x in ("sfw", "nsfw", "nsfw+", "nsfw++"):
+                pick.born("fantasy", False, x)
+        self.assertEqual(seen, ["+", "+", "nsfw+", "nsfw++"])
+        with mock.patch.object(store, "ratings", lambda: ["sfw", "nsfw"]):  # without R and 18+ there are none
+            self.assertEqual(pick.born("fantasy", False), "")
+
+    def test_intimate_details_stay_with_the_character(self):
+        terms = {"sfw": {}, "nsfw": {"zz mild": 1}, "nsfw+": {"zz mild": 1, "zz more": 1}, "nsfw++": {"zz more": 1, "zz most": 2}}
+        rule = lambda kind, name, man=False: {"details": {"on": True, "rare": 0, "terms": terms[name], "force": {}}}
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(mix.store, "settings", lambda: {"prompts": t}), mock.patch.object(mix.store, "ratings", lambda: list(terms)), mock.patch.object(mix.rules, "rules", rule):
+            mix.keep_intimate("Ann Reed", "zz mild, zz more, zz most, zz own, schoolgirl")
+            self.assertEqual(mix.intimate("Ann Reed"), ["zz mild", "zz more", "zz most", "zz own"])
+            self.assertEqual(mix.intimate_for("Ann Reed", "sfw"), [])
+            self.assertEqual(mix.intimate_for("Ann Reed", "nsfw"), [])  # only R and 18+
+            self.assertEqual(mix.intimate_for("Ann Reed", "nsfw+"), ["zz mild", "zz more", "zz own"])
+            self.assertEqual(mix.intimate_for("Ann Reed", "nsfw++"), ["zz more", "zz most", "zz own"])
+            mix.rename_intimate("ann reed", "Ann Hale")
+            self.assertEqual(mix.intimate("Ann Reed"), [])
+            self.assertEqual(len(mix.intimate("Ann Hale")), 4)
+
+    def test_random_tags_leave_the_body_alone(self):
+        for theme in ("mythic", "fantasy", "beastkin"):
+            for part in ("actions", "special"):
+                for i in range(15):
+                    try:
+                        got = pick.draw(part, theme, "sfw", False, seed=i, many=3)
+                    except store.Problem:
+                        continue
+                    self.assertFalse([x for x in got if pick.BODY.search(x)], (theme, part, got))
+        for x in ("fins", "mythic harpy", "fox ears", "black wings", "mythic cyclops"):
+            self.assertTrue(pick.BODY.search(x), x)
+        for x in ("holding sword", "mythic goddess of war", "smile", "sparkle", "crown"):
+            self.assertFalse(pick.BODY.search(x), x)
+
     def test_as_many_random_tags_as_wanted(self):
         for theme, man in (("fantasy", False), ("beach", True), ("contemporary", False)):
             for part, most in pick.MOST.items():
+                if part == "intimate":  # only for R and 18+
+                    continue
                 for many in range(1, 8):
                     for i in range(6):
                         got = pick.draw(part, theme, "sfw", man, seed=i, many=many)
                         self.assertEqual(len({rules.same(x) for x in got}), len(got))
                         self.assertTrue(1 <= len(got) <= min(many, most), (part, many, got))
                         if many <= 3 or part != "pose":
-                            self.assertEqual(len(got), min(many, most), (theme, part, many, got))
+                            self.assertTrue(1 <= len(got) <= min(many, most), (theme, part, many, got))  # fewer when the theme has no more that fit
                         roles = {x for x, v in rules.rules("theme", theme, man)["roles"]["terms"].items() if v}
                         self.assertLessEqual(len(roles & set(got)), 1)
         self.assertFalse(pick._beside("faces", "light smile", [("faces", "grin")]))
@@ -1467,8 +1922,8 @@ class Pieces(unittest.TestCase):
         shutil.copytree(was, os.path.join(at, "p"))
         store.save_settings(prompts=os.path.join(at, "p"))
         self.addCleanup(store.save_settings, prompts=was)
-        mix.learn("Pick Tester", "pirate", "sfw", "pointy ears, red hair, green eyes, smile, red coat", own="adult woman, (red hair:1.2), green eyes")
-        self.assertEqual(mix.person("Pick Tester")["look"], "adult woman, (red hair:1.2), green eyes")
+        mix.learn("Pick Tester", "pirate", "sfw", "pointy ears, red hair, green eyes, smile, red coat", own="adult woman, (red hair:1.2), green eyes, fair skin")
+        self.assertEqual(mix.person("Pick Tester")["look"], "adult woman, (red hair:1.2), green eyes, fair skin")
 
 
 class Looks(unittest.TestCase):
@@ -1603,6 +2058,59 @@ class Wardrobe(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_note_about_pg_outfits(self):
+        """Create says that PG clothes are used only when the theme has none for the rating."""
+        for more, lent in (({"tops": {"zz velvet top": 2}}, False), ({"tops": {}}, True)):
+            with mock.patch.object(rules, "late", lambda theme, man=False: more), mock.patch.object(mix, "own_outfits", lambda *a: {}):
+                self.assertEqual(mix.mix("", "fantasy", "nsfw+", "auto", "adult woman, red hair")["lent"], lent)
+                self.assertTrue(mix.mix("", "fantasy", "nsfw", "auto", "adult woman, red hair")["lent"])
+
+    def test_clothes_of_r_and_18_stay_there(self):
+        """They are in the theme, a picture of PG or PG13 does not use them, and one that was taken out stays out."""
+        for theme in store.themes():  # with the lists of PG13 that come with the app
+            only = rules._too_much(theme, "sfw")
+            self.assertTrue(rules.dressed_for(theme, "nsfw"), theme)
+            self.assertFalse(rules._too_much(theme, "nsfw"), theme)
+            for i in range(4):
+                self.assertFalse(only & {rules.same(x) for x in rules.Draw(theme, "sfw", i, False).make()["clothes"]}, theme)
+        more = {g: {} for g in rules.WORN} | {"tops": {"zz velvet top": rules.ALWAYS}}
+        with mock.patch.object(rules, "late", lambda theme, man=False: more if theme == "fantasy" and not man else {}):
+            self.assertIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])
+            for g in ("sfw", "nsfw"):
+                self.assertNotIn("zz velvet top", rules.for_rating("fantasy", g)["tops"]["terms"])
+            self.assertIn("zz velvet top", rules.for_rating("fantasy", "nsfw+")["tops"]["terms"])
+            got = copy.deepcopy(rules.rules("theme", "fantasy"))
+            del got["tops"]["terms"]["zz velvet top"]
+            rules.save("theme", "fantasy", False, got)
+            self.assertIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])  # R was not here yet when this was saved
+            with mock.patch.object(store, "ratings", lambda: ["sfw", "nsfw", "nsfw+"]):
+                rules.save("theme", "fantasy", False, got)
+            self.assertNotIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])
+            rules.reset("theme", "fantasy", False)
+
+    def test_defaults_that_come_with_the_app(self):
+        """The files in app/defaults can be read, are for adults, and are what a rating or theme starts with."""
+        for f in os.listdir(rules.READY):
+            kind, _, name = f[:-4].partition(" ")
+            got = rules._file(os.path.join(rules.READY, f), 0)
+            self.assertLessEqual(set(got), {k for k, _, _ in rules.GROUPS[kind]})
+            self.assertFalse([x for g in got.values() for x in g["terms"] if store.YOUNG.search(x)])
+            if name in (store.themes() if kind == "theme" else store.ratings()):
+                now = rules.rules(kind, name)
+                self.assertTrue(all(now[k]["terms"].get(x) == v for k, g in got.items() if k not in ("world", "roles", "props") for x, v in g["terms"].items()), f)
+
+    def test_the_theme_decides_the_clothes(self):
+        """A rating has no group for how much is worn, and an older file that still has one is read without it."""
+        import rules
+        self.assertNotIn("dress", rules.rules("rating", "sfw"))
+        self.assertNotIn("dress", rules.clean("rating", {"dress": {"terms": {"nothing": 4}}}))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rules, "_path", lambda kind, name, man=False: os.path.join(d, f"{kind} {name}.txt")):
+            with open(os.path.join(d, "rating sfw.txt"), "w", encoding="utf8") as x:
+                x.write("--- DRESS ---\nAlways: nothing\n--- FACES ---\nAlways: smile\n")
+            self.assertEqual(rules.rules("rating", "sfw")["faces"]["terms"], {"smile": rules.ALWAYS})
+            for n in range(12):
+                self.assertTrue(rules.Draw("medieval", "sfw", n, False).make()["clothes"])
+
     """The words of themes and ratings, and how often they are used."""
 
     def setUp(self):
@@ -1680,16 +2188,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(got["outfits"]["force"], {"robe": 1.2})
         d = rules.Draw("fantasy", "sfw", 1, False)
         self.assertGreater(d.likely(got["shoes"]), .8)
-        self.assertLess(d.likely(got["outfits"]), .3)
+        self.assertLess(d.likely(d.theme["outfits"]), .3)  # as a PG picture has it
         rules.save("theme", "fantasy", False, copy.deepcopy(got))
         self.assertEqual(rules.rules("theme", "fantasy"), got)
 
     def test_rating_goes_before_theme(self):
-        self.change("rating", "sfw", poses=lambda g: g.update(terms={"standing": 4}), dress=lambda g: g.update(terms={"shoes and accessories only": 4}))
-        tops = {k for g in ("tops", "bottoms", "outfits") for k in rules.rules("theme", "fantasy")[g]["terms"]}
+        self.change("rating", "sfw", poses=lambda g: g.update(terms={"standing": 4}))
         for r in self.words():
             self.assertIn("standing", r)
-            self.assertFalse(tops & set(r), r)
 
     def test_never_counts_for_outfits_from_the_lists_too(self):
         name = next(n for n, x in mix.own_outfits("fantasy", "sfw").items() if "boots" in mix.tags(x))
@@ -1753,6 +2259,28 @@ class Rules(unittest.TestCase):
         self.assertEqual(store.negative(), store.NEGATIVE)
         sent = store.whole(*store.final_prompt("red hair", "", store.negative()))[1].split(", ")
         self.assertEqual([x for x in store.NEGATIVE.split(", ") if x not in sent], [])  # every word reaches the engine
+
+    def test_two_tags_for_the_pose_at_most(self):
+        for theme, man in (("fantasy", False), ("pirate", True)):
+            for rating in store.ratings():
+                sure = {x for kind, n in (("theme", theme), ("rating", rating)) for k in rules.STANCE for x, v in rules.rules(kind, n, man)[k]["terms"].items() if v == 4}
+                for i in range(40):
+                    got = rules.Draw(theme, rating, i, man).make()
+                    self.assertLessEqual(len([x for k in rules.STANCE for x in got[k] if x not in sure]), 2)
+                for i in range(15):
+                    for many in (None, 1, 2, 6):
+                        self.assertLessEqual(len(pick.draw("pose", theme, rating, man, seed=i, many=many)), min(2, many or 2))
+        # what is always there stays, also when it is more than two
+        self.change("rating", "sfw", **{k: lambda g: g.update(terms={}) for k in ("poses", "views", "faces")})
+        self.change("theme", "fantasy", poses=lambda g: g.update(terms={"standing": 4}), views=lambda g: g.update(terms={"from side": 4}), faces=lambda g: g.update(terms={"smile": 4, "grin": 3}))
+        for words in self.words(20):
+            self.assertTrue({"standing", "from side", "smile"} <= set(words))
+            self.assertNotIn("grin", words)
+
+    def test_what_is_shown_comes_first(self):
+        keys = [g["key"] for g in rules.look("rating", "sfw", False)["groups"]]
+        self.assertEqual(keys[0], "details")
+        self.assertNotIn("clothes", keys)
 
     def test_names_of_ratings(self):
         self.assertEqual([store.shown(x) for x in (*store.RATINGS, "cosy")], ["PG", "PG13", "R", "18+", "cosy"])

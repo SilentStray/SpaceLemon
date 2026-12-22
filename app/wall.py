@@ -14,6 +14,7 @@ from PIL.PngImagePlugin import PngInfo
 import around
 import detail
 import face
+import group
 import mix
 import store
 import style
@@ -203,6 +204,11 @@ def check(w, h):
     return w, h
 
 
+def scene_size(shape):
+    """The finished size of a picture from Scene with several people"""
+    return {"portrait": (1792, 2688), "landscape": (2688, 1792)}.get(shape, (2432, 1792))
+
+
 def base(w, h):
     """The size in which the model draws: about 1.2 million pixels in nearly the same shape."""
     sizes = [(a, b) for a in range(576, 2113, 64) for b in range(576, 2113, 64) if 1.0e6 <= a * b <= 1.42e6]
@@ -235,9 +241,9 @@ def words(p, scene, light, shot):
 
 
 def alone(prompt, common):
-    """(prompt, common) for a picture from Create: one character on a plain white page, whatever the words say."""
+    """(prompt, common) for a picture from Create: one character and nothing around them, whatever the words say. behind() puts the white page in front."""
     him = store.man(prompt)
-    prompt, common = (drop(x, COMPANY, BACKDROP) for x in (prompt, common.replace("{sticker}", store.MARK)))
+    prompt, common = (drop(x, COMPANY, BACKDROP, store.PLACE) for x in (prompt, common.replace("{sticker}", store.MARK)))
     if not him:
         prompt = drop(prompt, re.compile(r"^(?:[12]boys?|solo)$", re.I))
         common = drop(common, re.compile(r"^1boy$", re.I))
@@ -247,7 +253,7 @@ def alone(prompt, common):
         first.append("solo")
     common = ", ".join(x for x in (*first, common) if x)
     a, mark, b = common.partition(store.MARK)
-    return prompt, ", ".join(x for x in (a.strip(" ,"), "(white background, simple background:1.2)", mark or store.MARK, b.strip(" ,")) if x)
+    return prompt, ", ".join(x for x in (a.strip(" ,"), mark or store.MARK, b.strip(" ,")) if x)
 
 
 # what a second person, or the same one drawn twice, is called. The weights are measured: with 1.4 and 1.3 the colours go wrong and pairs still come up; more words here gave odd furniture
@@ -255,18 +261,32 @@ NOT_TWO = ("multiple girls, multiple boys, 2girls, 2boys, multiple views", 1.1)
 COUNTS = re.compile(r"^(?:1girl|1boy|solo)$", re.I)
 
 
-def single(full, negative, him, weight=1.25):
+def single(full, negative, him, weight=1.5):
     """The words that ask for one character come first and weigh the most, and everything that is more than one weighs against it."""
     company = re.compile(rf"^(?:{'|'.join(NOT_TWO[0].split(', '))})$", re.I)
     return f"({'1boy' if him else '1girl'}, solo:{weight}), {drop(full, COUNTS)}", ", ".join(x for x in (f"({NOT_TWO[0]}:{NOT_TWO[1]})", drop(negative, company)) if x)
 
 
+# the very first words of every picture from Create. Measured with the same seeds: 1.2 gives a white page, strong colours and clean outlines; 1.5 in this place
+# washes the colours out and covers everything with fussy shading. A list of places in the negative prompt was not needed
+WHITE = "(white background, simple background:1.2)"
+
+
 def behind(prompt, common, negative, scene, light="", shot="full", appearance=None):
     """(prompt, negative) for the engine: from Create on a white page, from Scene with a background."""
     if not scene:
-        return single(*store.final_prompt(*alone(prompt, common), negative, appearance), store.man(prompt))
+        full, never = single(*store.final_prompt(*alone(prompt, common), negative, appearance), store.man(prompt), 1.2)
+        return f"{WHITE}, {full}", never
     person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, light if light in LIGHTS else "", shot if shot in SHOTS else "full")
     return store.final_prompt(person, common, negative, appearance)
+
+
+def mend(j):
+    """Drafts of 22 December 2026 remember a prompt that washed the colours out. Regenerate and Finish use the good one."""
+    was = "(white background, plain background, simple background:1.5), ("
+    if str(j.get("full") or "").startswith(was):
+        j["full"] = f"{WHITE}, (" + j["full"][len(was):].replace("solo:1.5)", "solo:1.2)", 1)
+        j["full_negative"] = str(j.get("full_negative") or "").replace("(scenery, detailed background, architecture, building, landscape, indoors, outdoors:1.2), ", "")
 
 
 def jobs(r):
@@ -282,6 +302,8 @@ def jobs(r):
         shot = "thigh" if w >= h * 1.2 else "full"
     place = r.get("place") if r.get("place") in PLACES else "centre"
     items, home = {x["f"]: x for x in store.library()}, store.current()["id"]
+    if r.get("together"):
+        return _together(files, count, r, w, h, scene, r.get("shot"), rows, items, home)
     if r.get("whole"):
         return _whole(files, count, r, w, h, scene, shot, place, rows, items, home)
     for f in files:
@@ -323,12 +345,48 @@ def _whole(files, count, r, w, h, scene, shot, place, rows, items, home):
     return out
 
 
-def words_around(back):
+def _together(files, count, r, w, h, scene, shot, rows, items, home):
+    """Everybody in one picture, each as in their own picture. into: "scene" saves it in Characters with the first one, otherwise it is a wallpaper"""
+    if not group.LEAST <= len(files) <= group.MOST:
+        raise store.Problem(f"Choose {group.LEAST} to {group.MOST} pictures to put together. You chose {len(files)}.")
+    who, full = [], []
+    for f in files:
+        x = items.get(f)
+        if not x:
+            raise store.Problem("One of these pictures is not in Characters any more.")
+        with Image.open(source(f)) as im:
+            if around.solid(im):
+                full.append(x["name"])
+        who.append(x)
+    if full:
+        raise store.Problem(f"Only pictures without a background can be put together. Take off or change the {'one' if len(full) == 1 else 'ones'} of: {', '.join(dict.fromkeys(full))}.")
+    themes, order = [x["theme"] for x in who], store.known()
+    theme = max(dict.fromkeys(themes), key=themes.count)  # most of them are from there
+    rating = max((x["rating"] for x in who), key=lambda g: order.index(g) if g in order else len(order))  # the most revealing one counts
+    first, alone = who[0], r.get("into") == "scene"
+    names = list(dict.fromkeys(x["name"] for x in who))
+    if alone:
+        theme, title = first["theme"], first["name"]
+    else:
+        title = names[0] if len(names) == 1 else f"{names[0]} and {names[1]}" if len(names) == 2 else f"{names[0]} and {len(names) - 1} others"
+    out = []
+    for _ in range(count):
+        one = store.choose(scene) if scene and scene != "auto" else scene_for(theme, rows)
+        back = ", ".join(y for y in (one, LIGHTS.get(r.get("light") or "", "")) if y)
+        full_, neg = words_around(back, True)  # somewhere to stand
+        x = {"whole": True, "group": [{"f": y["f"], "name": y["name"]} for y in who], "library": home, "old": "", "src": files[0], "sheet": "", "theme": theme, "rating": rating, "title": title,
+             "stem": f"{store.slug(title)}_{store.slug(rating)}_{theme}", "prompt": back, "common": "", "negative": "", "full": full_, "full_negative": neg, "empty": back,
+             "shot": shot if shot in group.TALL else "full", "light": r.get("light") if r.get("light") in LIGHTS else "", "place": "centre", "mode": "wall", "w": w, "h": h}
+        out.append({**x, "scene": one, "shape": r["shape"] if r.get("shape") in ("landscape", "portrait") else ""} if alone else {**x, "kind": "wall"})
+    return out
+
+
+def words_around(back, ground=False):
     """(prompt, negative) for what is drawn around a picture that stays as it is"""
     back = store.booru(back).strip(" ,")
     if back:
         store.final_prompt(back, "", "")  # the same check as for every prompt
-    return (f"(no humans:1.2), {back + ', ' if back else ''}scenery, detailed background, beautiful lighting, masterpiece, best quality, amazing quality",
+    return (f"(no humans:1.2), {back + ', ' if back else ''}{'(ground, floor in foreground:1.2), ' if ground else ''}scenery, detailed background, beautiful lighting, masterpiece, best quality, amazing quality",
             f"{around.OTHERS}, {AVOID}, lowres, worst quality, bad quality, blurry")
 
 

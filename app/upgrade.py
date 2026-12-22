@@ -48,7 +48,7 @@ def lists():
             d = os.path.join(root, kind)
             for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
                 p = os.path.join(d, f)
-                if not f.lower().endswith(".txt") or f.lower() == "rating.txt":
+                if not f.lower().endswith(".txt") or f.lower() in store.FIXED:
                     continue
                 with open(p, encoding="utf-8-sig") as t:
                     was = t.read().splitlines()

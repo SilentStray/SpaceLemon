@@ -1,2 +1,2 @@
 # Everybody in the theme halloween gets these tags.
-(halloween:1.3), (halloween costume:1.2), pumpkin motif, bat motif, spider web pattern, spooky mood, orange and purple colors
+halloween, halloween costume

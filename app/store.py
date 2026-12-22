@@ -37,11 +37,11 @@ TEMPLATE = "{name}, black hair, long hair, green eyes, smile, red jacket, white 
 # the look of a new character nobody described: {a|b} picks one at random for each of them
 LOOK = ("adult woman, mature female, {black|blonde|brown|red|white|grey|blue|pink|purple|green|orange} hair, {long hair|medium hair|short hair}, "
         "{ponytail|twintails|twin braids|side braid|bob cut|wavy hair|straight hair|hair bun|messy hair|hime cut}, {blunt bangs|swept bangs|parted bangs|hair between eyes}, "
-        "{green|blue|brown|yellow|purple|red|grey} eyes, {pale skin|tan|dark skin}, {toned|curvy|tall female|narrow waist}, {freckles|mole under eye|glasses|long eyelashes|thick eyebrows}")
+        "{green|blue|brown|yellow|purple|red|grey} eyes, {pale skin|fair skin|tan|dark skin}, {toned|curvy|tall female|narrow waist}, {freckles|mole under eye|glasses|long eyelashes|thick eyebrows}")
 # the same for men
 TEMPLATE_MAN = "{name}, adult man, male focus, brown hair, short hair, blue eyes, stubble, athletic, light smile, red jacket, white shirt, belt, long trousers, boots, crossed arms, standing, looking at viewer"
 LOOK_MAN = ("adult man, male focus, {black|blonde|brown|red|white|grey|blue|green} hair, {short hair|medium hair|long hair}, {messy hair|hair slicked back|undercut|low ponytail|curly hair|swept bangs}, "
-            "{green|blue|brown|yellow|grey|red} eyes, {pale skin|tan|dark skin}, {toned male|muscular male|broad shoulders}, {stubble|beard|goatee|mustache|sideburns}, {scar on cheek|glasses|freckles|mole under eye|thick eyebrows}")
+            "{green|blue|brown|yellow|grey|red} eyes, {pale skin|fair skin|tan|dark skin}, {toned male|muscular male|broad shoulders}, {stubble|beard|goatee|mustache|sideburns}, {scar on cheek|glasses|freckles|mole under eye|thick eyebrows}")
 THEME_TEMPLATE = "[outfit, for example kimono], [second piece, for example obi], [headwear], [jewellery or accessories], [something to hold], [main colours], [pattern or material], [small decoration, for example petals], [mood or lighting]"
 MARK = "{prompt}"  # where the character's own prompt goes in the shared prompt; the lists on disk call it {sticker}
 COMMON = ("1girl, solo, adult woman, (full body, wide shot:1.2), (white background, simple background:1.2), {sticker}, "
@@ -71,7 +71,7 @@ def write_json(path, value):
 def settings():
     s = {"library": os.path.join(HOME, "library"), "prompts": os.path.join(HOME, "prompts"), "wallpapers": os.path.join(HOME, "wallpapers"),
          "model_folders": [], "own_model": "", "negative": "", "loras": [],
-         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "tags": {"pose": 4, "actions": 1, "special": 3}, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
+         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "tags": {"pose": 2, "actions": 1, "special": 3, "intimate": 2}, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
     s.update(read_json(os.path.join(DATA, "settings.json"), {}))
     for k, own in (("library", os.path.join(HOME, "library")), ("prompts", os.path.join(HOME, "prompts"))):  # folder is gone: use the app's own
         if not os.path.isdir(s[k]):
@@ -207,10 +207,24 @@ def _pictured(path):
     return found
 
 
+def _still_there(path, names):
+    """Which of these have a picture in a library. Their folder stays when they are deleted, so an empty one doesn't count."""
+    found = set()
+    for t in os.scandir(path) if os.path.isdir(path) else []:
+        for x in os.scandir(t.path) if t.is_dir() else []:
+            if x.is_dir() and _plain(x.name) in names - found and any(f.lower().endswith(".png") for _, _, fs in os.walk(x.path) for f in fs):
+                found.add(_plain(x.name))
+    return found
+
+
 def people_of(x):
     """{name: character} of one library."""
     import mix
     everybody, own_ = mix.data().people, read_json(_people_file(x["id"]), {})
+    if own_.get("gone"):  # deleted from this library. Whoever has a picture again, also one that was put back, is there again
+        gone = {_plain(n) for n in own_["gone"]}
+        gone -= _still_there(x["path"], gone)
+        everybody = {n: p for n, p in everybody.items() if _plain(n) not in gone}
     if x["id"] or own_.get("names") is not None:
         if own_.get("names") is None:
             return everybody
@@ -246,12 +260,23 @@ def set_people(i, source):
         x = library_of(i)
         names = None if source == "*" else list(people_of(library_of(source[3:]))) if source.startswith("of:") else []
         f = _people_file(x["id"])
-        write_json(f, {**read_json(f, {}), "names": names})
+        write_json(f, {k: v for k, v in {**read_json(f, {}), "names": names}.items() if k != "gone"})
+
+
+def drop_person(name, back=False):
+    """A character is deleted from the open library, or comes back. Their words stay in the prompts folder, which all libraries share."""
+    with lock:
+        f = _people_file(current()["id"])
+        s = read_json(f, {})
+        gone = [n for n in s.get("gone") or [] if _plain(n) != _plain(name)] + ([] if back else [name])
+        if gone != (s.get("gone") or []):
+            write_json(f, {"names": None, **s, "gone": gone})
 
 
 def add_person(name, born):
     """A character that was saved belongs to the open library. born: there was nobody with this name yet."""
     i = current()["id"]
+    drop_person(name, back=True)
     with lock:
         f = _people_file(i)
         s = read_json(f, {})
@@ -438,7 +463,45 @@ def slug(text):
 
 
 # ---------------------------------------------------------------- library
+@lru_cache(maxsize=20000)
+def _shared(path, stamp):
+    """Are there several characters in this picture? The note is at the start of the file."""
+    try:
+        with open(path, "rb") as f:
+            top = f.read(16384)
+    except OSError:
+        return False
+    return b"spacelemon" in top and (b'"group": [' in top or b'"duo": {' in top)
+
+
+_lib = {}  # the last reading of the library: reading it means looking into thousands of folders
+LIB_FRESH = 5.0  # seconds; what the app itself changes is read again at once (library_changed)
+
+
+_lib_turn = [0]
+
+
+def library_changed():
+    with lock:
+        _lib.clear()
+        _lib_turn[0] += 1
+
+
 def library():
+    """Every picture of the open library. The same reading serves for a few seconds; a copy, so changes to it stay with the caller."""
+    key, now = (settings()["library"], tuple(known())), time.monotonic()
+    with lock:
+        if _lib.get("key") == key and now - _lib["at"] < LIB_FRESH:
+            return [dict(x) for x in _lib["items"]]
+        turn = _lib_turn[0]
+    items = _read_library()
+    with lock:
+        if turn == _lib_turn[0]:  # nothing changed while it was read
+            _lib.update(key=key, at=now, items=items)
+    return [dict(x) for x in items]
+
+
+def _read_library():
     root, items, names, pat = settings()["library"], [], known(), _file_pattern(tuple(known()))
     for theme in sorted(os.listdir(root), key=str.lower):
         top = os.path.join(root, theme)
@@ -457,10 +520,12 @@ def library():
                     if os.path.splitext(f)[0].lower() + ".webp" in moving:
                         items[-1]["anim"] = int(os.path.getmtime(os.path.join(d, os.path.splitext(f)[0] + ".webp")))
     chosen = read_json(own("faces.json"), {})
-    best = {}  # the picture whose head stands for the character in lists: the newest, sfw if there is one
+    best, of = {}, {}  # the picture whose head stands for the character in lists: the newest, sfw if there is one, and with nobody else in it
     for x in items:
-        if x["name"] not in best or (x["rating"] == "sfw", x["t"]) > (best[x["name"]]["rating"] == "sfw", best[x["name"]]["t"]):
-            best[x["name"]] = x
+        of.setdefault(x["name"], []).append(x)
+    for name, mine in of.items():
+        mine.sort(key=lambda x: (x["rating"] == "sfw", x["t"]), reverse=True)
+        best[name] = mine[0] if len(mine) == 1 else next((x for x in mine if not _shared(os.path.join(root, *x["f"].split("/")), x["t"])), mine[0])
     for x in items:
         if chosen.get(x["name"].lower()) == x["f"]:  # the person chose this face
             best[x["name"]] = x
@@ -497,6 +562,7 @@ def rating_of(rel):
 
 def add_to_library(src, stem, theme, rating, meta):
     """Copies a finished picture in as the next number. Never overwrites."""
+    library_changed()
     name = stem.split(f"_{slug(rating)}_")[0]
     if rating not in RATINGS and rating not in settings().get("ratings", []):  # remembered, for when its prompts folder goes
         save_settings(ratings=[*settings().get("ratings", []), rating])
@@ -510,6 +576,7 @@ def add_to_library(src, stem, theme, rating, meta):
         p = os.path.join(d, f"{stem}_{n:05}_.png")
         with Image.open(src) as im, open(p, "xb") as out:
             im.save(out, "PNG", pnginfo=info, dpi=im.info.get("dpi", (300, 300)), compress_level=6)
+    library_changed()
     return f"{theme}/{name}/{rating}/{os.path.basename(p)}"
 
 
@@ -532,6 +599,7 @@ def _with_note(raw, meta):
 
 def set_rating(rel, rating):
     """Gives a picture another rating: it moves to that folder, and its name follows. Its prompt goes along. Returns the new place."""
+    library_changed()
     if rating not in ratings():
         raise Problem("Choose one of the rating folders.")
     src, was = sticker_path(rel), rating_of(rel)
@@ -585,6 +653,7 @@ def set_rating(rel, rating):
                 os.rmdir(x)
         new = f"{theme}/{name}/{rating}/{os.path.basename(p)}"
         moved(rel, new)
+    library_changed()
     return new
 
 
@@ -621,6 +690,7 @@ def remove(rel):
 
 
 def restore(kept, rel):
+    library_changed()
     src, dst = inside(own("removed"), kept), inside(settings()["library"], rel)
     if os.path.exists(dst) or not os.path.exists(src):
         raise Problem("It could not be put back.")
@@ -629,6 +699,7 @@ def restore(kept, rel):
     a, b = (os.path.splitext(x)[0] + ".webp" for x in (src, dst))
     if src.lower().endswith(".png") and os.path.isfile(a) and not os.path.exists(b):
         shutil.move(a, b)
+    library_changed()
 
 
 # ---------------------------------------------------------------- themes and prompts. The lists themselves: mix.py
@@ -682,7 +753,7 @@ def prompt_at(path, rel):
         raw = im.info.get("spacelemon")
     if raw:
         try:
-            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", *APPEARANCE_OPTIONS)}}
+            return {"source": "picture", **{k: v for k, v in json.loads(raw).items() if k in ("prompt", "common", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", "group", "extras", *APPEARANCE_OPTIONS)}}
         except ValueError:
             pass
     m = FILE.match(os.path.splitext(os.path.basename(path))[0])
@@ -782,12 +853,37 @@ def _without(text, gone):
     return ", ".join(x for x in (y.strip() for y in text.split(",")) if x and not gone.match(x))
 
 
+# tags for a place, or for something big that stands around somebody. A picture from Create has none of it. Only whole tags: 'city walker' and 'snow boots' are about the character
+PLACE = re.compile(
+    r"^(?:(?:in|on|at|against|behind) (?:an? |the )?)?(?:"
+    r"(?:[\w'-]+ )?(?:background|backdrop|scenery|landscape|cityscape|seascape|skyline|horizon|castle|palace|cathedral|church|temple|shrine|ruins|tavern|dungeon|village|street|alley|rooftop|bedroom|bathroom|kitchen|classroom|room|"
+    r"forest|jungle|garden|meadow|mountains?|waterfall|beach|ocean|river|lake|graveyard|stadium|building|buildings|skyscrapers?|architecture|house|trees?|sky|curtains|spacecraft|spaceship|airship|planet)|"
+    r"scenery focus|indoors|outdoors|city|cities|town|park|field|flower field|desert|sea|waves|poolside|pool|bar|cafe|office|gym|library|stage|arena|space|"
+    r"bed|bed sheets?|couch|sofa|carpet|rug|furniture|chair|table|desk|floor|wooden floor|ground|wall|brick wall|window|windows|door|doorway|fence|stairs|columns?|pillars?|fireplace|bookshelf|venetian blinds|stained glass|"
+    r"plant|potted plant|vines|jungle vines|bush|grass|cherry blossoms|torii|striped tent|tent|sand|snow|snowing|rain|fog|clouds?|stars|sunset|sunrise|night|day|vehicle|car|racing car|motor vehicle|ship|boat|"
+    r"neon lights|stage lights|studio lights|city lights|string lights|christmas lights|spotlight|laser light|disco ball|shadow)$", re.I)
+
+
+# poses in which somebody is longer than high. Whole tags, so 'weapon on back' and 'hand on side' are not among them
+_LEVEL = re.compile(r"^(?:(?:lying|laying|reclining|lounging|sprawled|sprawling|sleeping|asleep|sunbathing|resting)(?: down)?(?:,? (?:on|in|across|over|against|face)\b.*)?|on (?:her |his |their |the )?(?:back|side|stomach|belly)|"
+                    r"face ?down|prone|supine|fetal position|planking|plank|push-?ups?|doing push-?ups|on all fours|splits|doing (?:the )?splits)$", re.I)
+_UP = re.compile(r"^(?:standing|sitting|kneeling|squatting|walking|running|jumping)\b", re.I)
+_MAYBE = re.compile(r"^(?:sleeping|asleep|resting|lounging)$", re.I)
+
+
+def level(prompt):
+    """Is this a pose that needs a wide picture, such as lying or on back? Somebody can also sleep or lounge while sitting."""
+    tags = [re.sub(r":[\d.]+$", "", x.strip().strip("()")).strip() for x in booru(prompt or "").split(",")]
+    flat = [x for x in tags if _LEVEL.match(x)]
+    return bool(flat) and not (all(_MAYBE.match(x) for x in flat) and any(_UP.match(x) for x in tags))
+
+
 def _unframed(text):
     return _without(text, FRAMING)
 
 
 # ---------------------------------------------------------------- men
-MAN = re.compile(r"\b(?:adult man|male focus)\b", re.I)
+MAN = re.compile(r"\b(?:adult man|adult male|male focus)\b", re.I)
 HIS = ((r"\b1girl\b", "1boy"), (r"\b(adult |old )?woman\b", r"\1man"), (r"\bfemale\b", "male"), (r"\bhousewife\b", "house husband"), (r"\bmilf\b", "mature male"))
 NOT_HIS = re.compile(r"^(?:.*\b(?:breasts?|cleavage|pussy|clitoris|labia|lingerie|bikini|bodice|corset|skirt|dress|gown|high heels|pantyhose|garters?|lace|pearls?|sarong|boa|makeup|earrings|victory rolls|gloves|showgirl style|rhinestones|choker|sequins)|"
                      r"pearl .*|revealing clothes)$", re.I)
@@ -813,7 +909,7 @@ def _his(common, negative):
 def whole(prompt, negative):
     """The same prompts, with the emphasis on the whole body and nothing that asks for less."""
     tags = [x.strip() for x in _unframed(prompt).split(",")]
-    at = next((i + 1 for i, x in enumerate(tags) if x.lower() in ("adult woman", "adult man")), 0)
+    at = next((i + 1 for i, x in enumerate(tags) if x.lower() in ("adult woman", "adult man", "adult female", "adult male")), 0)
     kept = ["cropped"] if re.search(r"(?:^|,)\s*cropped\s*(?:,|$)", negative) else []  # this one the person asks for
     return ", ".join([*tags[:at], WHOLE, *tags[at:]]), ", ".join(x for x in (NOT_CUT, _unframed(negative), *kept) if x)
 
@@ -874,6 +970,18 @@ def appearance_prompt(text, common, negative, appearance):
     return merged, without_appearance_tags(common, patterns), avoid
 
 
+def grown(full, him=False):
+    """Every prompt of a woman says adult female and every prompt of a man adult male, whatever the prompts are set to."""
+    word = "adult male" if him else "adult female"
+    if re.search(rf"\b{word}\b", full, re.I):
+        return full
+    now, n = re.subn(r"\badult man\b" if him else r"\badult woman\b", lambda m: f"{word}, {m[0]}", full, count=1, flags=re.I)
+    return now if n else f"{word}, {full}"
+
+
+FIXED = ("rating.txt", "rules.txt")  # in the folder of a rating: its shared prompt and its rules. Everything else there is a list of outfits
+
+
 def final_prompt(text, common, negative, appearance=None):
     """(prompt, negative) for the engine. Every character is an adult, whatever was edited."""
     tidy = booru
@@ -903,4 +1011,4 @@ def final_prompt(text, common, negative, appearance=None):
         full = ", ".join(x for x in (p.strip().strip(",").strip() for p in (a, text, b)) if x)
     else:
         full = f"{text}, {common}"
-    return full, negative
+    return grown(full, his), negative

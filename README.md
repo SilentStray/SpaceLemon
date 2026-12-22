@@ -14,10 +14,11 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 
 ## What you can do
 
-- **Create characters.** Choose a character, or invent a new one, a woman or a man. Put them in any of 40 themes, from fantasy to feudal Japan, Halloween and motorsport. Choose tags for how they look, pose and act, or press a random button. The app picks the outfit for you.
+- **Create characters.** Choose a character, or invent a new one, a woman or a man. Put them in any of 40 themes, from fantasy to feudal Japan, Halloween and motorsport. Choose tags for how they look, pose and act, or press a random button. The app picks the outfit for you, and you can add clothes and other details of your own.
 - **Keep them the same person.** New pictures follow the face and clothes of the character. Their look is fixed once you save a picture.
 - **Make scenes.** Draw your characters in a place, such as a castle or a rainy street. Every theme has its own backgrounds, and you choose the light, the weather and how close we are.
 - **Put two characters together.** Friends, rivals or a couple in one scene. Each keeps their own looks and clothes.
+- **Make group pictures.** Select 2 to 12 characters and put them all in one scene or wallpaper. Each is painted into the scene after their own picture, so light and shadow fit.
 - **Change the style.** Switch the whole look with one click: 90s anime, chibi, watercolour, bold comic lines and more.
 - **Change the outfit.** Swap only the clothes on a finished picture. The face, the hair and the pose stay.
 - **Make a character card.** One page with front, side and back views, expressions, colours and a short profile.
@@ -27,7 +28,8 @@ Everything is drawn on your own computer. There is no subscription, and your pic
 - **Make sheets and stickers.** Arrange characters on a page, print it, or export it for a Cricut cutting machine.
 - **Repair and edit.** Redraw a hand, change a pose, remove leftover background, erase or paint an area with the magic wand, or crop.
 - **Replace what went wrong.** Press Retry on a picture to draw it again at once, as a new one or in its place. Or select many and draw them all again in one go.
-- **Keep order.** Compare pictures side by side, make your own collections, and bring back pictures you removed.
+- **Go through drafts quickly.** With the keyboard: the arrows choose, Space shows it large, F finishes, R draws it again and Delete discards.
+- **Keep order.** Group pictures by theme, rating, character or date. Compare pictures side by side, make your own collections, and bring back pictures you removed.
 - **Plan the work.** See how long the queue takes, change the order, pause, and let long animations run at night.
 - **Keep it safe.** Back up everything to another drive, and update from inside the app.
 - **Bring them to life.** Optional: short animations, with the timing of hand-drawn anime, clear faces, and playful sequences of up to four movements. Try a quick version first, then have the same movement drawn in high quality. Export as MP4 or GIF.
@@ -66,10 +68,11 @@ The app never downloads anything before you say yes. It shows the website and li
 ## Your first character
 
 1. In **Create**, press **New**. Give your character a name and type tags for how they look, or press **Choose** to pick them from lists, or press the shuffle button for a random look. Their look stays the same once you save a picture of them.
-2. Choose a theme, such as *fantasy*, and the rating *PG*.
-3. Press **Generate**. A quick draft appears.
-4. Like it? Press **Finish**. Not quite? Press the round arrow for another one.
-5. Press **Save to Characters**.
+2. Choose a theme, such as *fantasy*, and a rating. *PG* is a good start.
+3. Want something special? Add it under **Clothing**, **Pose**, **Actions** or **Extras**. What you leave empty is up to the app.
+4. Press **Generate**. A quick draft appears.
+5. Like it? Press **Finish**. Not quite? Press the round arrow for another one.
+6. Press **Save to Characters**.
 
 Want to look around first? Open **Characters** and choose **Example** at the top. It has ten characters.
 
@@ -174,7 +177,7 @@ In the **Detailers** tab you can:
 4. **Write in tags.** Short words with commas work best: `red hair, green eyes, blue coat, smile, sitting`. Suggestions appear while you type.
 5. **Make one thing stronger.** Click a chosen tag if the app overlooks it, and right-click for less. Small steps are enough.
 6. **Let it surprise you.** The shuffle buttons pick a look, a pose or actions that fit the theme and rating.
-7. **Pick the orientation.** Choose **Landscape** for lying, sitting and wide poses. Standing characters look best in **Portrait**.
+7. **Pick the orientation.** Lying poses are drawn in landscape by themselves. Choose **Landscape** for other wide poses. Standing characters look best in **Portrait**.
 8. **Show the pose.** If words don't give you the pose you want, use **Set a pose**. Copy one from a picture, or bend the stick figure.
 9. **Repair instead of starting again.** One bad hand? Open the picture in **Edit**, brush over the hand and redraw only that part.
 

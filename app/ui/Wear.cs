@@ -17,7 +17,7 @@ partial class Studio
         await LoadGarments(); if (!Themes.ContainsKey(gTheme)) gTheme = Themes.ContainsKey(mTheme ?? "") ? mTheme : Themes.Keys.FirstOrDefault() ?? "";
         return () =>
         {
-            var words = Area(gWords, 5, v => gWords = v, "For example: red kimono, gold obi, black haori, sandals", false);
+            var words = TagArea(gWords, 5, v => gWords = v, "For example: red kimono, gold obi, black haori, sandals", false);
             var invent = B("Invent an outfit", async () => words.Text = (await Api.Get<Garment>($"/api/wardrobe/invent?theme={Api.Enc(gTheme)}&man={(gMan ? 1 : 0)}&seed={Guid.NewGuid():N}")).words, "", "Fills in an outfit that fits the theme. Press it again for another one. You can change the words");
             var many = Box(gCount, v => gCount = v); many.Width = 60; many.HorizontalAlignment = HorizontalAlignment.Left; AutomationProperties.SetName(many, "How many drawings");
             Put(Keep(Col(12, H2("Make outfits"), Soft("Make an outfit here, then dress any character in it."),
@@ -58,7 +58,7 @@ partial class Studio
     void ChangeGarment(Garment x)
     {
         string name = x.name, words = x.words;
-        new Dialog("Change outfit", d => Col(14, Field("Name", Box(name, v => name = v, "", 60)), Field("What it looks like", Area(words, 4, v => words = v, "", false), "These words go into the prompt of everybody who wears it. The drawing stays the same"),
+        new Dialog("Change outfit", d => Col(14, Field("Name", Box(name, v => name = v, "", 60)), Field("What it looks like", TagArea(words, 4, v => words = v, "", false), "These words go into the prompt of everybody who wears it. The drawing stays the same"),
             Bar(B("Save", async () => { await Api.Do("/api/wardrobe/change", new { x.id, name, words }); d.Close(); await LoadGarments(); DrawWear(); Toast("Saved."); }, "main"), B("Cancel", () => d.Close()))), 480).ShowDialog();
     }
 
@@ -95,7 +95,7 @@ partial class Studio
         RefTags got; reading = true; refNeeds = false; draw(); try { got = await Api.Post<RefTags>("/api/reference/tags", new { pic.id, pic.f, rating = mRating }); } finally { reading = false; draw(); }
         if (gRef != pic) return; refNeeds = !got.ready; if (!got.ready) { draw(); return; }
         if (got.clothes.Count > 0) pic.words = string.Join(", ", got.clothes);
-        bool batch = mLabel == "several" || mLabel == "fresh", fresh = mLabel == "new"; var parts = new[] { ("pose", got.pose), ("actions", got.actions), ("special", got.special) }.Where(x => x.Item2.Count > 0).ToList(); int n = got.clothes.Count;
+        bool batch = mLabel == "several" || mLabel == "fresh", fresh = mLabel == "new"; var parts = new[] { ("pose", got.pose), ("actions", got.actions) }.Where(x => x.Item2.Count > 0).ToList(); int n = got.clothes.Count;
         if (!batch && formCut != null)
         {
             bool chosen(string part) => mMine.TryGetValue(part, out var was) && was.Count > 0 && string.Join(", ", was) != (lastDraw.TryGetValue(part, out var l) ? l : null);
@@ -122,7 +122,7 @@ partial class Studio
             Button a = B("A picture file", file, "", "Choose a picture on this computer"), b = B("From Characters", saved, "", "Choose one of your saved pictures");
             if (gRef == null) { box.Content = Join(new TextBlock { Text = "None", VerticalAlignment = VerticalAlignment.Center }, a, b); return; }
             string url = "/img/reference/" + gRef.id; var pic = B(Pics.Show(url, 240, 96, "Reference picture"), () => Whole(url, "Reference picture"), "card", "Show the whole picture"); pic.Margin = new Thickness(0, 0, 10, 0); DockPanel.SetDock(pic, Dock.Left); pic.VerticalAlignment = VerticalAlignment.Top;
-            var words = Field("Its outfit in words", Area(gRef.words, 2, v => gRef.words = v, "For example: striped shirt, blue shorts"), "The app copies an outfit much better when it also has the words"); words.Visibility = gRef.use == "style" ? Visibility.Collapsed : Visibility.Visible;
+            var words = Field("Its outfit in words", TagArea(gRef.words, 2, v => gRef.words = v, "For example: striped shirt, blue shorts"), "The app copies an outfit much better when it also has the words"); words.Visibility = gRef.use == "style" ? Visibility.Collapsed : Visibility.Visible;
             var use = Pick(new[] { ("clothes", "Its outfit"), ("style", "Its style and colours"), ("both", "Outfit and style") }, gRef.use, v => { gRef.use = v; words.Visibility = v == "style" ? Visibility.Collapsed : Visibility.Visible; Render(); }, "Take from the reference"); var strength = Pick(new[] { ("light", "A little"), ("normal", "Clearly"), ("strong", "As much as possible") }, gRef.strength, v => gRef.strength = v, "How strongly to follow the reference");
             box.Content = Col(8, new DockPanel { Children = { pic, Col(6, use, strength, Bar(a, b, B("No reference", () => { gRef = null; refNeeds = false; draw(); Render(); }, "", "Takes the reference picture away"), Fit(B(reading ? "Reading..." : "Read the tags", () => ReadReference(gRef, () => draw(), true), "", "Looks at the picture again and fills in the tags", !reading), "Read the tags"))) } }, refNeeds ? Note(Col(6, T("To read the tags of a picture, the app needs one more free file (467 MB)."), Bar(B(T("Get it", "dark", 14, true), () => { wants.Add("tagger"); Go("setup"); }, "main", "Shows where it comes from, and downloads it when you say yes")))) : null, words);
         }

@@ -4,9 +4,12 @@ using System; using System.Collections.Generic; using System.IO; using System.Li
 public class Lora { public string file, name, use, words, note; public bool on, missing; public double strength; }
 public class AdvInfo { public string standard, own, use; public bool found; public List<string> models; public List<Lora> loras; }
 
+public class IdeaModel { public string file, name; }
+public class IdeaInfo { public string use; public List<IdeaModel> models; public Dictionary<string, string> rules, standard; }
+
 partial class Studio
 {
-    AdvInfo adv; NegativeInfo negative; bool aOther; string aFind = "";
+    AdvInfo adv; NegativeInfo negative; IdeaInfo ideas; bool aOther; string aFind = "";
     static string Plainly(string file) => file == "waiIllustriousSDXL_v160.safetensors" ? "WAI Illustrious SDXL v16.0" : Path.GetFileNameWithoutExtension(file);
 
     async Task LoadAdvanced() { adv = await Api.Get<AdvInfo>("/api/advanced"); negative = await Api.Get<NegativeInfo>("/api/negative"); aOther = adv.own != ""; }
@@ -51,7 +54,7 @@ partial class Studio
             fill();
             var again = B("\u21bb", async () => { adv = null; await detailers.Forget(); Render(); Toast("The lists are up to date."); }, "", "Look for new models, LoRAs and detector files"); AutomationProperties.SetName(again, "Refresh lists");
             var setup = B("Set up models", () => Go("setup"), "", "Get missing model files, such as the ones for animations, or add your own"); var find = Box(aFind, v => { aFind = v; fill(); }, "Search LoRAs"); find.Width = 220;
-            string not = negative.text; var area = Area(not, 5, v => not = v); AutomationProperties.SetName(area, "Negative prompt");
+            string not = negative.text; var area = TagArea(not, 5, v => not = v); AutomationProperties.SetName(area, "Negative prompt");
             async Task keepNot(string text) { negative = await Api.Post<NegativeInfo>("/api/negative", new { text }); Render(); Toast("Saved. New pictures use this negative prompt."); }
             var page = Col(14, Join(H2("Advanced"), B("Folders", ModelFolders, "", "Open the folders for models and LoRAs, to add your own"), setup, again),
                 box(H3("Model"), T(adv.use == adv.standard ? $"{Plainly(adv.standard)}, the model this app is designed for" : $"{Plainly(adv.use)}, instead of {Plainly(adv.standard)}"), adv.found ? null : T("The file of this model is missing. Press Set up models to get it, or choose another one.", "bad"), other, choose,

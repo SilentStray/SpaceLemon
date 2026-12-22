@@ -30,7 +30,7 @@ LOOK = re.compile(r"^(?!(?:showing|blowing|playing|spreading|holding|touching|gr
     r"\(?(?:(?:huge|large|medium|small|gigantic|big|flat|perky|sagging|heavy|massive|enormous|saggy) )?breasts(?::[\d.]+)?\)?|flat chest",
     r"(?:(?:very )?dark|pale|tanned|olive|light|fair|brown|colored|blue|green|gr[ea]y|red|purple|pink|white|golden)[ -](?:skin|skinned)(?: female)?|tan|tanned|freckles|body freckles|beauty mark|mole(?: .*)?|facial mark|forehead mark|scar(?: .*)?|"
     r"(?!.*pubic)(?:[\w]+ )*tattoos?|birthmark|vitiligo|gyaru|kogal",
-    r"adult man|male focus|mature male|old man|(?:muscular|toned|tall|slim) male|(?:large )?pectorals|(?:(?:full|short|long|thick|neat|trimmed|braided|grey|white|black|brown|red|blonde) )*(?:beard|mustache|goatee|stubble|sideburns)|facial hair|clean-shaven|bald|"
+    r"adult man|adult male|adult female|male focus|mature male|old man|(?:muscular|toned|tall|slim) male|(?:large )?pectorals|(?:(?:full|short|long|thick|neat|trimmed|braided|grey|white|black|brown|red|blonde) )*(?:beard|mustache|goatee|stubble|sideburns)|facial hair|clean-shaven|bald|"
     r"curvy|thick thighs|wide hips|plump|muscular(?: female)?|toned|abs|slim|slender|petite|tall(?: female)?|narrow waist|chubby|voluptuous|hourglass figure|athletic|skinny|(?:big|huge|large) ass|bubble butt|broad shoulders|mature female|thick eyebrows|long legs|(?:thick|full) lips",
     r"(?:pointy|elf|long pointy|cat|fox|wolf|rabbit|bunny|dog|cow|horse|mouse|tiger|lion|bear|raccoon|sheep|goat|deer|animal|squirrel|dragon|leopard) ears|(?:[\w-]+ )*(?:horns?|antlers|halo)|fangs?|(?:[\w-]+ )*tails?|(?!.*(?:like|arms)\b)(?:[\w-]+ )*wings|scales|gills|"
     r"glasses|round eyewear|(?:semi-rimless|black-framed) eyewear|eyepatch|(?:prosthetic|mechanical) arms?|cyborg",
@@ -118,6 +118,15 @@ def base(name):
     return re.sub(r" \(\d+\)$", "", name)
 
 
+TONE = re.compile(r"\b(?:skin(?:ned)?|tan(?:ned)?)\b(?! ?lines?)|(?:^|, *)\(*(?:body fur|furry|fur|scales|robot|android|skeleton)\b", re.I)
+NOT_TONE = re.compile(r"\b(?:shiny|freckled|smooth|soft|oily|wet|scarred|glossy|sweaty) skin\b", re.I)
+
+
+def toned(look, tone="fair skin"):
+    """A look that always says what the skin is like. Without a word for it the model draws fair skin (measured in 317 pictures), so for somebody who is there already it says that."""
+    return look if not look.strip() or TONE.search(NOT_TONE.sub("", look)) else f"{look.rstrip(' ,')}, {tone}"
+
+
 class Data:
     def __init__(self, files):
         self.people = {}   # name -> {name, theme, job, look}
@@ -138,6 +147,8 @@ class Data:
                 continue
             theme = theme_of(f, kind)
             both = (parts.get("COMMON PROMPT", "").replace("{sticker}", store.MARK), parts.get("NEGATIVE", ""))
+            if f.lower() == "rules.txt":
+                continue
             if f.lower() == "rating.txt":
                 self.shared[kind] = both
                 continue
@@ -174,6 +185,7 @@ class Data:
                     rows[name] = ", ".join(x for x in tags(text) if x not in mine)
         self.scenes = {k: v for k, v in self.scenes.items() if v}
         for p in self.people.values():
+            p["look"] = toned(p["look"])
             p["man"] = store.man(p["look"])
 
 
@@ -265,7 +277,7 @@ def mix(name, theme, rating, want="", text="", whole=False):
     man = store.man(data().people.get(name, {}).get("look") if name else text)
     common, negative = shared(theme, rating)
     pool = outfits(theme, rating, man)
-    out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": not own_outfits(theme, rating, man), "man": man, "label": "",
+    out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": not own_outfits(theme, rating, man) and not rules.dressed_for(theme, rating, man), "man": man, "label": "",
            "outfits": [{"name": n, "job": data().people.get(base(n), {}).get("job", "")} for n in pool]}
     if name:
         p = person(name)
@@ -278,11 +290,68 @@ def mix(name, theme, rating, want="", text="", whole=False):
     return out
 
 
+# ---------------------------------------------------------------- intimate details
+# Picked at random when a character is made, and kept with them like the look. A first picture in PG or PG13 does not have them:
+# they go into the pictures of the ratings above PG, each rating only the ones it has in its own lists.
+CLOSE = 1.2  # how strongly they count
+
+
+def _intimate_file():
+    return os.path.join(store.settings()["prompts"], "intimate.json")
+
+
+def intimate(name):
+    all_ = store.read_json(_intimate_file(), {})
+    return tags(next((v for k, v in all_.items() if store._plain(k) == store._plain(name)), ""))
+
+
+def keep_intimate(name, text):
+    got = [x for x in tags(store.booru(str(text or "")).replace("|", " ")) if not store.YOUNG.search(x)]
+    with lock:
+        all_ = store.read_json(_intimate_file(), {})
+        all_.pop(name, None)
+        if got:
+            all_[name] = ", ".join(got)
+        store.write_json(_intimate_file(), all_)
+
+
+def with_intimate(text, name, rating, new=""):
+    """A prompt with the intimate details of this character that fit the rating, at 1.2. One that has an influence of its own keeps it.
+    new: what was chosen for somebody who has none saved."""
+    more = {rules.same(bare(x)): x if x != bare(x) else f"({x}:{CLOSE:g})" for x in intimate_for(name, rating, store.man(text), new)}
+    if not more:
+        return text.strip().strip(",")
+    had = tags(text)
+    left = [x for x in had if x != bare(x) or rules.same(x) not in more]  # there without an influence: it gets the one of the character
+    have = {rules.same(bare(x)) for x in left}
+    return ", ".join([*left, *(x for k, x in more.items() if k not in have)])
+
+
+def rename_intimate(old, new):
+    with lock:
+        all_ = store.read_json(_intimate_file(), {})
+        hit = next((k for k in all_ if store._plain(k) == store._plain(old)), None)
+        if hit is not None:
+            all_[new] = all_.pop(hit)
+            store.write_json(_intimate_file(), all_)
+
+
+def intimate_for(name, rating, man=False, new=""):
+    """The saved intimate details of a character that fit this rating: never in PG and PG13. A tag no rating has in its lists goes into R and 18+."""
+    mine = intimate(name) or tags(new)
+    if not mine or rating in ("sfw", "nsfw") or rating not in store.ratings():
+        return []
+    words_of = lambda r: {rules.same(x) for g in rules.rules("rating", r, man).values() for x, v in g["terms"].items() if v}
+    here, known = words_of(rating), set().union(*(words_of(r) for r in store.ratings()))
+    top = rating in ("nsfw+", "nsfw++") or store.ratings()[-1] == rating
+    return [x for x in mine if rules.same(bare(x)) in here or top and rules.same(bare(x)) not in known]
+
+
 # ---------------------------------------------------------------- writing
 def _add(folder, theme, line, head, rating="", man=False):
     d = os.path.join(store.settings()["prompts"], folder)
     os.makedirs(d, exist_ok=True)
-    f = next((x for x in sorted(os.listdir(d)) if x.lower().endswith(".txt") and x.lower() != "rating.txt" and theme_of(x, rating) == theme and for_men(x) == man), f"{theme}{' (men)' if man else ''}.txt")
+    f = next((x for x in sorted(os.listdir(d)) if x.lower().endswith(".txt") and x.lower() not in store.FIXED and theme_of(x, rating) == theme and for_men(x) == man), f"{theme}{' (men)' if man else ''}.txt")
     p, lines = os.path.join(d, f), []
     if os.path.exists(p):
         with open(p, encoding="utf-8-sig") as t:
@@ -303,12 +372,14 @@ def write(p, text):
     _looked = -9.0
 
 
-def learn(name, theme, rating, prompt, job="", own=""):
+def learn(name, theme, rating, prompt, job="", own="", close=""):
     """A new character that was kept goes into the lists, so she can be mixed with other themes and ratings. own: the look the person chose; otherwise it comes from the prompt."""
     clean = lambda x: re.sub(r"[|,\r\n]+", " ", x or "").strip()
     name, job = clean(name), clean(job)
     with lock:
         if not name or name in data().people:
+            if name and close and not intimate(name):  # the first intimate details of somebody who was there already. They don't change after that
+                keep_intimate(name, close)
             return False
         look, scene = split(store.booru(prompt).replace("|", " "), name)
         look = ", ".join(tags(store.booru(own).replace("|", " "))) or look
@@ -317,6 +388,8 @@ def learn(name, theme, rating, prompt, job="", own=""):
         _add("characters", theme, f"{name}{', ' + job if job else ''} | {look}", "--- CHARACTERS ---", man=store.man(look))
         if scene:
             _add(rating, theme, f"{name} | {scene}", "--- OUTFITS ---", rating, store.man(look))
+    if close:
+        keep_intimate(name, close)
     return True
 
 
@@ -351,7 +424,7 @@ def export(to):
     """Writes everything as separate character, theme and rating files into a new folder."""
     d, names = data(), {}
     for kind, f, _, _ in _files():
-        if kind not in KEEP and f.lower() != "rating.txt":
+        if kind not in KEEP and f.lower() not in store.FIXED:
             names.setdefault(theme_of(f, kind), re.sub(f"_{re.escape(kind)}$", "", MEN.sub("", f[:-4]), flags=re.I))
     def put(folder, file, text):
         os.makedirs(os.path.join(to, folder), exist_ok=True)

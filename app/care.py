@@ -5,6 +5,7 @@ import shutil
 import time
 import zipfile
 
+import sheets
 import store
 
 
@@ -95,6 +96,43 @@ def wipe(files):
         if film != p and os.path.isfile(film):
             os.remove(film)
     return len(files)
+
+
+def delete(files, person="", off_sheets=False, good=False):
+    """Pictures, or a character with all pictures, leave the open library: to the removed pictures, or for good. One that is on a sheet stays, unless it may come off.
+    -> {kept: what undo() needs, n: how many went, stay: [why one stays]}"""
+    kept, stay, n = [], [], 0
+    if person:
+        files = [x["f"] for x in store.library() if store._plain(x["name"]) == store._plain(person)]
+    for f in dict.fromkeys(files):
+        used = sheets.users_of(f)
+        if used and not off_sheets:
+            stay.append(f"It is on the sheet {used[0]}.")
+            continue
+        try:
+            to = store.remove(f)
+        except (OSError, store.Problem) as e:
+            stay.append(str(e) if isinstance(e, store.Problem) else "It is in use by another program.")
+            continue
+        n += 1
+        kept.append({"kept": to, "f": f, "slots": sheets.take_off(f) if used else []})
+        if good:
+            try:
+                wipe([to])
+            except OSError:
+                stay.append("It is in use by another program, so it is under Removed pictures.")
+    store.library_changed()
+    if person and not stay:
+        store.drop_person(person)
+    return {"kept": [] if good else kept, "n": n, "stay": stay}
+
+
+def undo_delete(kept, person=""):
+    if person:
+        store.drop_person(person, back=True)
+    for x in kept:
+        store.restore(x["kept"], x["f"])
+        sheets.put_on(x.get("slots") or [])
 
 
 # ---------------------------------------------------------------- collections: groups of pictures across themes and ratings

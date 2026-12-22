@@ -1,2 +1,2 @@
 # Everybody in the theme sports gets these tags.
-(sportswear:1.3), (athletic uniform:1.2), team colors, wristbands, headband, sneakers, energetic mood
+sportswear, athletic uniform

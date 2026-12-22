@@ -1,2 +1,2 @@
 # Everybody in the theme cyberpunk gets these tags.
-(cyberpunk:1.3), (cyberpunk fashion:1.2), neon trim, cybernetic implants, techwear straps, reflective accents, cyan and magenta colors
+cyberpunk, cyberpunk fashion

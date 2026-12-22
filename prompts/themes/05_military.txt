@@ -1,2 +1,2 @@
 # Everybody in the theme military gets these tags.
-(military style:1.3), (military uniform details:1.2), insignia, epaulettes, utility belt, dog tags, olive and khaki colors
+military style, military uniform details

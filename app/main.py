@@ -17,6 +17,7 @@ from aiohttp import web  # noqa: E402
 from PIL import Image, ImageOps  # noqa: E402
 
 import animate  # noqa: E402
+import vision  # noqa: E402
 import care  # noqa: E402
 import clips  # noqa: E402
 import detail  # noqa: E402
@@ -73,6 +74,9 @@ async def guard(request, handler):
         return await handler(request)
     except store.Problem as e:
         return web.json_response({"problem": str(e)}, status=400)
+    finally:
+        if request.method != "GET":  # it may have changed the library
+            store.library_changed()
 
 
 def job(request):
@@ -160,7 +164,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "scene", "light", "shot", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "clothing", "extras", "intimate", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"], "tags": s["tags"],
@@ -237,7 +241,10 @@ async def wallpapers(request):
 
 @routes.post("/api/wallpapers")
 async def make_wallpapers(request):
-    return web.json_response({"jobs": await E.wallpaper(await request.json())})
+    r = await request.json()
+    if r.get("into") == "scene":
+        r["width"], r["height"] = wall.scene_size(r.get("shape"))
+    return web.json_response({"jobs": await E.wallpaper(r)})
 
 
 @routes.post("/api/wallpapers/remove")
@@ -498,6 +505,23 @@ async def pieces(request):
     return web.json_response(await work(pick.cut, r.get("text"), r.get("theme") or "", r.get("rating") or "", worn, str(r.get("name") or "")))
 
 
+@routes.post("/api/pieces/worn")
+async def worn_together(request):
+    """What is worn when the chosen clothes and those of the theme go together."""
+    r = await request.json()
+    def all_():
+        mine = {x.lower() for x in pick.words(r.get("mine"))}
+        return [x for x in pick.words(pick.put_on(str(r.get("text") or ""), r.get("mine"), r.get("theme") or "", r.get("rating") or "", bool(r.get("man")))) if x.lower() in mine or pick.sort(x) == "clothes"]
+    return web.json_response({"names": await work(all_)})
+
+
+@routes.post("/api/pieces/fits")
+async def fitting(request):
+    """Which of these tags belong in this box, and where the others do."""
+    r = await request.json()
+    return web.json_response(await work(pick.sift, str(r.get("part") or ""), r.get("text"), r.get("theme") or "", r.get("rating") or ""))
+
+
 @routes.post("/api/pieces/random")
 async def random_piece(request):
     """Tags for one piece at random, that fit the theme and rating."""
@@ -535,6 +559,7 @@ async def mixed(request):
     """The prompt of a character in a theme and a rating."""
     q = request.query
     out = await work(mix.mix, q.get("name", ""), q.get("theme", ""), q.get("rating", "sfw"), q.get("outfit", ""), q.get("text", ""), q.get("whole") == "1")
+    out["intimate"] = ", ".join(await work(mix.intimate, q["name"])) if q.get("name") else ""
     out["locked"] = bool(q.get("name")) and await work(pick.locked, q["name"])
     who = q.get("name") or q.get("called") or ""
     if q.get("garment"):
@@ -662,6 +687,23 @@ async def remove(request):
     if used:
         raise store.Problem("This character is on a sheet (" + ", ".join(used[:3]) + "). Replace it there first.")
     return web.json_response({"kept": await work(store.remove, f)})
+
+
+@routes.post("/api/delete")
+async def delete_pictures(request):
+    """Pictures, or a character with everything they have in the open library"""
+    r = await request.json()
+    who = str(r.get("person") or "")
+    if who and (E.preparing or any(store._plain(str(j.get("title") or "")) == store._plain(who) for j in E.live())):
+        raise store.Problem(f"Pictures of {who} are being made right now. Delete the character when they are ready, or stop them first.")
+    return web.json_response(await work(care.delete, r.get("files") or [], who, bool(r.get("off_sheets")), bool(r.get("good"))))
+
+
+@routes.post("/api/delete/undo")
+async def undo_delete(request):
+    r = await request.json()
+    await work(care.undo_delete, r.get("kept") or [], str(r.get("person") or ""))
+    return web.json_response({})
 
 
 # ---------------------------------------------------------------- removed pictures, collections, backup, storage, new versions
@@ -852,20 +894,32 @@ async def generate(request):
 
 @routes.get("/api/animations")
 async def animations(request):
-    """What can be chosen, and what each rating adds."""
+    """What each rating adds, and whether the model that looks at pictures is here."""
     return web.json_response({"items": await work(animate.presets), "adds": {r: await work(animate.adds, r) for r in await work(store.known)}})
 
 
-@routes.post("/api/animations/write")
-async def write_animation(request):
-    r = await request.json()
-    return web.json_response({"prompt": await work(animate.suggest, r["f"], r)})
-
-
 @routes.post("/api/animations")
-async def add_animation(request):
+async def save_animation_preset(request):
     r = await request.json()
     return web.json_response({"name": await work(animate.add_preset, r.get("name"), r.get("text"), r.get("ratings"))})
+
+
+@routes.post("/api/animations/look")
+async def look_animation(request):
+    """An idea for what happens next, from the picture itself."""
+    r = await request.json()
+    return web.json_response(await E.look(r["f"], r))
+
+
+@routes.get("/api/ideas")
+async def get_ideas(request):
+    return web.json_response(await work(vision.info))
+
+
+@routes.post("/api/ideas")
+async def set_ideas(request):
+    """Which model looks at pictures, and what may happen for each rating."""
+    return web.json_response(await work(vision.keep, await request.json()))
 
 
 @routes.post("/api/animate")
@@ -995,6 +1049,13 @@ async def keep(request):
     return web.json_response(await keep_job(job(request), await request.json()))
 
 
+def _words_of(f):
+    try:
+        return store.prompt_of(f)
+    except (store.Problem, OSError):  # removed since then
+        return {"prompt": "", "common": "", "negative": store.negative("", "")}
+
+
 async def keep_job(j, r):
     if j.get("kind") == "wear":
         if j["status"] != "review":
@@ -1034,8 +1095,13 @@ async def keep_job(j, r):
         meta.update(scene=j["scene"], light=j.get("light") or "", shot=j.get("shot") or "full")
     if j.get("style"):
         meta["style"] = j["style"]
+    if j.get("extras"):
+        meta["extras"] = j["extras"]
     if j.get("duo"):
         meta["duo"] = {k: j["duo"][k] for k in ("f", "name", "act")}
+    if j.get("group"):  # it is kept with the first one, and has their prompt
+        p = await work(_words_of, j["group"][0]["f"])
+        meta.update(prompt=p["prompt"], common=p["common"], negative=p["negative"], group=j["group"], borrowed=True)  # no guide for their outfit
     if wear.borrowed(j):
         meta["borrowed"] = True
     other = not j["old"] and await work(store.stranger, j["title"])
@@ -1047,12 +1113,13 @@ async def keep_job(j, r):
         out = await settle(new, str(r["replaces"]), str(r.get("sheet") or ""), False)
     else:
         out = await settle(new, j["old"], j["sheet"] if r.get("swap") else "", r.get("remove_old"))
-    await work(face.remember, j, eng.INPUT)
-    if not j["old"]:  # a new character can be mixed with other themes and ratings from now on
+    if not j.get("group"):
+        await work(face.remember, j, eng.INPUT)
+    if not j["old"] and not j.get("group"):  # a new character can be mixed with other themes and ratings from now on
         job_ = j["stem"].partition(f"_{store.slug(j['rating'])}_{j['theme']}")[2].replace("_", " ").strip()
         if other:
             await work(mix.drop, j["title"])
-        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_, j.get("look") or "")
+        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_, j.get("look") or "", j.get("intimate") or "")
         await work(store.add_person, j["title"], out["learned"])
     E.moved(j, new)
     await work(E.forget, j)
@@ -1143,7 +1210,7 @@ async def edit_save(request):
     if rating not in store.known():
         raise store.Problem("Choose a rating, so the character is saved in the right folder.")
     was = await work(store.prompt_of, old)
-    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", *store.APPEARANCE_OPTIONS) if k in was}, "mode": "edited"}
+    meta = {**{k: was[k] for k in ("prompt", "common", "negative", "negative_how", "negative_own", "seed", "model", "pose", "shape", "scene", "light", "shot", "borrowed", "style", "duo", "group", "extras", *store.APPEARANCE_OPTIONS) if k in was}, "mode": "edited"}
     tmp = os.path.join(store.DATA, f"edit_{os.getpid()}_{time.time_ns()}.png")
     try:
         await work(edit.trim(im).save, tmp)

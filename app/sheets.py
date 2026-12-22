@@ -254,6 +254,31 @@ def swap_all(old, new):
             swap(s["id"], old, new)
 
 
+def take_off(rel):
+    """Empties the places of a picture on every sheet. -> [[sheet, place]], to put it back"""
+    out = []
+    for s in all_sheets():
+        at = [i for i, x in enumerate(s["slots"]) if x and x.get("sticker") == rel]
+        if at:
+            out += [[s["id"], i, s["slots"][i]] for i in at]
+            for i in at:
+                s["slots"][i] = None
+            save(s)
+    return out
+
+
+def put_on(places):
+    """The other way round. A place that was filled in the meantime stays as it is."""
+    for sid, i, slot in places:
+        try:
+            s = get(sid)
+        except store.Problem:  # the sheet is gone
+            continue
+        if i < len(s["slots"]) and not s["slots"][i]:
+            s["slots"][i] = slot
+            save(s)
+
+
 def delete(sid):
     p = _file(sid)
     get(sid)
