@@ -164,7 +164,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "clothing", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"], "tags": s["tags"],
@@ -503,6 +503,16 @@ async def pieces(request):
     r = await request.json()
     worn = (await work(wardrobe.find, r["garment"]))["words"] if r.get("garment") else ""
     return web.json_response(await work(pick.cut, r.get("text"), r.get("theme") or "", r.get("rating") or "", worn, str(r.get("name") or "")))
+
+
+@routes.post("/api/pieces/worn")
+async def worn_together(request):
+    """What is worn when the chosen clothes and those of the theme go together."""
+    r = await request.json()
+    def all_():
+        mine = {x.lower() for x in pick.words(r.get("mine"))}
+        return [x for x in pick.words(pick.put_on(str(r.get("text") or ""), r.get("mine"), r.get("theme") or "", r.get("rating") or "", bool(r.get("man")))) if x.lower() in mine or pick.sort(x) == "clothes"]
+    return web.json_response({"names": await work(all_)})
 
 
 @routes.post("/api/pieces/random")

@@ -143,7 +143,7 @@ partial class Studio
             foreach (var x in wrong) have.Remove(x);
             if (part == "look" && !(many != null && many())) await OneEach(have, of); // a new hair colour takes the place of the old one
             draw(); changed();
-            if (wrong.Count > 0) Toast(part == "look" ? $"\"{TagText(wrong[0])}\" doesn't say how somebody looks. Type it under Pose, Actions or Special attributes." : $"\"{TagText(wrong[0])}\" says how somebody looks, so it belongs under How they look.");
+            if (wrong.Count > 0) Toast(part == "look" ? $"\"{TagText(wrong[0])}\" doesn't say how somebody looks. Type it under Clothing, Pose or Actions." : $"\"{TagText(wrong[0])}\" says how somebody looks, so it belongs under How they look.");
         }
         type = Box("", v => { if (v.Contains(",") || v.Contains("\n")) Dispatcher.BeginInvoke(new Action(() => Run(add))); }, "Type a tag");
         type.MinWidth = 130; type.BorderThickness = new Thickness(0); type.Background = Brushes.Transparent; type.Padding = new Thickness(4, 4, 4, 4); type.MinHeight = 0; type.Margin = new Thickness(0, 0, 6, 6); type.ToolTip = "Type a tag and press Enter. Suggestions appear while you type"; AutomationProperties.SetName(type, "Type " + name.ToLower()); TagHelp.Attach(type);
@@ -233,6 +233,17 @@ partial class Studio
         if (me != refit || c != formCut) return;
         if (mOutfit != "auto") foreach (var part in new[] { "actions", "pose", "intimate" }) if (!now.ContainsKey(part)) mMine[part] = new List<string>(); // empty there, and it stays so
         foreach (var x in now) { mMine[x.Key] = x.Value; lastDraw[x.Key] = string.Join(", ", x.Value); }
+    }
+    /// What the person wants worn. It goes together with the clothes of the theme, and the line below says what comes out
+    FrameworkElement ClothingField(Cut c, List<string> mine, Action changed, Func<(string theme, string rating, bool man)> of, bool pic)
+    {
+        var says = Soft(""); says.MinHeight = 36; AutomationProperties.SetName(says, "Wears"); int turn = 0;
+        async Task show()
+        {
+            int me = ++turn; var (theme, rating, man) = of(); var all = pic ? mine.ToList() : mine.Count == 0 ? c.clothes.ToList() : (await Api.Post<Named>("/api/pieces/worn", new { text = string.Join(", ", c.clothes), mine = string.Join(", ", mine), theme, rating, man })).names;
+            if (me == turn) says.Text = pic ? "Wears the outfit of the reference picture" + (all.Count == 0 ? "." : ", with: " + string.Join(", ", all.Select(TagText))) : all.Count == 0 ? "Wears: nothing chosen" : "Wears: " + string.Join(", ", all.Select(TagText));
+        }
+        Run(show); return Col(6, TagField("clothes", "Clothing", mine, () => { changed(); Run(show); }, of, "The theme decides"), says);
     }
     /// Pose and actions. Special attributes have no box: the theme and rating bring their own, and what a prompt has of them stays in it. from: the number of the first heading
     FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0, bool two = false, bool later = false) // later: only the intimate details of a new character

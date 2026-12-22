@@ -850,6 +850,10 @@ class Engine:
                     p = wardrobe.put_on(store.choose(p), x["words"] if x else ref["words"] or "fully clothed")
                 todo[i] = s, p, wardrobe.undressed(c), n, x
         same = same and not follows
+        mine = ", ".join(x for x in pick.words(r.get("clothing")) if not store.YOUNG.search(x))
+        if mine:  # the clothes that were chosen in Create go together with those of the theme
+            todo = [(s, await off(None, pick.put_on, store.choose(p), mine, *at, store.man(p)), c, n, x) for (s, p, c, n, x), at in zip(todo, where or [(theme, rating)] * len(todo))]
+        has = lambda clothes: {pick.rules.same(pick.bare(x)) for x in pick.words(mine)} <= {pick.rules.same(pick.bare(x)) for x in clothes}  # a guide without the chosen clothes would draw its own
         # the background: '' none, 'auto' one that fits the theme, otherwise in words. A redrawn picture keeps what it has
         want_scene, rows = " ".join(str(r.get("scene") or "").split()).strip(" ,"), None
         light, shot = str(r.get("light") or ""), str(r.get("shot") or "full")
@@ -891,7 +895,7 @@ class Engine:
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n, "negative_how": how, "negative_own": own if how else "",
                  "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "dress" if clothes_only else "new", "look": str(r.get("look") or "") if r.get("label") and r.get("look") not in (None, "-") else "",
                  "intimate": close.get(whose.get(stem, ""), "") or ", ".join(x for x in pick.words(r.get("intimate")) if not store.YOUNG.search(x)) if r.get("label") and r.get("look") not in (None, "-") else "", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw and not clothes_only else "",
-                 "style": look, "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene, **({"light": light, "shot": shot} if scene else {}),
+                 "style": look, "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene, **({"light": light, "shot": shot} if scene else {}), "clothing": mine,
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             if both:
                 if both["name"].lower() == j["title"].lower():
@@ -936,6 +940,8 @@ class Engine:
                     busy = next((x for x in self.jobs.values() if not got and not old and x["status"] in LIVE and x.get("kind") not in ("edit", "anim", "wall", "wear", "card") and not wear.borrowed(x) and (x.get("title"), x.get("theme")) == who and not x.get("after")), None)
                     leads[who] = got, busy
                 got, lead = leads[who]
+                if mine and not has(got[0]["clothes"] if got else wear.parts(lead["prompt"])[0] if lead else []):  # the first one with these clothes guides the others
+                    got, lead = [], None
                 j["wear"] = got[0]["clothes"] if got else wear.parts(lead["prompt"])[0] if lead else wear.parts(p)[0]
                 if got and wear.alike(p, j["wear"]):
                     src = next((x for x in got if wear.may(x["rating"], rating) and wear.alike(p, x["clothes"])), None)

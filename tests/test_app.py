@@ -1383,6 +1383,18 @@ class EmptyStart(unittest.TestCase):
 class Pieces(unittest.TestCase):
     """Prompts are chosen from lists of tags, and how a saved character looks stays the same."""
 
+    def test_own_clothes_go_together_with_the_theme(self):
+        was = "adult woman, red hair, smile, white shirt, brown vest, blue skirt, black boots, straw hat"
+        on = lambda mine, text=was: pick.words(pick.put_on(text, mine, "pirate", "sfw"))
+        self.assertEqual(pick.put_on(was, "", "pirate", "sfw"), was)
+        self.assertEqual(on("(red boots:1.2)"), ["adult woman", "red hair", "smile", "white shirt", "brown vest", "blue skirt", "straw hat", "(red boots:1.2)"])
+        self.assertEqual(on("green dress"), ["adult woman", "red hair", "smile", "brown vest", "black boots", "straw hat", "green dress"])
+        self.assertEqual(on("scarf"), [*pick.words(was), "scarf"])
+        self.assertEqual(on("red boots", ", ".join(on("red boots"))), on("red boots"))  # a second time changes nothing
+        half = on("grey hoodie", "adult woman, blue dress, black boots")  # the dress goes, so the theme brings something for the legs
+        self.assertNotIn("blue dress", half)
+        self.assertEqual(sum(pick.place(x) == "bottom" for x in half), 1, half)
+
     def test_every_listed_tag_goes_to_its_own_piece(self):
         for man in (False, True):
             for part, rows in pick.groups("fantasy", "sfw", man).items():
@@ -1483,7 +1495,7 @@ class Pieces(unittest.TestCase):
         store.library_changed()
 
     def test_special_attributes_fit_the_theme(self):
-        rating = {k: {"on": True, "rare": 0, "terms": {}, "force": {}} for k in ("dress", "details", "clothes", "actions", "poses", "arms", "views", "faces")}
+        rating = {k: {"on": True, "rare": 0, "terms": {}, "force": {}} for k in ("details", "clothes", "actions", "poses", "arms", "views", "faces")}
         rating["details"]["terms"] = {"bikini pull": 2, "nun cosplay": 2, "underboob": 2}
         with mock.patch.object(rules, "rules", lambda kind, name, man=False: rating), mock.patch.object(rules.store, "themes", lambda: {"medieval": "", "beach": ""}), mock.patch.object(rules, "used_in", lambda theme, man=False: {"underboob", "bikini pull"} if theme == "beach" else {"underboob"}):
             self.assertEqual(set(rules.fitting("medieval", "nsfw")["details"]["terms"]), {"underboob"})
@@ -1778,6 +1790,18 @@ class Wardrobe(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_the_theme_decides_the_clothes(self):
+        """A rating has no group for how much is worn, and an older file that still has one is read without it."""
+        import rules
+        self.assertNotIn("dress", rules.rules("rating", "sfw"))
+        self.assertNotIn("dress", rules.clean("rating", {"dress": {"terms": {"nothing": 4}}}))
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(rules, "_path", lambda kind, name, man=False: os.path.join(d, f"{kind} {name}.txt")):
+            with open(os.path.join(d, "rating sfw.txt"), "w", encoding="utf8") as x:
+                x.write("--- DRESS ---\nAlways: nothing\n--- FACES ---\nAlways: smile\n")
+            self.assertEqual(rules.rules("rating", "sfw")["faces"]["terms"], {"smile": rules.ALWAYS})
+            for n in range(12):
+                self.assertTrue(rules.Draw("medieval", "sfw", n, False).make()["clothes"])
+
     """The words of themes and ratings, and how often they are used."""
 
     def setUp(self):
@@ -1860,11 +1884,9 @@ class Rules(unittest.TestCase):
         self.assertEqual(rules.rules("theme", "fantasy"), got)
 
     def test_rating_goes_before_theme(self):
-        self.change("rating", "sfw", poses=lambda g: g.update(terms={"standing": 4}), dress=lambda g: g.update(terms={"shoes and accessories only": 4}))
-        tops = {k for g in ("tops", "bottoms", "outfits") for k in rules.rules("theme", "fantasy")[g]["terms"]}
+        self.change("rating", "sfw", poses=lambda g: g.update(terms={"standing": 4}))
         for r in self.words():
             self.assertIn("standing", r)
-            self.assertFalse(tops & set(r), r)
 
     def test_never_counts_for_outfits_from_the_lists_too(self):
         name = next(n for n, x in mix.own_outfits("fantasy", "sfw").items() if "boots" in mix.tags(x))

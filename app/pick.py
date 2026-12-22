@@ -80,6 +80,10 @@ SPECIAL = (("", "Effects", "sparkle|glowing|light particles|petals|falling petal
            ("", "Animals beside them", "cat|dog|bird|rabbit|fox|horse|owl|snake|butterfly|dragon"),
            ("", "Drawing style", "pastel colors|limited palette|monochrome|sepia|sketch|lineart|flat color|watercolor \\(medium\\)|retro artstyle|1980s \\(style\\)|1990s \\(style\\)|art nouveau"),
            ("", "Light", "backlighting|sunlight|dappled sunlight"))
+CLOTHES = (("", "Tops", "shirt|t-shirt|blouse|tank top|crop top|sweater|turtleneck|hoodie|corset"), ("", "Over it", "jacket|leather jacket|denim jacket|coat|trench coat|cardigan|vest|cloak|cape"),
+           ("", "Bottoms", "jeans|pants|leggings|shorts|denim shorts|skirt|pleated skirt|long skirt|miniskirt"), ("", "Whole outfits", "dress|sundress|evening gown|kimono|jumpsuit|overalls|suit|armor|swimsuit"),
+           ("", "Shoes and socks", "boots|thigh boots|sneakers|high heels|sandals|socks|kneehighs|thighhighs|pantyhose"), ("", "Hats and hair", "hat|witch hat|straw hat|baseball cap|beret|beanie|hood|crown|hairband|hair ribbon|hair flower"),
+           ("", "Extras", "gloves|fingerless gloves|scarf|necktie|choker|necklace|earrings|bracelet|belt|sunglasses|backpack"))
 FROM = {"poses": "pose", "arms": "pose", "views": "pose", "faces": "pose", "actions": "actions", "roles": "special", "props": "special", "details": "special",
         "outfits": "clothes", "tops": "clothes", "bottoms": "clothes", "shoes": "clothes", "extras": "clothes", "clothes": "clothes"}
 
@@ -111,6 +115,46 @@ def sort(x, own=None):
     if rules.VIEW.match(x) or invent.FACE.match(x) or invent.STANCE.match(x):
         return "pose"
     return "actions" if invent.DOES.match(x) else "special"
+
+
+# Where a piece of clothing goes. Two pieces for the same place don't go together; a whole outfit takes the place of a top and a bottom
+AT = tuple((k, re.compile(rf"\b(?:{w})$", re.I)) for k, w in (
+    ("feet", "boots|heels|sandals|sneakers|shoes|footwear|loafers|slippers|stilettos|geta|flip-flops|high tops"),
+    ("legs", "socks|kneehighs|thighhighs|pantyhose|tights|stockings"),
+    ("under", "bra|panties|lingerie|thong|underwear|negligee|babydoll|chemise"),
+    ("over", "jacket|coat|raincoat|blazer|cardigan|cape|cloak|capelet|poncho|parka|vest|waistcoat|haori|shawl"),
+    ("full", "dress|gown|sundress|minidress|leotard|bodysuit|jumpsuit|catsuit|robes?|kimono|yukata|toga|uniform|costume|suit|spacesuit|pantsuit|overalls|wetsuit|bikini|swimsuit|armor"),
+    ("top", "shirt|t-shirt|blouse|top|sweater|hoodie|turtleneck|corset|bustier|breastplate|tunic|halterneck|bandeau"),
+    ("bottom", "skirt|miniskirt|pants|trousers|jeans|shorts|leggings|hakama|loincloth|sarong|swim trunks"),
+    ("head", "hat|cap|beret|helmet|crown|tiara|circlet|hood|beanie|headdress|headscarf|bandana|fedora|tricorne|turban"),
+    ("hands", "gloves|mittens|gauntlets"), ("neck", "choker|necklace|pendant|amulet"), ("throat", "scarf|necktie|bowtie|tie|ascot|neckerchief"), ("waist", "belt|sash|obi"), ("ears", "earrings?"), ("eyes", "goggles|sunglasses|glasses|eyewear")))
+OUT = {"full": {"full", "top", "bottom", "under"}, "top": {"top", "full"}, "bottom": {"bottom", "full"}}
+
+
+def place(x):
+    """Where it is worn; what has no place of its own only goes with itself."""
+    x = re.sub(r" \\\(.*", "", bare(x)).lower()
+    return next((k for k, r in AT if r.search(x)), rules.same(x))
+
+
+def put_on(text, mine, theme="", rating="", man=False):
+    """The clothes that somebody chose, together with those of the theme: a chosen piece takes the place of what the
+    prompt has there, and everything else stays."""
+    mine = words(mine)
+    if not mine:
+        return text
+    at, had = {place(x) for x in mine}, words(text)
+    gone = at.union(*(OUT.get(k, ()) for k in at))
+    names = {rules.same(bare(x)) for x in mine}
+    is_worn = lambda x: sort(x) == "clothes" and not wear.BARE.match(bare(x))
+    left = [x for x in had if rules.same(bare(x)) not in names and not (is_worn(x) and place(x) in gone) and not (at & set(OUT) and wear.BARE.match(bare(x)))]
+    more = []
+    if any(is_worn(x) and place(x) == "full" for x in had) and theme in store.themes() and rating in store.ratings():
+        for a, b, k in (("top", "bottom", "bottoms"), ("bottom", "top", "tops")):  # the theme had one piece, such as a dress: now the other half is missing
+            if a in at and b not in at and "full" not in at:
+                d = rules.Draw(theme, rating, "|".join(sorted(names)), man)
+                more = wear.colour(d.pick(d.theme[k], need=True, want=lambda x: place(x) == b and not store.YOUNG.search(x)), "|".join(sorted(names)))
+    return ", ".join([*left, *more, *mine])
 
 
 def _own(theme, rating):
@@ -163,6 +207,8 @@ def groups(theme, rating, man):
     close = rating in INTIMATE or later  # what the rating shows has a piece of its own
     got["special"] = fits("roles", "Role in this theme") + fits("props", "Details of this theme", lambda x: not store.PLACE.match(x)) + fits("details", "What this rating shows", lambda x: not (close and bodily(x))) + plain(SPECIAL)
     got["intimate"] = fits("details", "Body details of this rating", bodily) if close else []
+    got["clothes"] = [g for key, name in (("outfits", "Whole outfits of this theme"), ("tops", "Tops of this theme"), ("bottoms", "Bottoms of this theme"), ("shoes", "Shoes of this theme"), ("extras", "Extras of this theme"))
+                      for g in fits(key, name, lambda x: sort(x) == "clothes")] + plain(CLOTHES)
     for rows in got.values():
         for g in rows:
             g["tags"] = [x for x in g["tags"] if not store.YOUNG.search(x)]
