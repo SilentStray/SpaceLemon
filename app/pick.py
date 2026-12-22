@@ -59,7 +59,7 @@ LOOKS = (
      "undercut|half updo|twin drills|ahoge|sidelocks|afro|dreadlocks", "straight hair|wavy hair|curly hair|messy hair|spiked hair|hair slicked back|undercut|sidecut|buzz cut|mohawk|pompadour|low ponytail|ponytail|topknot|dreadlocks|afro|ahoge|sidelocks"),
     ("fringe", "Fringe", True, *["blunt bangs|swept bangs|parted bangs|crossed bangs|asymmetrical bangs|hair between eyes|hair over one eye"] * 2),
     ("eyes", "Eye colour", True, *["brown eyes|blue eyes|green eyes|grey eyes|yellow eyes|orange eyes|red eyes|pink eyes|purple eyes|aqua eyes|black eyes|heterochromia"] * 2),
-    ("skin", "Skin", True, *["pale skin|tan|dark skin|very dark skin|blue skin|green skin|grey skin|red skin|purple skin"] * 2),
+    ("skin", "Skin", True, *["pale skin|fair skin|tan|dark skin|very dark skin|blue skin|green skin|grey skin|red skin|purple skin"] * 2),
     ("build", "Build", False, "toned|muscular female|abs|curvy|plump|tall female|mature female|narrow waist|wide hips|thick thighs|long legs|small breasts|medium breasts|large breasts|huge breasts|gigantic breasts",
      "toned male|muscular male|abs|plump|tall|broad shoulders|large pectorals|mature male|old man"),
     ("beard", "Beard", True, "", "stubble|beard|full beard|long beard|goatee|mustache|sideburns"),
@@ -345,13 +345,19 @@ def _group(x):
 ONE = {g[0] for g in LOOKS if g[2]}  # groups that take a single tag, such as hair colour
 
 
+def toned(look, before=""):
+    """The look of a new character always has a skin tone: the one they had before, or one at random."""
+    had = next((x for x in words(before) if _group(x) == "skin"), "")
+    return mix.toned(look, had or random.choice(("pale skin", "fair skin", "tan", "dark skin")))
+
+
 def complete(chosen, man):
     """One of several new characters: what was chosen for all of them, and the rest at random."""
     mine, rest = [x for x in words(chosen) if bare(x).lower() not in WHO], words(store.choose(store.LOOK_MAN if man else store.LOOK))
     last = {_group(x): x for x in mine if _group(x) in ONE}  # two hair colours for all of them: the last one counts
     mine = [x for x in mine if _group(x) not in ONE or last[_group(x)] is x]
     have = {_group(x) for x in mine}
-    return ", ".join([*(x for x in rest if bare(x).lower() in WHO), *mine, *(x for x in rest if bare(x).lower() not in WHO and _group(x) not in have)])
+    return toned(", ".join([*(x for x in rest if bare(x).lower() in WHO), *mine, *(x for x in rest if bare(x).lower() not in WHO and _group(x) not in have)]))
 
 
 def spread(chosen, names, man, r=random):

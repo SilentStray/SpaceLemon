@@ -1534,6 +1534,21 @@ class Pieces(unittest.TestCase):
                 self.assertFalse(store.YOUNG.search(x), x)
         self.assertEqual(rules.ORDER[:3], ("world", "roles", "clothes"))
 
+    def test_every_look_has_a_skin_tone(self):
+        tones = {"pale skin", "fair skin", "tan", "dark skin"}
+        self.assertEqual(mix.toned("adult woman, red hair"), "adult woman, red hair, fair skin")
+        for had in ("red hair, (dark skin:1.1)", "red hair, tan", "red hair, dark-skinned female", "green skin, horns", "fox ears, body fur", ""):
+            self.assertEqual(mix.toned(had), had)
+        self.assertTrue(mix.toned("red hair, shiny skin").endswith("fair skin"))
+        self.assertTrue(mix.toned("red hair, tan lines").endswith("fair skin"))
+        self.assertIn(pick.words(pick.toned("red hair, blue eyes"))[-1], tones)
+        self.assertEqual(pick.toned("red hair, blue eyes", "red hair, tan, dress"), "red hair, blue eyes, tan")
+        for man in (False, True):
+            for _ in range(30):
+                self.assertEqual(sum(x in tones for x in pick.words(pick.complete("red hair", man))), 1)
+                self.assertIn("dark skin", pick.words(pick.complete("dark skin", man)))
+        self.assertEqual(pick.sort("fair skin"), "look")
+
     def test_every_theme_has_words_that_nobody_sees(self):
         every = rules._theme_words(0)
         self.assertEqual(set(every), set(rules._theme_tags(0)))
@@ -1723,8 +1738,8 @@ class Pieces(unittest.TestCase):
         shutil.copytree(was, os.path.join(at, "p"))
         store.save_settings(prompts=os.path.join(at, "p"))
         self.addCleanup(store.save_settings, prompts=was)
-        mix.learn("Pick Tester", "pirate", "sfw", "pointy ears, red hair, green eyes, smile, red coat", own="adult woman, (red hair:1.2), green eyes")
-        self.assertEqual(mix.person("Pick Tester")["look"], "adult woman, (red hair:1.2), green eyes")
+        mix.learn("Pick Tester", "pirate", "sfw", "pointy ears, red hair, green eyes, smile, red coat", own="adult woman, (red hair:1.2), green eyes, fair skin")
+        self.assertEqual(mix.person("Pick Tester")["look"], "adult woman, (red hair:1.2), green eyes, fair skin")
 
 
 class Looks(unittest.TestCase):

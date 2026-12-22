@@ -118,6 +118,15 @@ def base(name):
     return re.sub(r" \(\d+\)$", "", name)
 
 
+TONE = re.compile(r"\b(?:skin(?:ned)?|tan(?:ned)?)\b(?! ?lines?)|(?:^|, *)\(*(?:body fur|furry|fur|scales|robot|android|skeleton)\b", re.I)
+NOT_TONE = re.compile(r"\b(?:shiny|freckled|smooth|soft|oily|wet|scarred|glossy|sweaty) skin\b", re.I)
+
+
+def toned(look, tone="fair skin"):
+    """A look that always says what the skin is like. Without a word for it the model draws fair skin (measured in 317 pictures), so for somebody who is there already it says that."""
+    return look if not look.strip() or TONE.search(NOT_TONE.sub("", look)) else f"{look.rstrip(' ,')}, {tone}"
+
+
 class Data:
     def __init__(self, files):
         self.people = {}   # name -> {name, theme, job, look}
@@ -176,6 +185,7 @@ class Data:
                     rows[name] = ", ".join(x for x in tags(text) if x not in mine)
         self.scenes = {k: v for k, v in self.scenes.items() if v}
         for p in self.people.values():
+            p["look"] = toned(p["look"])
             p["man"] = store.man(p["look"])
 
 

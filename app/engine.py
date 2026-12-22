@@ -801,6 +801,7 @@ class Engine:
                 pick.check_look(r["look"])
                 close[""] = pick.born(theme, bool(r.get("man")))
                 r["look"] = ", ".join([*(["adult man", "male focus"] if r.get("man") else ["adult woman"]), *(x for x in pick.words(r["look"]) if x.lower() not in pick.WHO)])
+                r["look"] = pick.toned(r["look"], texts[0])
                 texts[0] = mix.join(r["look"], texts[0])
             elif person:  # somebody who is there already keeps their look
                 texts[0] = pick.hold(texts[0], person["look"])
@@ -1231,6 +1232,9 @@ class Engine:
                     prompt = pick.hold(prompt, pick.look(j["prompt"]))
                 else:
                     pick.check_look(", ".join(now))
+                    if (whole := pick.toned(", ".join(now), j["prompt"])) != ", ".join(now):  # the skin tone was taken out: they keep the one they had
+                        prompt = f"{prompt.rstrip(' ,')}, {pick.words(whole)[-1]}"
+                        now = pick.words(whole)
                     if j.get("look"):
                         j["look"] = ", ".join([*(["adult man", "male focus"] if store.man(j["prompt"]) else ["adult woman"]), *now])
             full, neg = wardrobe.prompt(prompt) if j.get("kind") == "wear" else wall.words_around(prompt, bool(j.get("group"))) if j.get("whole") else wall.behind(prompt, j["common"], j["negative"], j.get("scene"), j.get("light") or "", j.get("shot") or "full")
