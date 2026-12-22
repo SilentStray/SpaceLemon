@@ -175,13 +175,13 @@ static class Glyph
         Tell("Show old", "Hold it down to see the old picture");
         Add("E734", "Add to favourites"); Add("E735", "Remove from favourites");
         Add("E8AC", "Rename character"); Add("E70F", "Edit", "Edit this picture", "Change"); Add("E72C", "Regenerate", "Retry", "Regenerate ticked", "Try again", "\u21bb", "Redraw"); Add("E74D", "Discard", "Discard ticked", "Discard all", "Remove from Characters", "Delete sheet", "Remove page", "Remove", "Remove a saved pose");
-        Add("E711", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
+        Add("E711", "Take off the page", "Empty this place", "Take off the list", "No pose", "Cancel crop"); Add("E71A", "Stop", "Stop all"); Add("E77B", "Save pose", "Set a pose", "Show one per character", "Characters"); Add("EDE1", "Export", "Export character", "Export for Cricut"); Add("E76E", "New face", "Use this face", "This is the face");
         Add("E8B1", "Another", "Random", "Random names", "Pick at random"); Add("E838", "Open folder", "Show folder", "Prompts folder", "Folders"); Add("E713", "Manage libraries"); Add("E710", "Add", "New library", "New sheet", "Add page", "Add detailer", "Create new version");
         Add("E8E5", "Add a file"); Add("E8C8", "Copy"); Add("E896", "Set up models"); Add("E72C", "Check again"); Add("E894", "Clear filters", "Clear marks"); Add("E8E6", "Clear selection", "None", "None of these", "No themes"); Add("E8B3", "Select all shown", "All", "All of these", "All themes"); Add("E8B9", "Show all pictures"); Add("E72B", "All characters", "Back");
         Add("E7C3", "Put on a character sheet", "Make sheet"); Add("E7A7", "Undo"); Add("E7A6", "Redo"); Add("E749", "Print", "Test print"); Add("E7AD", "Portrait", "Landscape"); Add("E8C8", "Fill"); Add("E8AB", "Use another character", "Mirror"); Add("E734", "Put the logo here");
         Add("E74E", "Save as my template", "Save to Characters", "Save", "Save as a new version", "Save the draft", "Save the picture"); Add("E896", "Load my template", "Import prompts"); Add("E8A5", "Load standard template"); Add("E777", "Reset", "Back to standard"); Add("E8AC", "Rename"); Add("E8F4", "Add a folder..."); Add("E9A6", "Fit to page");
         Add("E8B2", "Animate", "Animate again"); Add("E768", "Play animations"); Add("E8D8", "Remove animation"); Add("E74E", "Save animation", "Save as preset"); Add("E897", "Help"); Add("E946", "About"); Add("E7A8", "Crop to the box", "Crop", "Allow cropping"); Add("E73E", "Finish", "Finish all", "Finish ticked", "Use this", "Use this pose"); Add("E893", "Finish the others"); Add("E945", "Generate"); Add("E7B3", "Review drafts"); Add("E7F4", "Live preview");
-        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E8EC", "Change tags"); Add("E9E9", "Movements and quality"); Add("E76E", "New face"); Add("E8AB", "Save and remove old"); Add("E8DA", "Show in folder"); Add("E771", "Paint", "Create"); Add("EB9F", "Scene"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look", "Random pose", "Random action", "Random special attributes", "Random intimate details"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E8EC", "Read the tags"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
+        Add("E7E6", "Mark"); Add("E75C", "Erase"); Add("E8E6", "Unmark"); Add("E81C", "Restore"); Add("E8EC", "Change tags"); Add("E9E9", "Movements and quality"); Add("E76E", "New face"); Add("E8AB", "Save and remove old"); Add("E8DA", "Show in folder"); Add("E771", "Paint", "Create"); Add("EB9F", "Scene"); Add("EF3C", "Pick colour"); Add("E7C2", "Move"); Add("F0E2", "Sheets"); Add("E8F1", "Characters", "Show in library"); Add("E719", "Outfits"); Add("E74E", "Save outfit"); Add("E8B1", "Invent an outfit", "Random look", "Random pose", "Random action", "Random special attributes", "Random intimate details"); Add("E74D", "Remove outfit"); Add("E8B7", "A picture file"); Add("E711", "No reference"); Add("E8EC", "Read the tags"); Add("E9E9", "Detailers"); Add("E91B", "Wallpaper", "Make a wallpaper"); Add("E9F5", "Advanced"); Add("E74E", "Save wallpaper"); Add("E74D", "Remove wallpaper"); Add("E838", "Show in folder", "Show file"); Add("E8A7", "Open in Create");
         Tell("Save wallpaper", "Keeps it in the wallpapers folder");
         Tell("Put back", "They go back to where they were"); Tell("Delete for good", "Deletes the ticked pictures from this computer. It asks first");
         Add("E74E", "Backup and storage"); Add("E777", "Removed pictures"); Add("E8B7", "Collections"); Add("E89A", "Compare"); Add("E768", "Go on"); Add("E769", "Pause"); Add("E74A", "Move up"); Add("E74B", "Move down"); Add("E898", "Move to the top"); Add("E71D", "Animations last"); Add("E714", "Export as video"); Add("E74D", "Delete for good", "Delete collection", "Clear space", "Clear file"); Add("E72C", "Make this movement again"); Add("E710", "New collection"); Add("E738", "Take out of the collection"); Add("E74D", "Remove variation"); Add("E896", "Update");
@@ -542,19 +542,32 @@ class VGrid : ScrollViewer
         VerticalScrollBarVisibility = ScrollBarVisibility.Visible; HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled; Focusable = false; Content = canvas; canvas.Background = Brushes.Transparent; canvas.VerticalAlignment = VerticalAlignment.Top;
         ScrollChanged += (s, e) => Place(e.ViewportWidthChange != 0);
     }
-    public void Set(int n, bool top) { count = n; canvas.Children.Clear(); live.Clear(); if (top) ScrollToTop(); Place(true); }
+    const double Title = 34; List<(string name, int count)> groups; readonly List<FrameworkElement> titles = new List<FrameworkElement>();
+    /// groups: a heading above so many of them, one group after the other. null = no headings
+    public void Set(int n, bool top, List<(string name, int count)> groups = null)
+    {
+        count = n; this.groups = groups; canvas.Children.Clear(); live.Clear(); titles.Clear(); if (top) ScrollToTop();
+        if (groups != null) foreach (var g in groups) { var t = new StackPanel { Orientation = Orientation.Horizontal, Children = { U.T(g.name, "text", 15, true), U.T(g.count.ToString(), "soft", 12) } }; ((FrameworkElement)t.Children[1]).Margin = new Thickness(8, 3, 0, 0); AutomationProperties.SetName(t, "Group " + g.name); titles.Add(t); canvas.Children.Add(t); }
+        Place(true);
+    }
     void Place(bool all)
     {
         double w = ViewportWidth; if (w < 1) return;
         cols = Math.Max(1, (int)((w + Gap - 6) / (least + Gap))); cell = (w - 6 - Gap * (cols - 1)) / cols;
-        double step = row + Gap; canvas.Height = Math.Ceiling(count / (double)cols) * step;
-        int a = Math.Max(0, (int)(VerticalOffset / step) - 1) * cols, b = Math.Min(count, ((int)((VerticalOffset + ViewportHeight) / step) + 2) * cols);
-        foreach (var i in live.Keys.Where(i => i < a || i >= b).ToList()) { canvas.Children.Remove(live[i]); live.Remove(i); }
-        for (int i = a; i < b; i++)
+        double step = row + Gap, y = 0, from = VerticalOffset - step, to = VerticalOffset + ViewportHeight + step; int start = 0; var want = new HashSet<int>(); var spot = new List<(int i, double x, double y)>();
+        for (int g = 0; g < (groups?.Count ?? 1); g++)
+        {
+            int many = groups?[g].count ?? count, rows = (many + cols - 1) / cols; if (groups != null) { Canvas.SetTop(titles[g], y + 6); y += Title; }
+            for (int r = Math.Max(0, (int)((from - y) / step)); r < rows && y + r * step < to; r++) for (int c = 0; c < cols && r * cols + c < many; c++) { int i = start + r * cols + c; want.Add(i); spot.Add((i, c * (cell + Gap), y + r * step)); }
+            y += rows * step; start += many;
+        }
+        canvas.Height = y;
+        foreach (var i in live.Keys.Where(i => !want.Contains(i)).ToList()) { canvas.Children.Remove(live[i]); live.Remove(i); }
+        foreach (var (i, x, top) in spot)
         {
             bool fresh = !live.TryGetValue(i, out var e);
             if (fresh) { live[i] = e = make(i); e.Height = row; canvas.Children.Add(e); }
-            if (fresh || all) { e.Width = cell; Canvas.SetLeft(e, i % cols * (cell + Gap)); Canvas.SetTop(e, i / cols * step); }
+            if (fresh || all) { e.Width = cell; Canvas.SetLeft(e, x); Canvas.SetTop(e, top); }
         }
     }
     public int Shown => live.Count;
