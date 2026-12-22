@@ -19,7 +19,7 @@ public class Slot { public string sticker; public bool logo; }
 public class Sheet { public bool sticker = true; public string colour = "#ffffff"; public string id, name, rating, note; public double height, border, cell_w, changed; public int per, cols, rows; public Page page; public List<Slot> slots; }
 public class Job
 {
-    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, clothing, extras, look, style; public RefPick @ref; public Duo duo; public List<Duo> group;
+    public string face_of, id, status, stage, old, theme, rating, title, mode, sheet, error, warn, phase, batch, kind, prompt, common, negative_how, negative_own, model, shape, scene, light, shot, garment, clothing, extras, intimate, look, style; public RefPick @ref; public Duo duo; public List<Duo> group;
     public double? part; public int? w, h; public long? seed; public double[] step; public int? rev; public int frame;
     public string quality, auto; public double? seconds; public double left; public int place, redoing; public bool redo, better;
     public Pose pose; public bool own_face, held, retry, whole; public bool Live => status == "waiting" || status == "working";
@@ -29,7 +29,7 @@ public class Job
 public class State { public Dictionary<string, int> tags; public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
 public class PromptInfo { public Duo duo; public List<Duo> group; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style, extras; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
-public class MixInfo { public bool locked; public string clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
+public class MixInfo { public bool locked; public string intimate, clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated2 { public string name; public List<Moved> moved; }
 public class Rated { public List<Moved> moved; public List<string> left; }

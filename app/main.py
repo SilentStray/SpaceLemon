@@ -164,7 +164,7 @@ async def cell(request):
 # ---------------------------------------------------------------- state, library, prompts
 @routes.get("/api/state")
 async def state(request):
-    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "clothing", "extras", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
+    show = ("id", "status", "stage", "part", "old", "theme", "rating", "title", "seed", "mode", "sheet", "made", "error", "warn", "took", "phase", "batch", "kind", "rev", "step", "pose", "shape", "style", "duo", "group", "scene", "light", "shot", "garment", "clothing", "extras", "intimate", "ref", "look", "prompt", "common", "negative", "negative_how", "negative_own", "model", "face_of", "w", "h", "quality", "seconds", "auto")
     s = store.settings()
     now = parts.NOW
     return web.json_response({"fetch": -1 if not now["busy"] else round(100 * now["done"] / max(1, now["total"])), "engine": E.message, "ready": E.ready, "review": s["review"], "preview": s["preview"], "crop": s["crop"], "play": s["play"], "face": s["face"], "clothes": s["clothes"], "notify": s["notify"], "updates": s["updates"], "tags": s["tags"],
@@ -515,6 +515,12 @@ async def worn_together(request):
     return web.json_response({"names": await work(all_)})
 
 
+@routes.post("/api/pieces/intimate")
+async def intimate_only(request):
+    """Which of these tags describe a part of the body."""
+    return web.json_response({"names": pick.only_bodily((await request.json()).get("text"))})
+
+
 @routes.post("/api/pieces/random")
 async def random_piece(request):
     """Tags for one piece at random, that fit the theme and rating."""
@@ -552,6 +558,7 @@ async def mixed(request):
     """The prompt of a character in a theme and a rating."""
     q = request.query
     out = await work(mix.mix, q.get("name", ""), q.get("theme", ""), q.get("rating", "sfw"), q.get("outfit", ""), q.get("text", ""), q.get("whole") == "1")
+    out["intimate"] = ", ".join(await work(mix.intimate, q["name"])) if q.get("name") else ""
     out["locked"] = bool(q.get("name")) and await work(pick.locked, q["name"])
     who = q.get("name") or q.get("called") or ""
     if q.get("garment"):

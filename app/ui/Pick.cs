@@ -139,6 +139,11 @@ partial class Studio
         {
             var now = Words(type.Text); type.Text = ""; now = now.Where(x => !have.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); if (now.Count == 0) return;
             have.AddRange(now); draw(); changed(); end();
+            if (part == "intimate") // only what describes a part of the body
+            {
+                var ok = (await Api.Post<Named>("/api/pieces/intimate", new { text = string.Join(", ", now) })).names; var no = now.Where(x => !ok.Contains(x)).ToList(); foreach (var x in no) have.Remove(x);
+                draw(); changed(); if (no.Count > 0) Toast($"\"{TagText(no[0])}\" is not an intimate detail. Describe a part of the body, such as wide hips."); return;
+            }
             var looks = (await Api.Post<Cut>("/api/pieces", new { text = string.Join(", ", now), theme = "", rating = "", garment = "" })).look;
             var wrong = now.Where(x => looks.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase)) && (part != "extras" || Fixed.IsMatch(Bare(x))) != (part == "look")).ToList();
             foreach (var x in wrong) have.Remove(x);
@@ -245,6 +250,24 @@ partial class Studio
             if (me == turn) says.Text = pic ? "Wears the outfit of the reference picture" + (all.Count == 0 ? "." : ", with: " + string.Join(", ", all.Select(TagText))) : all.Count == 0 ? "Wears: nothing chosen" : "Wears: " + string.Join(", ", all.Select(TagText));
         }
         Run(show); return Col(6, TagField("clothes", "Clothing", mine, () => { changed(); Run(show); }, of, "The theme decides"), says);
+    }
+    /// What the body of the character is like, for R and 18+ only. It is saved with them. A new character ("+") starts in PG, so theirs is kept for later
+    FrameworkElement IntimateField(List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, bool fresh)
+    {
+        Func<(string theme, string rating, bool man)> at = fresh ? () => { var (t, _, m) = of(); return (t, "+", m); } : of; var f = new ContentControl { Focusable = false }; string drawn = null;
+        async Task roll()
+        {
+            if (have.Count > 0 && string.Join(", ", have) != drawn && !Dialog.Sure("Replace the intimate details?", "Replace")) return;
+            var (theme, rating, man) = at(); var got = (await Api.Post<Named>("/api/pieces/random", new { part = "intimate", theme, rating, man, many = HowMany("intimate"), now = string.Join(", ", have), others = "" })).names;
+            have.Clear(); have.AddRange(got); drawn = string.Join(", ", have); changed(); f.Content = field();
+        }
+        FrameworkElement much()
+        {
+            var n = Pick(Enumerable.Range(1, MostTags("intimate")).Select(x => (x.ToString(), x == 1 ? "1 tag" : x + " tags")), HowMany("intimate").ToString(), v => { RandomTags["intimate"] = int.Parse(v); Run(() => Api.Do("/api/option", new { key = "tags", part = "intimate", value = int.Parse(v) })); }, "How many random tags, intimate details");
+            n.Width = 92; n.ToolTip = "How many tags the random button gives"; return n;
+        }
+        FrameworkElement field() => TagField("intimate", "Intimate details", have, changed, at, fresh ? "Picked at random" : "None", false, new object[] { B("Random intimate details", roll, "", "Picks intimate details that fit the theme and rating. Press it again for others"), much() });
+        f.Content = field(); return f;
     }
     /// Pose and actions. Special attributes have no box: the theme and rating bring their own, and what a prompt has of them stays in it. from: the number of the first heading
     FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0, bool two = false)

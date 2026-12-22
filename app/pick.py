@@ -313,6 +313,11 @@ def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
     return list(dict.fromkeys(map(d.heavy, got)))
 
 
+def only_bodily(text):
+    """The tags that may be intimate details: they describe a part of the body."""
+    return list(dict.fromkeys(x for x in words(text) if bodily(x) and not store.YOUNG.search(x)))
+
+
 def born(theme, man):
     """Intimate details for a new character, at random. They are saved with the character and go into pictures above PG."""
     try:
@@ -329,7 +334,9 @@ def _sorted():
 def find(part, q, limit=40):
     """Booru tags for one piece, the most used first. Special takes everything that is not a look: that is what it is for."""
     of = _sorted()
-    return [x for x in store.tags(q, 10 ** 6) if (k := of.get(x["tag"])) and (k == part or part == "extras" or part in ("special", "intimate") and k != "look")][:limit]
+    if part == "intimate":
+        return [x for x in store.tags(q, 10 ** 6) if x["tag"] in of and bodily(x["tag"])][:limit]
+    return [x for x in store.tags(q, 10 ** 6) if (k := of.get(x["tag"])) and (k == part or part == "extras" or part == "special" and k != "look")][:limit]
 
 
 # ---------------------------------------------------------------- how a saved character looks does not change any more

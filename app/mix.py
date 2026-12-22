@@ -335,13 +335,13 @@ def rename_intimate(old, new):
 
 
 def intimate_for(name, rating, man=False):
-    """The saved intimate details of a character that fit this rating. A tag no rating has in its lists is only for the highest one."""
+    """The saved intimate details of a character that fit this rating: never in PG and PG13. A tag no rating has in its lists goes into R and 18+."""
     mine = intimate(name)
-    if not mine or rating == "sfw" or rating not in store.ratings():
+    if not mine or rating in ("sfw", "nsfw") or rating not in store.ratings():
         return []
     words_of = lambda r: {rules.same(x) for g in rules.rules("rating", r, man).values() for x, v in g["terms"].items() if v}
     here, known = words_of(rating), set().union(*(words_of(r) for r in store.ratings()))
-    top = store.ratings()[-1] == rating
+    top = rating in ("nsfw+", "nsfw++") or store.ratings()[-1] == rating
     return [x for x in mine if rules.same(bare(x)) in here or top and rules.same(bare(x)) not in known]
 
 

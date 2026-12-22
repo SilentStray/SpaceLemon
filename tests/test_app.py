@@ -1599,6 +1599,13 @@ class Pieces(unittest.TestCase):
             self.assertEqual(mix.with_intimate("adult woman, red hair", "Ann Reed", "sfw"), "adult woman, red hair")
             self.assertEqual(mix.with_intimate("adult woman", "Bea Holt", "nsfw"), "adult woman")
 
+    def test_only_the_body_is_an_intimate_detail(self):
+        self.assertEqual(pick.only_bodily("wide hips, red dress, (small navel:1.3), waving, wide hips, blue hair, navel, black cat"), ["wide hips", "(small navel:1.3)"])
+        self.assertEqual(pick.only_bodily(None), [])
+        for q in ("wide", "hair", "red", "small"):
+            self.assertTrue(all(pick.bodily(x["tag"]) for x in pick.find("intimate", q)))
+        self.assertIn("wide hips", [x["tag"] for x in pick.find("intimate", "wide")])
+
     def test_new_characters_get_details_at_random(self):
         with mock.patch.object(pick, "draw", lambda *a, **k: ["(small navel:1.3)", "freckled skin"]):
             self.assertEqual(pick.born("fantasy", False), "small navel, freckled skin")
@@ -1612,8 +1619,8 @@ class Pieces(unittest.TestCase):
             mix.keep_intimate("Ann Reed", "zz mild, zz more, zz most, zz own, schoolgirl")
             self.assertEqual(mix.intimate("Ann Reed"), ["zz mild", "zz more", "zz most", "zz own"])
             self.assertEqual(mix.intimate_for("Ann Reed", "sfw"), [])
-            self.assertEqual(mix.intimate_for("Ann Reed", "nsfw"), ["zz mild"])
-            self.assertEqual(mix.intimate_for("Ann Reed", "nsfw+"), ["zz mild", "zz more"])
+            self.assertEqual(mix.intimate_for("Ann Reed", "nsfw"), [])  # only R and 18+
+            self.assertEqual(mix.intimate_for("Ann Reed", "nsfw+"), ["zz mild", "zz more", "zz own"])
             self.assertEqual(mix.intimate_for("Ann Reed", "nsfw++"), ["zz more", "zz most", "zz own"])
             mix.rename_intimate("ann reed", "Ann Hale")
             self.assertEqual(mix.intimate("Ann Reed"), [])

@@ -799,12 +799,14 @@ class Engine:
             if r.get("look") not in (None, "-"):  # a new character: how she looks is up to the person. The rest is the outfit and the pose
                 self.not_taken(parts[0])
                 pick.check_look(r["look"])
-                close[""] = pick.born(theme, bool(r.get("man")))
+                close[""] = ", ".join(pick.only_bodily(r.get("intimate"))) or pick.born(theme, bool(r.get("man")))  # nothing chosen: at random
                 r["look"] = ", ".join([*(["adult man", "male focus"] if r.get("man") else ["adult woman"]), *(x for x in pick.words(r["look"]) if x.lower() not in pick.WHO)])
                 r["look"] = pick.toned(r["look"], texts[0])
                 texts[0] = mix.join(r["look"], texts[0])
             elif person:  # somebody who is there already keeps their look
                 texts[0] = pick.hold(texts[0], person["look"])
+                if r.get("intimate") is not None and rating in pick.INTIMATE:  # what is in the box now is what they have from here on
+                    mix.keep_intimate(person["name"], ", ".join(pick.only_bodily(r["intimate"])))
             texts[0] = texts[0].replace("{name}", parts[0])
             if r.get("man") and not store.man(texts[0]) and texts[0].strip():  # the form is set to a man
                 texts[0] = "adult man, male focus, " + texts[0]
