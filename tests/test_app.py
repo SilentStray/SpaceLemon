@@ -1828,6 +1828,27 @@ class Rules(unittest.TestCase):
         sent = store.whole(*store.final_prompt("red hair", "", store.negative()))[1].split(", ")
         self.assertEqual([x for x in store.NEGATIVE.split(", ") if x not in sent], [])  # every word reaches the engine
 
+    def test_two_tags_for_the_pose_at_most(self):
+        for theme, man in (("fantasy", False), ("pirate", True)):
+            for rating in store.ratings():
+                sure = {x for kind, n in (("theme", theme), ("rating", rating)) for k in rules.STANCE for x, v in rules.rules(kind, n, man)[k]["terms"].items() if v == 4}
+                for i in range(40):
+                    got = rules.Draw(theme, rating, i, man).make()
+                    self.assertLessEqual(len([x for k in rules.STANCE for x in got[k] if x not in sure]), 2)
+                for i in range(15):
+                    for many in (None, 1, 2, 6):
+                        self.assertLessEqual(len(pick.draw("pose", theme, rating, man, seed=i, many=many)), min(2, many or 2))
+        # what is always there stays, also when it is more than two
+        self.change("theme", "fantasy", poses=lambda g: g.update(terms={"standing": 4}), views=lambda g: g.update(terms={"from side": 4}), faces=lambda g: g.update(terms={"smile": 4, "grin": 3}))
+        for words in self.words(20):
+            self.assertTrue({"standing", "from side", "smile"} <= set(words))
+            self.assertNotIn("grin", words)
+
+    def test_what_is_shown_comes_first(self):
+        keys = [g["key"] for g in rules.look("rating", "sfw", False)["groups"]]
+        self.assertEqual(keys[0], "details")
+        self.assertNotIn("clothes", keys)
+
     def test_names_of_ratings(self):
         self.assertEqual([store.shown(x) for x in (*store.RATINGS, "cosy")], ["PG", "PG13", "R", "18+", "cosy"])
         self.assertEqual([store.inner(x) for x in ("pg", "PG-13", "R", "18+", "sfw", "cosy")], ["sfw", "nsfw", "nsfw+", "nsfw++", "sfw", "cosy"])

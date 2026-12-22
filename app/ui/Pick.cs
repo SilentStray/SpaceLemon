@@ -110,7 +110,8 @@ partial class Studio
 
     readonly Dictionary<string, Cut> cuts = new Dictionary<string, Cut>(); readonly Dictionary<string, List<string>> mMine = new Dictionary<string, List<string>>(); // mMine: pieces that the person chose, which stay when the theme or outfit changes
     Dictionary<string, int> RandomTags = new Dictionary<string, int>(); // how many tags the random button gives, for each box
-    int HowMany(string part) => RandomTags.TryGetValue(part, out var n) ? n : part == "actions" ? 1 : part == "intimate" ? 2 : 3;
+    static int MostTags(string part) => part == "pose" ? 2 : part == "actions" ? 3 : 6; // more poses work against each other
+    int HowMany(string part) => Math.Min(MostTags(part), RandomTags.TryGetValue(part, out var n) ? n : part == "actions" ? 1 : part == "intimate" ? 2 : 3);
     public static bool Intimate(string rating) => rating == "nsfw+" || rating == "nsfw++"; // ratings with intimate details: R and 18+
     readonly Dictionary<string, string> lastDraw = new Dictionary<string, string>(); // what the random button filled in last: that may be replaced without asking
     Action formHint; // the name was changed: may the button be used?
@@ -249,7 +250,7 @@ partial class Studio
             }
             FrameworkElement much()
             {
-                var n = Pick(Enumerable.Range(1, part == "actions" ? 3 : 6).Select(x => (x.ToString(), x == 1 ? "1 tag" : x + " tags")), HowMany(part).ToString(), v => { RandomTags[part] = int.Parse(v); Run(() => Api.Do("/api/option", new { key = "tags", part, value = int.Parse(v) })); }, "How many random tags, " + name.ToLower());
+                var n = Pick(Enumerable.Range(1, MostTags(part)).Select(x => (x.ToString(), x == 1 ? "1 tag" : x + " tags")), HowMany(part).ToString(), v => { RandomTags[part] = int.Parse(v); Run(() => Api.Do("/api/option", new { key = "tags", part, value = int.Parse(v) })); }, "How many random tags, " + name.ToLower());
                 n.Width = 92; n.ToolTip = "How many tags the random button gives"; return n;
             }
             FrameworkElement field() => TagField(part, name, have, () => { own = true; changed(part); }, of, empty, false, new object[] { B(random, roll, "", about + " that fit the theme and rating. Press it again for others"), much() });

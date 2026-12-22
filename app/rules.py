@@ -23,7 +23,9 @@ LEVELS = ("never", "rarely", "normal", "regularly", "always")
 WEIGHT = (0, 1, 3, 9, 0)
 SHARE = (0, .03, .12, .45, 1)  # in which part of the pictures a word is meant to be. Rarely can be less in a group with many rare words
 FULL = .8  # when the words of a group for one word add up to this, there is always one
-CAPS = {"extras": 4, "colours": 3, "props": 2, "world": 3, "details": 12, "clothes": 2}  # the most words at a time; the other groups have one
+CAPS = {"extras": 4, "colours": 3, "props": 2, "world": 3, "details": 12}  # the most words at a time; the other groups have one
+STANCE = ("poses", "views", "faces", "arms")  # together these say how somebody stands and looks:
+POSES = 2  # so many of them in one picture. More work against each other. What is under Always comes on top
 CHANCE = (0, .15, .45, .75, 1)  # only for files of an older version, where a group had a frequency too
 NEVER, RARELY, NORMAL, REGULARLY, ALWAYS = range(5)
 DRESS = ("fully dressed", "partly dressed", "underwear only", "shoes and accessories only", "nothing")
@@ -42,9 +44,8 @@ GROUPS = {
               ("views", "View", "Where we look from, and where the character looks."),
               ("faces", "Expressions", "The mood on the face."),
               ("props", "Other details", "Anything else that belongs to the theme.")),
-    "rating": (("dress", "How dressed", "How much of the theme's clothing is worn."),
-               ("details", "What is shown", "How the body and the clothes show. The character's own build stays with the character."),
-               ("clothes", "Clothes of this rating", "Clothes that belong to the rating. They take the place of the theme's clothes."),
+    "rating": (("details", "What is shown", "How the body and the clothes show. The character's own build stays with the character."),
+               ("dress", "How dressed", "How much of the theme's clothing is worn."),
                ("actions", "Actions", "Takes the place of the theme's action when one is picked."),
                ("poses", "Poses", "Takes the place of the theme's pose when one is picked."),
                ("arms", "Hands and arms", "Takes the place of the theme's when one is picked."),
@@ -221,15 +222,12 @@ def _from_lists(kind, name, man):
     rows = table(name, man).rows
     if name == "sfw" or not rows:
         most = [[x for x in r.rest if len({every[i].theme for i in table("sfw", man).at.get(same(x), ())}) > 2 and not _look(x)] for r in every]
-        return {"dress": {**_empty(), "terms": {**dict.fromkeys(DRESS, NEVER), DRESS[0]: ALWAYS}}, "details": _group(most, 2, 2), **{k: _empty() for k in ("clothes", "actions", "poses", "arms", "views", "faces")}}
+        return {"dress": {**_empty(), "terms": {**dict.fromkeys(DRESS, NEVER), DRESS[0]: ALWAYS}}, "details": _group(most, 2, 2), **{k: _empty() for k in ("actions", "poses", "arms", "views", "faces")}}
     mild, stand, least = table("sfw", man).at, [_sort(r.stance) for r in rows], 3 if len(rows) > 99 else 1
-    per = Counter(same(x) for r in rows for x in r.worn)
-    own = {x for x, n in per.items() if n >= least and n / len(rows) > 3 * len(mild.get(x, ())) / max(1, len(every))}
     ways = Counter(r.level for r in rows)
     mean = len(rows) / len(ways)
     return {"dress": {**_empty(), "terms": {**dict.fromkeys(DRESS, NEVER), **{k: ALWAYS if len(rows) >= 8 and n >= len(rows) * .95 else REGULARLY if n >= mean * 2.5 else RARELY if n <= mean * .4 else NORMAL for k, n in ways.items()}}},
             "details": _group([[x for x in (*r.role, *r.rest) if not _look(x) and (x in r.rest or same(x) not in mild)] for r in rows], least, 12),
-            "clothes": _group([[same(x) for x in r.worn if same(x) in own] for r in rows], least, 2),
             "actions": _group([[x for x in r.does if same(x) not in mild] for r in rows], least, 1), "poses": _group([x[0] for x in stand], least, 2),
             "arms": _group([x[1] for x in stand], least, 1), "views": _group([x[2] for x in stand], least, 1), "faces": _group([r.face for r in rows], least, 1)}
 
@@ -584,6 +582,18 @@ class Draw:
     def either(self, k):
         return self.pick(self.rating[k], cap("rating", k)) or self.pick(self.theme[k])
 
+    def few(self, out):
+        """Not more than two tags for how somebody stands and looks: the pose itself first, then one of the others."""
+        sure = {x for s in (self.theme, self.rating) for k in STANCE for x, v in s[k]["terms"].items() if v == ALWAYS}
+        rest = [(k, x) for k in STANCE for x in out[k] if x not in sure]
+        room = max(0, POSES - sum(x in sure for k in STANCE for x in out[k]))
+        first, others = rest[:1] if rest and rest[0][0] == "poses" else [], rest
+        others = others[len(first):]
+        self.r.shuffle(others)
+        keep = (first + others)[:room]
+        for k in STANCE:
+            out[k] = [x for x in out[k] if x in sure or (k, x) in keep]
+
     def dressed(self):
         """One of the ways to be dressed."""
         ways = {x: v for x, v in self.rating["dress"]["terms"].items() if v and x in DRESS}
@@ -603,32 +613,25 @@ class Draw:
         busy = any(invent.BUSY.match(x) for x in out["poses"])
         out["actions"] = [] if busy else self.either("actions")
         out["arms"] = [] if out["actions"] else self.either("arms")
+        self.few(out)
         details += self.pick(g["details"], CAPS["details"], want=lambda x: not bare(x))
         out["details"] = details
         out["props"], out["world"] = self.pick(t["props"], CAPS["props"]), self.pick(t["world"], CAPS["world"], want=lambda x: t["world"]["terms"][x] != ALWAYS)
         # ---- clothes
-        own = self.pick(g["clothes"], CAPS["clothes"])
-        mine = {invent._slot(x) for x in own}
         worn = []
         if level in DRESS[:2]:
             some = lambda k: t[k]["on"] and any(t[k]["terms"].values())
             whole = some("outfits") and (r.random() < self.likely(t["outfits"]) or not some("tops") and not some("bottoms"))
-            if "full" in mine or "under" in mine and level == DRESS[1]:
-                pass
-            elif whole and not mine & {"top", "bottom"}:
+            if whole:
                 worn = self.pick(t["outfits"], need=True)
             else:
-                need = [k for k, s in (("tops", "top"), ("bottoms", "bottom")) if s not in mine]
-                if level == DRESS[1] and len(need) == 2:
-                    need = [r.choice(need)]
+                need = [r.choice(("tops", "bottoms"))] if level == DRESS[1] else ["tops", "bottoms"]
                 worn = [x for k in need for x in self.pick(t[k], need=True)]
-        elif level == DRESS[2] and "under" not in mine:
-            worn = self.pick({**t["outfits"], "on": True}, need=True, want=lambda x: invent._slot(x) == "under")
-        if level not in DRESS[:2]:
-            own = [x for x in own if invent._slot(x) not in ("full", "top", "bottom", *(() if level == DRESS[2] else ("under",)))]
+        elif level == DRESS[2]:
+            worn = self.pick({**t["outfits"], "on": True}, need=True, want=lambda x: invent._slot(x) == "under") or [DRESS[2]]  # few themes have some of their own
         if level != DRESS[4]:
-            worn += ([] if "feet" in mine else self.pick(t["shoes"])) + self.pick(t["extras"], CAPS["extras"])
-        worn = [x for x in dict.fromkeys([*worn, *own])]
+            worn += self.pick(t["shoes"]) + self.pick(t["extras"], CAPS["extras"])
+        worn = list(dict.fromkeys(worn))
         # ---- colours: a few that go through the whole outfit
         dyes = self.pick(t["colours"], CAPS["colours"], need=True, keep=False)
         out["dress"], out["colours"] = [level], dyes

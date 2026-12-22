@@ -71,7 +71,7 @@ def write_json(path, value):
 def settings():
     s = {"library": os.path.join(HOME, "library"), "prompts": os.path.join(HOME, "prompts"), "wallpapers": os.path.join(HOME, "wallpapers"),
          "model_folders": [], "own_model": "", "negative": "", "loras": [],
-         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "tags": {"pose": 4, "actions": 1, "special": 3, "intimate": 2}, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
+         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "tags": {"pose": 2, "actions": 1, "special": 3, "intimate": 2}, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
     s.update(read_json(os.path.join(DATA, "settings.json"), {}))
     for k, own in (("library", os.path.join(HOME, "library")), ("prompts", os.path.join(HOME, "prompts"))):  # folder is gone: use the app's own
         if not os.path.isdir(s[k]):

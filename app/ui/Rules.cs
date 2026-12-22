@@ -86,43 +86,61 @@ partial class Studio
     void DrawBoard()
     {
         if (rGroup == "fixed" && rFind == "") { ruleBoard.Content = SharedPage(); return; }
-        var g = Group; bool dress = g.key == "dress"; var board = new ContentControl { Focusable = false }; int into = 2;
-        TextBox add = Box("", v => { }, dress ? "" : "Tags, separated by commas"); add.MinWidth = 260; AutomationProperties.SetName(add, "New words"); TagHelp.Attach(add);
-        void put() { var words = add.Text.Split(',', '\n').Select(x => x.Trim()).Where(x => x != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList(); if (words.Count == 0) return; add.Text = ""; Change(() => { foreach (var w in words) { string bare = Bare(w); g.terms.RemoveAll(t => Alike(t.text, bare)); g.terms.Insert(0, new RuleTerm { text = bare, level = into, force = Force(w) }); } }); add.Focus(); }
-        add.KeyDown += (s, e) => { if (e.Key == Key.Enter && !TagHelp.Open) { e.Handled = true; Run(put); } };
+        var g = Group; bool dress = g.key == "dress"; var board = new ContentControl { Focusable = false };
         var find = Box(rFind, v => { rFind = v.Trim(); board.Content = Columns(); }, "Find in all groups"); find.Width = 170; AutomationProperties.SetName(find, "Find a word"); find.LostKeyboardFocus += (s, e) => DrawRuleHead();
-        var level = Pick(Often.Select((x, i) => (i.ToString(), x)), "2", v => into = int.Parse(v), "How often the new words are used"); level.Width = 120;
         var off = Tick("Don't use this group", !g.on, v => { if (g.on == v) Change(() => g.on = !v, true); }, "Leaves the whole group out. The words stay here, for when you want them back"); off.VerticalAlignment = VerticalAlignment.Center;
         board.Content = Columns();
-        var how = Soft(dress ? "The column says how often each one is chosen." : "The column says how often a tag is used. Click a tag for more impact, right-click for less." + (OneOnly.Contains(g.key) ? " A picture has one of these at a time, so many tags together take turns." : ""));
-        var top = Col(8, Soft(g.tip), how, Bar(dress ? null : add, dress ? null : level, dress ? null : B("Add tags", put, "main", "Puts these tags into the group"), find, dress ? null : off));
+        var how = Soft(dress ? "The column says how often each one is chosen." : "The column says how often a tag is used. Click a tag for more impact, right-click for less. To add one, type it below the last tag of a column and press Enter." + (OneOnly.Contains(g.key) ? " A picture has one of these at a time, so many tags together take turns." : ""));
+        var top = Col(8, Soft(g.tip), how, Bar(find, dress ? null : off));
         top.Margin = new Thickness(0, 0, 0, 8); DockPanel.SetDock(top, Dock.Top); board.Opacity = g.on || rFind != "" ? 1 : .4; ruleBoard.Content = new DockPanel { Children = { top, board } };
     }
     static readonly string[] OneOnly = { "roles", "outfits", "tops", "bottoms", "shoes", "actions", "poses", "arms", "views", "faces" };
     static bool Alike(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    readonly StackPanel[] ruleChips = new StackPanel[5]; readonly TextBlock[] ruleCounts = new TextBlock[5]; readonly ScrollViewer[] ruleScroll = new ScrollViewer[5]; string ruleOn = "";
+    List<(RuleGroup g, RuleTerm t)> WordsAt(int level) => (rFind == "" ? new[] { Group } : rules.groups.ToArray()).SelectMany(g => g.terms.Where(t => t.level == level && t.text.IndexOf(rFind, StringComparison.OrdinalIgnoreCase) >= 0).Select(t => (g, t))).ToList();
+    /// New tags in the columns that are there: they stay scrolled to where they are
+    void FillColumns()
+    {
+        for (int i = 0; i < 5; i++) { var words = WordsAt(i); ruleCounts[i].Text = words.Count.ToString(); ruleChips[i].Children.Clear(); foreach (var (g, t) in words) ruleChips[i].Children.Add(Chip(g, t)); }
+    }
+    /// The space below the last tag of a column: what is typed there goes into that column
+    TextBox AddBox(int level)
+    {
+        var add = Box("", v => { }, "Add a tag"); add.Margin = new Thickness(6, 0, 6, 10); add.Padding = new Thickness(7, 3, 6, 3); add.FontSize = 14; add.Background = Brushes.Transparent; add.ToolTip = "Type a tag and press Enter. Several at once: put commas between them"; AutomationProperties.SetName(add, "New words " + Often[level]); TagHelp.Attach(add);
+        void put()
+        {
+            var words = add.Text.Split(',', '\n').Select(x => x.Trim()).Where(x => x != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList(); if (words.Count == 0) return; add.Text = ""; var g = Group;
+            Change(() => { foreach (var w in words) { string bare = Bare(w); g.terms.RemoveAll(t => Alike(t.text, bare)); g.terms.Add(new RuleTerm { text = bare, level = level, force = Force(w) }); } }); add.Focus(); add.BringIntoView();
+        }
+        add.KeyDown += (s, e) => { if (e.Key == Key.Enter && !TagHelp.Open) { e.Handled = true; Run(put); } };
+        return add;
+    }
     /// Five columns, from always to never. A word is dragged to another one, or moved with a click
     FrameworkElement Columns()
     {
-        var all = new Grid(); int col = 0;
+        var all = new Grid(); int col = 0; string on = $"{rKey}|{rGroup}|{rFind}"; var was = ruleScroll.Select(x => on == ruleOn && x != null ? x.VerticalOffset : 0).ToArray(); ruleOn = on; bool type = rFind == "" && Group.key != "dress";
         foreach (int i in new[] { 4, 3, 2, 1, 0 })
         {
-            int at = i; var words = (rFind == "" ? new[] { Group } : rules.groups.ToArray()).SelectMany(g => g.terms.Where(t => t.level == at && t.text.IndexOf(rFind, StringComparison.OrdinalIgnoreCase) >= 0).Select(t => (g, t))).ToList();
-            var chips = new StackPanel { Margin = new Thickness(6, 2, 2, 8) }; foreach (var (g, t) in words) chips.Children.Add(Chip(g, t));
-            var name = T(Often[i], i == 0 ? "soft" : "text", 13, true); var count = T(words.Count.ToString(), "soft", 12); DockPanel.SetDock(count, Dock.Right); var head = new DockPanel { Margin = new Thickness(10, 8, 10, 4), Children = { count, name }, ToolTip = OftenTip[i], Background = Brushes.Transparent }; DockPanel.SetDock(head, Dock.Top);
-            var box = new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Margin = new Thickness(col == 0 ? 0 : 4, 0, col == 4 ? 0 : 4, 0), AllowDrop = true, Child = new DockPanel { Children = { head, new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = chips } } } };
+            int at = i; var chips = ruleChips[i] = new StackPanel { Margin = new Thickness(6, 2, 2, type ? 0 : 8) }; var add = type ? AddBox(i) : null; var inside = new StackPanel { Children = { chips } }; if (add != null) inside.Children.Add(add);
+            var name = T(Often[i], i == 0 ? "soft" : "text", 13, true); var count = ruleCounts[i] = T("", "soft", 12); var scroll = ruleScroll[i] = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = inside }; DockPanel.SetDock(count, Dock.Right); var head = new DockPanel { Margin = new Thickness(10, 8, 10, 4), Children = { count, name }, ToolTip = OftenTip[i], Background = Brushes.Transparent }; DockPanel.SetDock(head, Dock.Top);
+            var box = new Border { Background = Brush("panel"), BorderBrush = Brush("line"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Margin = new Thickness(col == 0 ? 0 : 4, 0, col == 4 ? 0 : 4, 0), AllowDrop = true, Child = new DockPanel { Children = { head, scroll } } };
             AutomationProperties.SetName(box, "Column " + Often[i]);
             box.DragEnter += (s, e) => box.BorderBrush = Brush("lemon"); box.DragLeave += (s, e) => box.BorderBrush = Brush("line");
             box.Drop += (s, e) => { box.BorderBrush = Brush("line"); if (e.Data.GetData(typeof(RuleTerm)) is RuleTerm t) { e.Handled = true; Dispatcher.BeginInvoke(new Action(() => Run(() => MoveWord(t, at)))); } };
+            if (add != null) box.MouseLeftButtonUp += (s, e) => { if (!e.Handled && e.GetPosition(chips).Y > chips.ActualHeight) add.Focus(); };
+            if (was[i] > 0) scroll.ScrollToVerticalOffset(was[i]);
             all.ColumnDefinitions.Add(new ColumnDefinition()); Grid.SetColumn(box, col++); all.Children.Add(box);
         }
-        return all;
+        FillColumns(); return all;
     }
+    /// Always is every picture and Never is none, so only the columns between them have a percentage
+    static bool Counted(RuleTerm t) => t.level > 0 && t.level < 4;
     Button Chip(RuleGroup g, RuleTerm t)
     {
-        int n = 0; bool known = shown?.shares != null && shown.shares.TryGetValue(t.text, out n), weigh = g.key != "dress" && t.level > 0; var share = T(known && t.level > 0 ? n == 0 ? "<1%" : n + "%" : "", "soft", 11); share.VerticalAlignment = VerticalAlignment.Center; share.Margin = new Thickness(6, 0, 0, 0); share.Tag = t; DockPanel.SetDock(share, Dock.Right);
+        int n = 0; bool known = shown?.shares != null && shown.shares.TryGetValue(t.text, out n), weigh = g.key != "dress" && t.level > 0; var share = T(known && Counted(t) ? n == 0 ? "<1%" : n + "%" : "", "soft", 11); share.VerticalAlignment = VerticalAlignment.Center; share.Margin = new Thickness(6, 0, 0, 0); share.Tag = t; DockPanel.SetDock(share, Dock.Right);
         var more = new Button { Content = T("\u22ef", "soft", 15), Style = (Style)Application.Current.Resources["plain"], Padding = new Thickness(5, 0, 5, 2), Margin = new Thickness(4, 0, -4, 0), ToolTip = "Move this tag to another column, or remove it" }; AutomationProperties.SetName(more, "More for " + t.text); DockPanel.SetDock(more, Dock.Right);
-        var much = T(weigh ? t.force.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "", t.force == 1 ? "soft" : "lemon", 11); much.Width = 18; much.TextAlignment = TextAlignment.Center; if (t.force == 1) much.Opacity = .55; share.Width = 27; share.TextAlignment = TextAlignment.Right; much.VerticalAlignment = VerticalAlignment.Center; much.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(much, Dock.Right);
-        var text = T(t.text, t.level == 0 || weigh && t.force < 1 ? "soft" : "text", 14); var b = new Button { Style = (Style)Application.Current.Resources["card"], Content = new DockPanel { Children = { more, share, much, text } }, Padding = new Thickness(8, 3, 6, 3), Margin = new Thickness(0, 0, 4, 4), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brush("raise"), ToolTip = (rFind == "" ? "" : g.name + ". ") + (weigh ? "Click for more impact, right-click for less. 1.0 is normal. " : "") + "Drag it to another column to change how often it is used. The number with %: in how many of 100 pictures it comes up" }; AutomationProperties.SetName(b, "Word " + t.text);
+        var much = T(weigh ? t.force.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) : "", t.force == 1 ? "soft" : "lemon", 11); much.Width = 18; much.TextAlignment = TextAlignment.Center; if (t.force == 1) much.Opacity = .55; share.Width = 27; if (!Counted(t)) share.Visibility = Visibility.Collapsed; share.TextAlignment = TextAlignment.Right; much.VerticalAlignment = VerticalAlignment.Center; much.Margin = new Thickness(6, 0, 0, 0); DockPanel.SetDock(much, Dock.Right);
+        var text = T(t.text, t.level == 0 || weigh && t.force < 1 ? "soft" : "text", 14); var b = new Button { Style = (Style)Application.Current.Resources["card"], Content = new DockPanel { Children = { more, share, much, text } }, Padding = new Thickness(8, 3, 6, 3), Margin = new Thickness(0, 0, 4, 4), HorizontalContentAlignment = HorizontalAlignment.Stretch, Background = Brush("raise"), ToolTip = (rFind == "" ? "" : g.name + ". ") + (weigh ? "Click for more impact, right-click for less. 1.0 is normal. " : "") + "Drag it to another column to change how often it is used." + (Counted(t) ? " The number with %: in how many of 100 pictures it comes up" : "") }; AutomationProperties.SetName(b, "Word " + t.text);
         Point? from = null; b.PreviewMouseLeftButtonDown += (s, e) => from = e.GetPosition(null); b.PreviewMouseLeftButtonUp += (s, e) => from = null;
         b.PreviewMouseMove += (s, e) => { if (from is Point p && e.LeftButton == MouseButtonState.Pressed && (e.GetPosition(null) - p).Length > 6) { from = null; b.ReleaseMouseCapture(); b.Opacity = .5; DragDrop.DoDragDrop(b, new DataObject(typeof(RuleTerm), t), DragDropEffects.Move); b.Opacity = 1; } };
         b.KeyDown += (s, e) => { int to = e.Key == Key.Left ? t.level + 1 : e.Key == Key.Right ? t.level - 1 : -1; if (e.Key == Key.Delete && g.key != "dress") { e.Handled = true; Run(() => DropWord(g, t)); } else if (to >= 0 && to <= 4) { e.Handled = true; Run(() => MoveWord(t, to)); } };
@@ -139,7 +157,7 @@ partial class Studio
         }
         return b;
     }
-    void MoveWord(RuleTerm t, int level) { if (t.level != level) Change(() => t.level = level); }
+    void MoveWord(RuleTerm t, int level) { if (t.level != level) Change(() => { t.level = level; var g = rules.groups.First(x => x.terms.Contains(t)); g.terms.Remove(t); g.terms.Add(t); }); } // it becomes the last one of its new column
     void DropWord(RuleGroup g, RuleTerm t) => Change(() => g.terms.Remove(t));
     /// Every change is saved at once. Undo has the groups as they were
     void Change(Action what, bool whole = false)
@@ -148,7 +166,7 @@ partial class Studio
     }
     void Store(bool whole)
     {
-        rules.edited = true; DrawRuleHead(); if (whole || rFind == "") DrawBoard(); else if (ruleBoard.Content is DockPanel d && d.Children[1] is ContentControl c) c.Content = Columns(); string kind = rKind, name = rName, key = rKey; bool man = rMan;
+        rules.edited = true; DrawRuleHead(); if (whole) DrawBoard(); else FillColumns(); string kind = rKind, name = rName, key = rKey; bool man = rMan;
         var send = rules.groups.ToDictionary(g => g.key, g => (object)new { g.on, g.rare, terms = g.terms.GroupBy(t => t.text).ToDictionary(t => t.Key, t => t.First().level), force = g.terms.Where(t => t.force != 1).GroupBy(t => t.text).ToDictionary(t => t.Key, t => t.First().force) }); var last = ruleSaving;
         ruleSaving = after(); Run(() => ruleSaving);
         async Task after()
@@ -189,6 +207,6 @@ partial class Studio
     {
         if (rTheme == "" || rRating == "") return; int mine = ++shareTurn; var got = await Api.Get<RuleShares>($"/api/rules/shares?theme={Api.Enc(rTheme)}&rating={Api.Enc(rRating)}&man={(rMan ? 1 : 0)}");
         if (mine != shareTurn || View != "rules") return; shown = got;
-        foreach (var x in Under(ruleBoard).OfType<TextBlock>().Where(x => x.Tag is RuleTerm)) { var t = (RuleTerm)x.Tag; x.Text = t.level > 0 && got.shares.TryGetValue(t.text, out int n) ? n == 0 ? "<1%" : n + "%" : ""; }
+        foreach (var x in Under(ruleBoard).OfType<TextBlock>().Where(x => x.Tag is RuleTerm)) { var t = (RuleTerm)x.Tag; x.Text = Counted(t) && got.shares.TryGetValue(t.text, out int n) ? n == 0 ? "<1%" : n + "%" : ""; }
     }
 }

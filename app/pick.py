@@ -169,9 +169,9 @@ def groups(theme, rating, man):
     return got
 
 
-MOST = {"pose": 6, "actions": 3, "special": 6, "intimate": 6}  # tags from one press of the random button. Nobody can do more than three things at once
+MOST = {"pose": rules.POSES, "actions": 3, "special": 6, "intimate": 6}  # tags from one press of the random button. Nobody can do more than three things at once
 # which lists the tags of a piece come from, in this order, until there are enough
-ORDER = {"pose": ("poses", "faces", "views", "arms", "faces", "arms"), "actions": ("actions",) * 3, "special": ("props", "roles", "details", "props", "details", "props"), "intimate": ("details",) * 6}
+ORDER = {"pose": rules.STANCE, "actions": ("actions",) * 3, "special": ("props", "roles", "details", "props", "details", "props"), "intimate": ("details",) * 6}
 ONCE = ("poses", "views", "roles")  # a second one works against the first
 EYES = re.compile(r"\b(?:eyes?|eyebrows?|blush|wink|tears?|tongue|biting)\b", re.I)
 # What the body is like belongs to the look. A random tag does not add fins, a tail or a snake body to somebody
@@ -213,7 +213,7 @@ def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
         raise store.Problem("Choose a theme and a rating first.")
     d = rules.Draw(theme, rating, random.random() if seed is None else seed, bool(man))
     d.have += [rules.same(bare(x)) for x in words(others)]
-    old, busy = {rules.same(bare(x)) for x in words(now)}, any(sort(x) == "actions" for x in words(others))
+    old = {rules.same(bare(x)) for x in words(now)}
     good = lambda x: rules.same(bare(x)) != rules.same(theme) and (part != "special" or rules.worn_with(x, others)) and not store.YOUNG.search(x) and not wear.BARE.match(x) and not BODY.search(x) and sort(x, own) == part
     own, got_ = _own(theme, rating), []
 
@@ -235,17 +235,14 @@ def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
             more = {x: v for x, v in hers[k]["terms"].items() if v and not store.NOT_HIS.match(x)}
             d.theme = {**d.theme, k: {**d.theme[k], "terms": {**more, **d.theme[k]["terms"]}}}
     both = lambda k: (d.rating.get(k), d.theme.get(k))
-    if many:
-        many = max(1, min(MOST[part], int(many)))
-        for k in ORDER[part] * 2:  # the second time round for what another list did not have
+    if many or part == "pose":
+        many = max(1, min(MOST[part], int(many or MOST[part])))
+        order = ("poses", *d.r.sample(["faces", "views", "arms"], 3)) if part == "pose" else ORDER[part]  # the pose first, then one of the others
+        for k in order * 2:  # the second time round for what another list did not have
             most = 1 if k in ONCE else 2 if k == "details" and part == "special" else MOST[part]  # special attributes are mostly of the theme: what the rating shows is at most two of them
             if len(got_) < many and sum(g == k for g, _ in got_) < most:
                 one(*both(k), name=k)
         got = [x for _, x in got_][:many]
-    elif part == "pose":
-        got = one(*both("faces")) + one(*both("poses")) + one(*both("views"))
-        if not busy and d.r.random() < .5:
-            got += one(*both("arms"))
     elif part == "actions":
         got = one(*both("actions"))
     elif part == "intimate":

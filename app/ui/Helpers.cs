@@ -623,7 +623,7 @@ static class TagHelp
             row.MouseLeftButtonDown += (s, e) => { e.Handled = true; pick = k; Put(); };
             col.Children.Add(row);
         }
-        pop.Child = new Border { Background = U.Brush("raise"), BorderBrush = U.Brush("lemon"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Width = at.ActualWidth, Child = col };
+        pop.Child = new Border { Background = U.Brush("raise"), BorderBrush = U.Brush("lemon"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(4), Width = Math.Max(at.ActualWidth, 230), Child = col };
     }
     static void Put()
     {
