@@ -290,7 +290,7 @@ def mix(name, theme, rating, want="", text="", whole=False):
 
 
 # ---------------------------------------------------------------- intimate details
-# Picked at random when a character is made, and kept with them like the look. Their first picture is PG, so they are not in it:
+# Picked at random when a character is made, and kept with them like the look. A first picture in PG or PG13 does not have them:
 # they go into the pictures of the ratings above PG, each rating only the ones it has in its own lists.
 CLOSE = 1.2  # how strongly they count
 

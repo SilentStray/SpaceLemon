@@ -759,8 +759,8 @@ class Engine:
             for x in names if fresh else ():
                 self.not_taken(x)
             rates = [x for x in r.get("ratings") or [] if x in store.ratings()]
-            if fresh:  # the first picture of a new character is PG: it decides who they are
-                rates = ["sfw"] if "sfw" in store.ratings() else rates[:1]
+            if fresh and not rates:
+                rates = store.ratings()[:1]
             for x in names:
                 home = [] if fresh or not r.get("own_theme") else [mix.person(x)["theme"]]
                 want += [(x, t, g) for t in dict.fromkeys(home + [store.slug(t).lower() for t in r.get("themes") or []]) if t for g in rates]
@@ -782,7 +782,7 @@ class Engine:
                     scene = mix.outfit("", t, g, keep, mix.split(looks[x], x)[0])[1] if keep in ("random", "auto") else ""
                     todo.append((f"{store.slug(x)}_{store.slug(g)}_{t}", mix.join(mix.split(looks[x], x)[0], scene) if scene else looks[x], c, n))
                     if x not in close:
-                        close[x] = pick.born(t, bool(r.get("man")))
+                        close[x] = pick.born(t, bool(r.get("man")), next((k for k in rates if k in pick.INTIMATE), "+"))
                 else:
                     todo.append((store.slug(mix.label(x, t, g)), mix.mix(x, t, g, keep)["prompt"], c, n))
                 whose[todo[-1][0]] = x
@@ -799,7 +799,7 @@ class Engine:
             if r.get("look") not in (None, "-"):  # a new character: how she looks is up to the person. The rest is the outfit and the pose
                 self.not_taken(parts[0])
                 pick.check_look(r["look"])
-                close[" ".join(parts[0].split())] = ", ".join(pick.only_bodily(r.get("intimate"))) or pick.born(theme, bool(r.get("man")))  # nothing chosen: at random
+                close[" ".join(parts[0].split())] = ", ".join(pick.only_bodily(r.get("intimate"))) or pick.born(theme, bool(r.get("man")), rating)  # nothing chosen: at random
                 r["look"] = ", ".join([*(["adult man", "male focus"] if r.get("man") else ["adult woman"]), *(x for x in pick.words(r["look"]) if x.lower() not in pick.WHO)])
                 r["look"] = pick.toned(r["look"], texts[0])
                 texts[0] = mix.join(r["look"], texts[0])

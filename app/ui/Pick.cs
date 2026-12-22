@@ -246,10 +246,10 @@ partial class Studio
         }
         Run(show); return Col(6, TagField("clothes", "Clothing", mine, () => { changed(); Run(show); }, of, "The theme decides"), says);
     }
-    /// What the body of the character is like, for R and 18+ only. It is saved with them. A new character ("+") starts in PG, so theirs is kept for later
+    /// What the body of the character is like, for R and 18+ only. It is saved with them. For a new character in PG or PG13 ("+") it is kept for later
     FrameworkElement IntimateField(List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, bool fresh)
     {
-        Func<(string theme, string rating, bool man)> at = fresh ? () => { var (t, _, m) = of(); return (t, "+", m); } : of; var f = new ContentControl { Focusable = false }; string drawn = null;
+        Func<(string theme, string rating, bool man)> at = fresh ? () => { var (t, r, m) = of(); return (t, Intimate(r) ? r : "+", m); } : of; var f = new ContentControl { Focusable = false }; string drawn = null;
         async Task roll()
         {
             if (have.Count > 0 && string.Join(", ", have) != drawn && !Dialog.Sure("Replace the intimate details?", "Replace")) return;

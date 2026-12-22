@@ -359,10 +359,10 @@ def only_bodily(text):
     return list(dict.fromkeys(x for x in words(text) if bodily(x) and not store.YOUNG.search(x)))
 
 
-def born(theme, man):
-    """Intimate details for a new character, at random. They are saved with the character and go into pictures above PG."""
+def born(theme, man, rating="+"):
+    """Intimate details for a new character, at random. They are saved with the character and go into R and 18+. rating: what the first picture has."""
     try:
-        return ", ".join(dict.fromkeys(bare(x) for x in draw("intimate", theme, "+", man, many=store.settings()["tags"].get("intimate") or 2)))
+        return ", ".join(dict.fromkeys(bare(x) for x in draw("intimate", theme, rating if rating in INTIMATE else "+", man, many=store.settings()["tags"].get("intimate") or 2)))
     except store.Problem:  # no words for it, or no ratings above PG
         return ""
 

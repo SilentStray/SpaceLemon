@@ -1637,6 +1637,11 @@ class Pieces(unittest.TestCase):
     def test_new_characters_get_details_at_random(self):
         with mock.patch.object(pick, "draw", lambda *a, **k: ["(small navel:1.3)", "freckled skin"]):
             self.assertEqual(pick.born("fantasy", False), "small navel, freckled skin")
+        seen = []
+        with mock.patch.object(pick, "draw", lambda part, theme, rating, man, **k: seen.append(rating) or []):  # the rating of the first picture decides, when it is R or 18+
+            for x in ("sfw", "nsfw", "nsfw+", "nsfw++"):
+                pick.born("fantasy", False, x)
+        self.assertEqual(seen, ["+", "+", "nsfw+", "nsfw++"])
         with mock.patch.object(store, "ratings", lambda: ["sfw", "nsfw"]):  # without R and 18+ there are none
             self.assertEqual(pick.born("fantasy", False), "")
 
