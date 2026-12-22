@@ -116,6 +116,24 @@ class Content(unittest.TestCase):
         self.assertFalse(mask[235, 455])
         self.assertFalse(mask[900:].any())
 
+    def test_white_in_loops_at_the_outline_goes_too(self):
+        im = Image.new("RGBA", (900, 2000))
+        d = ImageDraw.Draw(im)
+        line = (110, 35, 10, 255)
+        d.rectangle((300, 850, 600, 1900), fill=(40, 120, 130, 255))
+        d.ellipse((200, 100, 700, 900), fill=(235, 130, 40, 255), outline=line, width=6)
+        d.ellipse((330, 380, 570, 700), fill=(240, 200, 180, 255))
+        d.ellipse((370, 470, 420, 500), fill="white", outline=(30, 15, 10, 255), width=5)  # an eye
+        d.ellipse((165, 480, 225, 600), fill=(170, 80, 20, 255), outline=line, width=3)  # a thin strand in shadow
+        d.ellipse((177, 492, 213, 588), fill="white", outline=line, width=3)
+        d.ellipse((675, 480, 730, 595), fill=(170, 80, 20, 255), outline=line, width=3)
+        d.ellipse((687, 492, 723, 588), fill=(250, 243, 222, 255), outline=line, width=3)  # the page, drawn a little darker
+        mask = gaps.find(im, (200, 130, 700, 630))
+        self.assertTrue(mask[540, 195])
+        self.assertTrue(mask[540, 705])
+        self.assertFalse(mask[485, 395])
+        self.assertFalse(mask[900:].any())
+
     def test_hand_drawn_timing_keeps_the_length_and_holds_still_moments(self):
         with tempfile.TemporaryDirectory() as t:
             for part, first in (("part_1", 0), ("part_2", 16)):

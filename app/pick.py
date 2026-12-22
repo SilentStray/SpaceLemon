@@ -380,7 +380,9 @@ def together(share, man, now=""):
     """Random tags for the look of several new characters. same: three things they have in common.
     spread: a few hair colours, eye colours and builds, to share out. Something else than now, if there is."""
     old, many, got = {bare(x).lower() for x in words(now)}, share == "spread", {}
-    for i in range(80):
+    for i in range(400):
+        if many and all(len(got.get(g, [])) >= n for g, n in SHARED):
+            break
         look_ = [x for x in words(store.choose(store.LOOK_MAN if man else store.LOOK)) if bare(x).lower() not in WHO and x != "mature female"]  # every woman gets that one
         if not many:
             got = random.sample(list({_group(x): x for x in look_}.values()), 3)
@@ -389,7 +391,7 @@ def together(share, man, now=""):
             continue
         for x in look_:
             row, most = got.setdefault(_group(x), []), dict(SHARED).get(_group(x), 0)
-            if len(row) < most and x not in row and (i > 40 or x.lower() not in old):
+            if len(row) < most and x not in row and (i > 300 or x.lower() not in old):
                 row.append(x)
     return [x for g, _ in SHARED for x in got.get(g, [])]
 
