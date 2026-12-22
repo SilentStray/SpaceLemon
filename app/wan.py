@@ -6,13 +6,13 @@ import re
 
 MOST = 170  # words. The makers of AniSora: the model works better with long, detailed prompts
 END = ("This is a 2D anime scene with clean line art and smooth, lively animation. The camera does not move. The background is one plain flat colour and stays the same, "
-       "and the whole figure stays in view from head to toe.")
-NEAR = ("This is a 2D anime scene with clean line art. The camera does not move. A close-up of the face, sharply drawn, with clear and detailed eyes. The background is one plain flat colour and stays the same.")
+       "and the whole figure stays in view from head to toe. Only this one character is in the scene, and nothing new appears.")
+NEAR = ("This is a 2D anime scene with clean line art. The camera does not move. A close-up of the face, sharply drawn, with clear and detailed eyes. The background is one plain flat colour and stays the same. Nothing new appears.")
 
 
 def scores(text):
-    """AniSora learned with these words; they come last. The motion score goes from 2 (calm) to 4 (wild)."""
-    much = 4.0 if re.search(r"\b(danc|jump|run(s|ning)?\b|twirl|spin|fight|lung|bounc|kick|punch|skat|juggl)", text, re.I) else 2.5 if re.search(r"\b(sleep|breathes gently|stands still)", text, re.I) else 3.0
+    """AniSora learned with these words; they come last. The motion score goes from 2 (calm) to 4 (wild). Above 3 things begin to appear that are not in the picture."""
+    much = 3.0 if re.search(r"\b(danc|jump|run(s|ning)?\b|twirl|spin|fight|lung|bounc|kick|punch|skat|juggl)", text, re.I) else 2.5 if re.search(r"\b(sleep|breathes gently|stands still)", text, re.I) else 3.0
     return f"aesthetic score: 5.5. motion score: {much}. There is no text in the video."
 
 

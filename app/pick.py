@@ -11,7 +11,42 @@ import store
 import wear
 
 bare = mix.bare  # a tag without its influence
-PARTS = ("look", "clothes", "pose", "actions", "special")
+PARTS = ("look", "clothes", "pose", "actions", "special", "intimate")
+INTIMATE = ("nsfw+", "nsfw++")
+# Intimate details are about the body itself. What the clothes do, what shows through them or how something moves stays under special.
+# Words that say what a part of the body is like: its size, shape, colour, hair or skin. Not what happens to it.
+DESCRIBE = ("tiny|small|little|medium|large|big|huge|gigantic|enormous|long|short|thick|thin|wide|narrow|broad|full|plump|chubby|round|perky|pointy|saggy|sagging|"
+            "flat|heavy|petite|curvy|slim|slender|toned|muscular|soft|firm|smooth|puffy|inverted|pink|dark|light|pale|brown|black|red|tan|tanned|freckled|"
+            "hairy|excessive|bushy|trimmed|shaved|sparse|dense|natural|neat|messy|blonde|ginger|grey|gray|white")
+BODILY = re.compile(r"^(?:(?:very |slightly )?(?:" + DESCRIBE + r")[ -])+(?P<part>breasts?|nipples?|areolae?|pubic hair|pubes|navel|belly|stomach|hips?|thighs?|butt|ass|buttocks|crotch|groin|pussy|vulva|labia|clitoris|"
+                    r"penis|testicles|anus|skin|tan ?lines?|birthmarks?|moles?|freckles|abs|waist|body hair|armpit hair|armpits?)$", re.I)  # with a word that describes it: a part on its own says nothing
+STATE = re.compile(r"\b(?:out|slip|peek|through|visible|exposed|lift(?:ed|ing)?|pull(?:ed|ing)?|aside|unbuttoned|unzipped|open|covered|bouncing|jiggle|bursting|grab\w*|squeez\w*|touch\w*|holding|press\w*|cleavage|outline)\b", re.I)
+
+
+SAME_PART = {"ass": "butt", "buttocks": "butt", "pubes": "pubic hair", "stomach": "belly", "tanlines": "tan lines", "tan line": "tan lines", "areolae": "areola"}
+
+
+def body_part(x):
+    """Which part of the body an intimate detail is about, so that one part is not described twice."""
+    m = BODILY.match(bare(x))
+    if not m:
+        return ""
+    p = m["part"].lower()
+    p = SAME_PART.get(p, p)
+    return SAME_PART.get(p, p if p.endswith(("ss", "is", "abs")) or p in ("tan lines", "body hair", "pubic hair", "armpit hair") else p.rstrip("s"))
+
+
+def _anywhere(x):
+    return bodily(x)
+
+
+rules.KEEP_ANYWHERE = lambda x: _anywhere(x)
+
+
+def bodily(x):
+    """Is this tag a detail of the body, for the intimate details?"""
+    x = bare(x)
+    return bool(BODILY.match(x)) and not STATE.search(x) and not wear.is_wear(x)  # ratings with a piece of their own for what the rating shows of the body: R and 18+
 WHO = ("adult woman", "adult man", "male focus")  # the app puts these in by itself
 HAIR = re.compile(r"(?:^bald$|\b(?:aqua|black|blonde|blue|brown|green|gr[ea]y|orange|pink|purple|red|white|silver|multicolored|two-tone|gradient|streaked|split-color)\b.*\bhair$)", re.I)
 EYES = re.compile(r"(?:\beyes$|^heterochromia$)", re.I)
@@ -85,16 +120,27 @@ def _own(theme, rating):
             for man in (False, True):
                 for k, g in rules.rules(kind, name, man).items():
                     if k in FROM:
-                        out.update({rules.same(x): FROM[k] for x in g["terms"]})
+                        out.update({rules.same(x): "intimate" if k == "details" and kind == "rating" and name in INTIMATE and bodily(x) else FROM[k] for x in g["terms"]})
+    return out
+
+
+def always(theme, rating):
+    """The words that the theme and rating put into every picture (the Always column in Prompts). They need no box in Create."""
+    out = set()
+    for kind, name in (("theme", theme), ("rating", rating)):
+        if name and name in (store.themes() if kind == "theme" else store.ratings()):
+            for man in (False, True):
+                out |= {rules.same(bare(x)) for g in rules.rules(kind, name, man).values() for x, v in g["terms"].items() if v == rules.ALWAYS}
     return out
 
 
 def cut(text, theme="", rating="", garment="", name=""):
     """A whole prompt in pieces. garment: the words of a saved outfit, which belong to the clothes whatever they say."""
-    own, worn, out = _own(theme, rating), {x.lower() for x in words(garment)}, {k: [] for k in PARTS}
+    own, worn, out = _own(theme, rating), {x.lower() for x in words(garment)}, {k: [] for k in (*PARTS, "always")}
+    sure = always(theme, rating)
     for x in words(text):
         if x.lower() not in ("{name}", name.lower()) and bare(x).lower() not in WHO:
-            k = "clothes" if x.lower() in worn else sort(x, own)
+            k = "clothes" if x.lower() in worn else "always" if rules.same(bare(x)) in sure else sort(x, own)
             if x not in out[k]:
                 out[k].append(x)
     return out
@@ -103,28 +149,44 @@ def cut(text, theme="", rating="", garment="", name=""):
 def groups(theme, rating, man):
     """The lists to choose from, for each piece."""
     got = {"look": [{"key": k, "name": n, "one": one, "tags": t.split("|")} for k, n, one, *both in LOOKS if (t := both[bool(man)])]}
-    sets = [(name, rules.rules(kind, x, man)) for kind, x, name in (("theme", theme, "theme"), ("rating", rating, "rating")) if x]
+    later = rating == "+"  # a new character: the intimate details of R and 18+, kept for later
+    sets = [(name, rules.rules(kind, x, man) if kind == "theme" else rules.fitting(theme, x, man)) for kind, x, name in (("theme", theme, "theme"), *((("rating", r, "rating") for r in INTIMATE if r in store.ratings()) if later else [("rating", rating, "rating")])) if x]
     def some(key):
         rows = [(v, x) for _, s in sets for x, v in s.get(key, {"terms": {}})["terms"].items() if v > 0]
         return list(dict.fromkeys(x for _, x in sorted(rows, key=lambda r: -r[0])))
     got["pose"] = [{"key": k, "name": n, "one": k != "poses", "tags": list(dict.fromkeys([*some(k), *t.split("|")]))} for k, n, t in POSES]
     plain = lambda rows: [{"key": "", "name": n, "one": False, "tags": t.split("|")} for _, n, t in rows]
-    fits = lambda key, name: [{"key": key, "name": name, "one": False, "tags": some(key)}] if some(key) else []
+    def fits(key, name, keep=lambda x: True):
+        tags = [x for x in some(key) if keep(x)]
+        return [{"key": key, "name": name, "one": False, "tags": tags}] if tags else []
     got["actions"] = fits("actions", "Fits the theme and rating") + plain(ACTIONS)
-    got["special"] = fits("roles", "Role in this theme") + fits("props", "Details of this theme") + fits("details", "What this rating shows") + plain(SPECIAL)
+    close = rating in INTIMATE or later  # what the rating shows has a piece of its own
+    got["special"] = fits("roles", "Role in this theme") + fits("props", "Details of this theme") + fits("details", "What this rating shows", lambda x: not (close and bodily(x))) + plain(SPECIAL)
+    got["intimate"] = fits("details", "Body details of this rating", bodily) if close else []
     for rows in got.values():
         for g in rows:
             g["tags"] = [x for x in g["tags"] if not store.YOUNG.search(x)]
     return got
 
 
-MOST = {"pose": 6, "actions": 3, "special": 6}  # tags from one press of the random button. Nobody can do more than three things at once
+MOST = {"pose": 6, "actions": 3, "special": 6, "intimate": 6}  # tags from one press of the random button. Nobody can do more than three things at once
 # which lists the tags of a piece come from, in this order, until there are enough
-ORDER = {"pose": ("poses", "faces", "views", "arms", "faces", "arms"), "actions": ("actions",) * 3, "special": ("details", "props", "roles", "details", "props", "details")}
+ORDER = {"pose": ("poses", "faces", "views", "arms", "faces", "arms"), "actions": ("actions",) * 3, "special": ("props", "roles", "details", "props", "details", "props"), "intimate": ("details",) * 6}
 ONCE = ("poses", "views", "roles")  # a second one works against the first
 EYES = re.compile(r"\b(?:eyes?|eyebrows?|blush|wink|tears?|tongue|biting)\b", re.I)
+# What the body is like belongs to the look. A random tag does not add fins, a tail or a snake body to somebody
+# who was made without them: only a tag the person chose does.
+BODY = re.compile(r"\b(?:fins?|wings?|tails?|horns?|halo|scales|tentacles?|feathers|fur|paws?|hooves|claws|gills|extra (?:arms|eyes)|one eye|third eye|"
+                  r"cyclops|gorgon|medusa|harpy|phoenix|sphinx|titan|giant(?:ess)?|centaur|lamia|naga|mermaid|merfolk|slime girl|kitsune|fox|wolf|cat|dragon(?:ess)?|"
+                  r"animal ears|\w+ ears|beastkin \w+|monster girl|snake hair|multiple arms)\b", re.I)
 BOTH_ARMS = re.compile(r"\b(?:arms|hands|hugging|clasped|stretching|waving|salute)\b", re.I)
 SPARE = "wind|sparkle|light particles|petals|falling petals|bubble|heart|musical note|sunlight|backlighting"  # goes with every theme
+
+
+def _within(a, b):
+    """nun and traditional nun: one says what the other says"""
+    a, b = (f" {rules.same(bare(x))} " for x in (a, b))
+    return a in b or b in a
 
 
 def _beside(k, x, got):
@@ -141,14 +203,18 @@ def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
     """Tags for one piece at random, from the words of this theme and rating in the Prompts tab: what is used
     often comes up often, what is never used does not. They fit the other tags of the prompt, and differ from now.
     many: how many there should be; there can be fewer when the lists are short."""
-    if part not in ("pose", "actions", "special"):
+    if part not in ("pose", "actions", "special", "intimate"):
         raise store.Problem("There is nothing to draw at random here.")
+    if rating == "+":  # a new character: the intimate details of R and 18+, kept for later
+        rating = random.choice([r for r in INTIMATE if r in store.ratings()] or ["-"])
+    if part == "intimate" and rating not in INTIMATE:
+        raise store.Problem("Intimate details are only for R and 18+.")
     if theme not in store.themes() or rating not in store.ratings():
         raise store.Problem("Choose a theme and a rating first.")
     d = rules.Draw(theme, rating, random.random() if seed is None else seed, bool(man))
     d.have += [rules.same(bare(x)) for x in words(others)]
     old, busy = {rules.same(bare(x)) for x in words(now)}, any(sort(x) == "actions" for x in words(others))
-    good = lambda x: not store.YOUNG.search(x) and not wear.BARE.match(x) and sort(x, own) == part
+    good = lambda x: rules.same(bare(x)) != rules.same(theme) and (part != "special" or rules.worn_with(x, others)) and not store.YOUNG.search(x) and not wear.BARE.match(x) and not BODY.search(x) and sort(x, own) == part
     own, got_ = _own(theme, rating), []
 
     def one(*groups, most=1, name=""):
@@ -157,7 +223,7 @@ def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
         if len(groups) > 1 and d.r.random() >= d.likely(groups[0]):
             groups.reverse()
         for g in groups:
-            new = lambda x: good(x) and x not in [y for _, y in got_] and (not many or _beside(name, x, got_))
+            new = lambda x: good(x) and x not in [y for _, y in got_] and (not many or _beside(name, x, got_)) and not (body_part(x) and body_part(x) in {body_part(y) for _, y in got_}) and not any(_within(x, y) for _, y in got_)
             for want in (lambda x: new(x) and rules.same(x) not in old, new):  # something else than now, if there is
                 if got := d.pick(g, most, need=True, want=want):
                     got_.extend((name, x) for x in got)
@@ -172,18 +238,18 @@ def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
     if many:
         many = max(1, min(MOST[part], int(many)))
         for k in ORDER[part] * 2:  # the second time round for what another list did not have
-            most = 1 if k in ONCE else 2 if k == "details" and rating == "sfw" else MOST[part]  # details of PG: mostly about how tight or open the clothes are
+            most = 1 if k in ONCE else 2 if k == "details" and part == "special" else MOST[part]  # special attributes are mostly of the theme: what the rating shows is at most two of them
             if len(got_) < many and sum(g == k for g, _ in got_) < most:
                 one(*both(k), name=k)
         got = [x for _, x in got_][:many]
-        if part == "special" and len(got) < many:
-            got += d.r.sample([x for x in SPARE.split("|") if x not in got and rules.same(x) not in d.no], many - len(got))
     elif part == "pose":
         got = one(*both("faces")) + one(*both("poses")) + one(*both("views"))
         if not busy and d.r.random() < .5:
             got += one(*both("arms"))
     elif part == "actions":
         got = one(*both("actions"))
+    elif part == "intimate":
+        got = one(d.rating.get("details"), most=2)
     else:  # something of the rating and something of the theme
         got = one(d.rating.get("details"), most=2) + one(*d.r.sample([d.theme["props"], d.theme["roles"]], 2))
     if not got:
@@ -199,7 +265,7 @@ def _sorted():
 def find(part, q, limit=40):
     """Booru tags for one piece, the most used first. Special takes everything that is not a look: that is what it is for."""
     of = _sorted()
-    return [x for x in store.tags(q, 10 ** 6) if (k := of.get(x["tag"])) and (k == part or part == "special" and k != "look")][:limit]
+    return [x for x in store.tags(q, 10 ** 6) if (k := of.get(x["tag"])) and (k == part or part in ("special", "intimate") and k != "look")][:limit]
 
 
 # ---------------------------------------------------------------- how a saved character looks does not change any more

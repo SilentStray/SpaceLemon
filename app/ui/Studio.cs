@@ -385,7 +385,7 @@ partial class Studio : Window
     /// A job made for a sheet belongs to that sheet, unless its sticker was taken off it
     bool OnSheet(Job j) => !string.IsNullOrEmpty(j.sheet) && Sheets.Any(s => s.id == j.sheet && s.slots.Any(x => x?.sticker != null && x.sticker == j.old));
     public Button Look(string url, string name, double height = 270, string film = null) { var pic = Pics.Show(url, 800, height, name); if (film != null) Film.Play(pic, film + "&h=800"); var b = B(pic, () => Whole(url, name, film), "card", "Show the whole picture"); AutomationProperties.SetName(b, name); return b; }
-    public static string Stage(Job j) => j.held ? "Waiting for the first picture, to copy its clothes" : j.status == "waiting" ? Me.Paused ? "Paused" : "Waiting its turn" : j.kind == "anim" ? $"{j.stage}, {Math.Floor(Part(j))}% of all" : j.stage + (j.part > 0 && j.part < 1 ? $" {Math.Round(j.part.Value * 100)}%" : "");
+    public static string Stage(Job j) => j.held ? "Waiting for the first picture, to copy its clothes" : j.status == "waiting" && j.stage == "Looking at the picture" ? j.stage : j.status == "waiting" ? Me.Paused ? "Paused" : "Waiting its turn" : j.kind == "anim" ? $"{j.stage}, {Math.Floor(Part(j))}% of all" : j.stage + (j.part > 0 && j.part < 1 ? $" {Math.Round(j.part.Value * 100)}%" : "");
     static double Part(Job j)
     {
         double p = j.part ?? 0; if (j.status == "waiting") return 0; if (j.kind == "anim") return j.step != null && j.step.Length > 1 ? Math.Min(99, 100 * (j.step[0] + p * j.step[1])) : 1;
@@ -422,53 +422,53 @@ partial class Studio : Window
     async Task<PromptInfo> PromptOf(string f) { if (!prompts.TryGetValue(f, out var p)) prompts[f] = p = await Api.Get<PromptInfo>("/api/prompt?f=" + Api.Enc(f)); return p; }
 
     // ------------------------------------------------------------ animations
-    bool aWrite = true; string aName = "auto", aRate = "drawn", aSeconds = "3", aQuality = "high"; bool aLoop, aOpen;
+    string aRating = "", aRate = "drawn", aSeconds = "3", aQuality = "quick", aMove = "random"; bool aLoop, aOpen, aMouth = true;
     public async Task AnimateThem(List<string> files)
     {
         var items = files.Select(Item).Where(x => x != null).ToList(); if (items.Count == 0) return; if (items.Count > 20) throw new Problem("Choose at most 20 pictures to animate in one go.");
         await LoadFiles(); if (!this.files.parts.First(p => p.id == "video").here) { var v = this.files.parts.First(p => p.id == "video"); if (Dialog.Sure($"Animations are optional. They need AniSora V3.2, {GB(v.Left)} of model files that are not here yet. The setup screen shows where they come from, and asks before it downloads anything.", "Open setup")) { wants.Add("video"); Go("setup"); } return; }
-        var all = await Api.Get<AnimList>("/api/animations"); var rates = items.Select(x => x.rating ?? "").Distinct().ToList(); List<AnimRow> fits() => all.items.Where(x => x.ratings.Count == 0 || rates.All(r => x.ratings.Contains(r.ToLowerInvariant()))).ToList();
-        if (aName != "auto" && fits().All(x => x.name != aName)) aName = "auto"; bool one = items.Count == 1, other = false; const string each = "Every picture gets its own movement, written from the picture itself.";
-        async Task<string> written(string how, string words) => (await Api.Post<AnimRow>("/api/animations/write", new { items[0].f, text = words, auto = how, loop = aLoop, seconds = aSeconds })).prompt;
-        string text = aName == "auto" ? one ? await written("own", "") : each : fits().First(x => x.name == aName).prompt, seed = "", wrote = null, basis = text; int turn = 0; var adds = rates.Where(r => r != "").ToDictionary(r => r, r => all.adds.TryGetValue(r, out var t) ? t : "");
-        new Dialog(items.Count == 1 ? "Animate " + items[0].name : $"Animate {items.Count} pictures", d =>
+        var all = await Api.Get<AnimList>("/api/animations"); var rates = items.Select(x => x.rating ?? "").Distinct().ToList(); bool one = items.Count == 1;
+        string text = "", seed = ""; var adds = new Dictionary<string, string>(all.adds); if (!adds.ContainsKey(aRating)) aRating = "";
+        List<string> ratingsNow() => aRating != "" ? new List<string> { aRating } : rates; // the movements must fit every picture
+        List<AnimRow> fits() => all.items.Where(x => x.ratings == null || x.ratings.Count == 0 || ratingsNow().All(r => x.ratings.Contains(r))).ToList();
+        new Dialog(one ? "Animate " + items[0].name : $"Animate {items.Count} pictures", d =>
         {
-            var what = Area(text, 6, v => text = v, "For example: She waves and smiles."); var saw = Soft(" "); saw.MinHeight = 34; var slot = new ContentControl { Focusable = false }; Expander more = null, words = null; what.IsEnabled = one || aName != "auto"; what.VerticalAlignment = VerticalAlignment.Top;
-            // the words of the person, completed with who is in the picture and what moves along
-            async Task write()
+            var what = Area(text, 4, v => text = v, "For example: She waves and smiles."); AutomationProperties.SetName(what, "What happens"); var cost = Soft(" "); Expander more = null;
+            var ownBox = Field("What happens", what, "One short, simple sentence works best. Every line is a movement of its own, up to four. They play one after another"); var moveSlot = new ContentControl { Focusable = false };
+            void moves()
             {
-                int me = ++turn; wrote = null; if (!aWrite) { saw.Text = " "; return; }
-                if (!one) { saw.Text = "The looks of each character are added when its animation starts."; return; }
-                var r = await written("", text); if (me != turn) return;
-                what.Text = r; wrote = text; saw.Text = "Added at the end: the line for the rating, anime style and a fixed camera.";
+                if (aMove != "random" && aMove != "own" && fits().All(x => x.name != aMove)) aMove = "random";
+                moveSlot.Content = Field("Movement", Pick(new[] { ("random", "Surprise me: one that fits the rating") }.Concat(fits().Select(x => (x.name, x.name))).Concat(new[] { ("own", "Write my own") }), aMove, v => { aMove = v; var p = fits().FirstOrDefault(x => x.name == v); if (p != null) what.Text = p.prompt; else if (v == "own" && fits().Any(x => x.prompt == what.Text)) what.Text = ""; ownBox.Visibility = v == "random" ? Visibility.Collapsed : Visibility.Visible; told(); }, "Movement"), one ? "A ready-made movement for this rating, or your own" : "The same movement for every picture. Surprise me picks one for each picture");
+                ownBox.Visibility = aMove == "random" ? Visibility.Collapsed : Visibility.Visible;
             }
-            async Task auto() { int me = ++turn; wrote = null; var r = one ? await written(other ? "other" : "own", "") : each; if (me != turn) return; what.Text = basis = r; what.IsEnabled = one; saw.Text = one ? "Written from the picture's own prompt. You can change every word." : " "; }
-            Button improve = B("Improve", () => { aWrite = true; return write(); }, "", "Completes your text the way AniSora likes it: who is in the picture, what they wear and how hair and clothes move along"); improve.IsEnabled = one;
-            Button dice = B("Another", () => { other = true; if (aName != "auto") { aName = "auto"; lists(); } return auto(); }, "", "Another movement that suits the picture. For other ratings than PG, the expression and pose of somebody else from the prompts of this theme and rating");
-            void lists() => slot.Content = Field("Animation", Pick(new[] { ("auto", one ? "Suggested for " + (rates[0] == "" ? "this picture" : Rated(rates[0])) : "Suggested for the rating of each picture") }.Concat(fits().Select(x => (x.name, x.name))).Concat(new[] { ("", "Write my own") }), aName, v => { aName = v; if (v == "auto") { other = false; Run(auto); return; } what.IsEnabled = true; what.Text = fits().FirstOrDefault(x => x.name == v)?.prompt ?? ""; if (v != "") Run(write); else { if (words != null) { bool was = unfolded.Contains("anim"); words.IsExpanded = true; if (!was) unfolded.Remove("anim"); } turn++; wrote = null; saw.Text = " "; } }), "Suggested: written from the picture: looks, clothes, what the character holds, pose and prompt. Below it are ready-made movements. Change the words, or write your own");
-            more = new Expander { Header = "Advanced: rating, timing, loop, seed", IsExpanded = aOpen, Content = Col(10,
-                Bar(B("Save as preset", async () => { var made = AskPreset(rates); if (made == null) return; aName = (await Api.Post<Named>("/api/animations", new { made.Value.name, text, made.Value.ratings })).name; all = await Api.Get<AnimList>("/api/animations"); lists(); }, "plain", "Adds this text to the list, for every rating or only the ones you tick")),
-                adds.Keys.ToList().Select(r => Field($"Added for {Rated(r)}", Area(adds[r], 2, v => adds[r] = v), "The rating is part of the prompt. This text goes into every animation of a picture with this rating, and your changes are kept. The clothes come from the prompt of the picture")),
-                Row(Field("Seed (empty: random)", Box(seed, v => seed = v)), Field("Timing", Pick(new[] { ("drawn", "Hand-drawn anime"), ("few", "Limited anime, older series"), ("12", "Even, 12 a second"), ("8", "Even, 8 a second") }, aRate, v => aRate = v), "Hand-drawn: a drawing stays longer where little happens and they follow quickly in fast movement, as animators do it. Limited uses fewer drawings. Even looks smoother")),
-                Tick("Loop: end where it started", aLoop, v => aLoop = v, "The last drawing leads back to the first, so it plays without a jump")) };
-            more.Expanded += (s, e) => aOpen = true; more.Collapsed += (s, e) => aOpen = false; lists(); if (aName != "" && aName != "auto") d.Loaded += (s, e) => Run(write);
-            var cost = Soft(" "); void told() { int m = Math.Max(1, Math.Min(4, (text ?? "").Split('\n').Count(x => x.Trim() != ""))); double s = double.TryParse(aSeconds.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Max(1, Math.Min(5, v)) : 3; cost.Text = $"{(m == 1 ? "One movement" : m + " movements one after another")}, {m * s:0.#} seconds long. On an RTX 5070 Ti this takes about {Math.Max(1, Math.Ceiling(m * s * (aQuality == "quick" ? .6 : aQuality == "high" ? 1.6 : 2.1))):0} minutes{(one ? "" : " for each picture")}. Check it in Create, then save it. The picture itself stays as it is."; }
-            what.TextChanged += (s, e) => told(); told();
-            words = Fold("anim", "What happens", "Plain sentences work best. Say what moves: She turns her head and smiles. Every line is a movement of its own, up to four. They play one after another, and each begins and ends as in the picture", aName == "", what, saw, Bar(dice, improve), Tick("Complete my text with the character's looks", aWrite, v => { aWrite = v; if (aName != "" && aName != "auto") Run(() => { what.Text = fits().FirstOrDefault(x => x.name == aName)?.prompt ?? text; return write(); }); }, "Adds who is in the picture, what they wear and what moves along. AniSora works better with such long prompts. Switch it off to use your text as it is"));
-            return Col(14, slot, words, Row(Field("Quality", Pick(new[] { ("quick", "Quick, to try it first"), ("high", "High"), ("best", "Best, the slowest") }, aQuality, v => { aQuality = v; told(); }), "Quick: small drawings. If you like the movement, you can have it drawn again in High or Best with one click. High: larger drawings, and the face is drawn again up close, so eyes and mouth stay clear. Best: the largest drawings and the sharpest face"), Field("Seconds (1 to 5)", Box(aSeconds, v => { aSeconds = v; told(); }), "For each movement. Longer takes more time to make")), more, cost, Bar(Fit(B(Ready ? "Animate" : "Engine is starting", async () =>
+            var added = new ContentControl(); void addedFor() => added.Content = Col(10, ratingsNow().Where(adds.ContainsKey).Select(r => Field($"Added for {Rated(r)}", Area(adds[r], 2, v => adds[r] = v), "This text goes into every animation with this rating, and your changes are kept")));
+            var level = Pick(new[] { ("", one && rates[0] != "" ? $"Like the picture ({Rated(rates[0])})" : "Like the picture") }.Concat(Ratings.Where(adds.ContainsKey).Select(r => (r, Rated(r)))), aRating, v => { if (v == aRating) return; aRating = v; addedFor(); moves(); }, "Rating of the animation");
+            more = new Expander { Header = "Advanced: quality, seconds, loop and more", IsExpanded = aOpen, Content = Col(10,
+                Row(Field("Quality", Pick(new[] { ("quick", "Quick, to try it first"), ("high", "High"), ("best", "Best, the slowest") }, aQuality, v => { aQuality = v; told(); }), "Quick: small drawings. If you like the movement, you can have it drawn again in High or Best with one click. High: larger drawings, and the face is drawn again up close. Best: the largest drawings and the sharpest face"), Field("Seconds (1 to 5)", Box(aSeconds, v => { aSeconds = v; told(); }), "For each movement. Longer takes more time to make")),
+                Tick("Loop: end where it started", aLoop, v => aLoop = v, "The last drawing leads back to the first, so it plays without a jump"),
+                Tick("Keep the mouth still", aMouth, v => aMouth = v, "AniSora likes to let characters talk. This asks for lips that hardly move. Switch it off for talking, singing or laughing"),
+                added,
+                Row(Field("Seed (empty: random)", Box(seed, v => seed = v)), Field("Timing", Pick(new[] { ("drawn", "Hand-drawn anime"), ("few", "Limited anime, older series"), ("12", "Even, 12 a second"), ("8", "Even, 8 a second") }, aRate, v => aRate = v), "Hand-drawn: a drawing stays longer where little happens, as animators do it. Limited uses fewer drawings. Even looks smoother")),
+                Bar(B("Save as preset", async () => { if (text.Trim() == "") throw new Problem("Choose a movement or write one first."); var made = AskPreset(ratingsNow().Where(r => r != "").ToList()); if (made == null) return; var r = await Api.Post<Named>("/api/animations", new { made.Value.name, text, ratings = made.Value.ratings }); all = await Api.Get<AnimList>("/api/animations"); aMove = made.Value.name; moves(); Toast("Saved. It is in the list from now on."); }, "", "Adds this movement to the list, for the ratings you tick")),
+                cost) };
+            more.Expanded += (s, e) => aOpen = true; more.Collapsed += (s, e) => aOpen = false;
+            void told() { int m = aMove == "random" ? 1 : Math.Max(1, Math.Min(4, (text ?? "").Split('\n').Count(x => x.Trim() != ""))); double s = double.TryParse(aSeconds.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? Math.Max(1, Math.Min(5, v)) : 3; cost.Text = $"{(m == 1 ? "One movement" : m + " movements one after another")}, {m * s:0.#} seconds long. On an RTX 5070 Ti this takes about {Math.Max(1, Math.Ceiling(m * s * (aQuality == "quick" ? .6 : aQuality == "high" ? 1.6 : 2.1))):0} minutes{(one ? "" : " for each picture")}. Check it in Create, then save it."; }
+            what.TextChanged += (s, e) => { var p = fits().FirstOrDefault(x => x.name == aMove); if (p != null && what.Text != p.prompt) { aMove = "own"; moves(); } told(); };
+            moves(); addedFor(); told(); { var p = fits().FirstOrDefault(x => x.name == aMove); if (p != null) what.Text = p.prompt; }
+            return Col(14, Field("Rating of the animation", level, "Decides which movements fit and what is added to the prompt. The picture keeps its own rating"), moveSlot, ownBox, more, Bar(Fit(B(Ready ? "Animate" : "Engine is starting", async () =>
             {
                 if (seed.Trim() != "" && !seed.Trim().All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var r = await Api.Post<Started>("/api/animate", new { files = items.Select(x => x.f).ToList(), text, auto = aName == "auto" && (!one || wrote == null && !other && text == basis) ? other ? "other" : "own" : "", improve = aWrite && wrote == null, adds, seconds = Read(aSeconds, "Seconds", 1, 5), rate = aRate, loop = aLoop, quality = aQuality, seed = seed.Trim() });
+                if (aMove != "random" && text.Trim() == "") throw new Problem("Write what happens, or choose a movement.");
+                var r = await Api.Post<Started>("/api/animate", new { files = items.Select(x => x.f).ToList(), text = aMove == "random" ? "" : text, auto = aMove == "random" ? "random" : "", mouth = aMouth, adds, seconds = Read(aSeconds, "Seconds", 1, 5), rate = aRate, loop = aLoop, quality = aQuality, rating = aRating, seed = seed.Trim() });
                 d.Close(); picked.Clear(); await Poll(); Render(); Toast($"{Many(r.jobs.Count, "animation")} on the way.", "Show", () => { Go("create"); return Task.CompletedTask; });
             }, "main", null, Ready), "Engine is starting"), B("Cancel", () => d.Close())));
         }, 520).ShowDialog();
     }
-    /// The name of a new animation, and the ratings it is for
     (string name, List<string> ratings)? AskPreset(List<string> now)
     {
-        string name = ""; var on = new HashSet<string>(Ratings); (string, List<string>)? got = null;
-        new Dialog("Save as preset", d => { var ok = B("Save", () => { if (name.Trim() == "") throw new Problem("Give it a name first."); if (on.Count == 0) throw new Problem("Tick at least one rating."); got = (name.Trim(), Ratings.Where(on.Contains).ToList()); d.Close(); }, "main", "Adds it to the list of animations"); ok.IsDefault = true;
-            return Col(14, Field("Name", Box("", v => name = v, "For example: Bow", 60)), Col(6, Soft("Offer it for pictures with these ratings"), Col(4, Ratings.Select(r => Tick(Rated(r), true, v => { if (v) on.Add(r); else on.Remove(r); })))), Bar(ok, B("Cancel", () => d.Close()))); }, 440).ShowDialog();
+        string name = ""; var on = new HashSet<string>(now.Count > 0 ? now : Ratings); (string, List<string>)? got = null;
+        new Dialog("Save as preset", d => { var ok = B("Save", () => { if (name.Trim() == "") throw new Problem("Give it a name first."); if (on.Count == 0) throw new Problem("Tick at least one rating."); got = (name.Trim(), Ratings.Where(on.Contains).ToList()); d.Close(); }, "main", "Adds it to the list");
+            return Col(14, Field("Name", Box("", v => name = v, "For example: Bow", 60)), Col(6, Soft("Offer it for pictures with these ratings"), Col(4, Ratings.Select(r => Tick(Rated(r), on.Contains(r), v => { if (v) on.Add(r); else on.Remove(r); })))), Bar(ok, B("Cancel", () => d.Close()))); }, 440).ShowDialog();
         return got;
     }
     Button Better(Job j, string quality, string name)
@@ -546,7 +546,7 @@ partial class Studio : Window
     FrameworkElement BackField(params string[] themes)
     {
         bool many = mLabel == "group"; if (many && (Shot == "upper" || Shot == "face")) Shot = "full"; var fit = many ? Scenes.Where(x => x.themes.Intersect(themes).Any()).ToList() : ScenesOf(Scenes, themes); if (Back != "auto" && Back != "own" && !fit.Any(x => x.name == Back)) Back = "auto"; // another theme was chosen since
-        var own = Field("Background in words", Area(BackText, 2, v => BackText = v, "For example: city, night, neon lights, rain"), "Short words separated by commas. {rain|snow} picks one at random"); void show() => own.Visibility = Back == "own" ? Visibility.Visible : Visibility.Collapsed;
+        var own = Field("Background in words", TagArea(BackText, 2, v => BackText = v, "For example: city, night, neon lights, rain"), "Short words separated by commas. {rain|snow} picks one at random"); void show() => own.Visibility = Back == "own" ? Visibility.Visible : Visibility.Collapsed;
         var pick = Pick(new[] { ("auto", "Fits the theme") }.Concat(fit.Select(x => (x.name, x.name))).Concat(new[] { ("own", "Write my own") }), Back, v => { Back = v; show(); }, "Background"); show();
         return Col(10, Field("Background", pick, "Fits the theme: the app picks one for every picture. The list has the backgrounds that belong to the theme. It is the file backgrounds.txt in the prompts folder, and you can add your own lines."), own,
             Row(Field("Light and weather", Pick(Lights, Light, v => Light = v, "Light and weather")), Field(many ? "Characters" : "Character", Pick(many ? Shots.Where(x => x.Item1 != "upper" && x.Item1 != "face") : Shots, Shot, v => Shot = v, "How much of the character"), "How much of the picture the character takes")));
@@ -576,7 +576,7 @@ partial class Studio : Window
     /// The negative prompt is the same for everything. Here words can be added, or others used, for this picture only
     FrameworkElement NegativeField(string how, string own, Action<string, string> changed)
     {
-        var words = Area(own, 3, v => { own = v; changed(how, own); }, "For example: hat, glasses"); AutomationProperties.SetName(words, "Negative prompt for this picture"); words.Visibility = how == "" ? Visibility.Collapsed : Visibility.Visible;
+        var words = TagArea(own, 3, v => { own = v; changed(how, own); }, "For example: hat, glasses"); AutomationProperties.SetName(words, "Negative prompt for this picture"); words.Visibility = how == "" ? Visibility.Collapsed : Visibility.Visible;
         var pick = Pick(new[] { ("", "Standard"), ("add", "Standard, and these words"), ("replace", "Only these words") }, how, v => { how = v; changed(how, own); words.Visibility = v == "" ? Visibility.Collapsed : Visibility.Visible; if (v != "") words.Focus(); }, "Negative prompt");
         return Col(6, Line("Negative", pick, "What should not be in the picture. Standard is the one negative prompt for everything; you edit it in Advanced. Add words to it, or use only your own. Your choice is saved with the picture."), words);
     }
@@ -607,6 +607,7 @@ partial class Studio : Window
     /// The prompt form. old = an existing sticker; otherwise label() and theme of a new one
     FrameworkElement PromptForm(string key, PromptInfo p, string button, string old, string sheet, string theme, string rating, Func<string> label, bool fresh, string faceName = null, string faceImg = null, MixInfo worn = null, object[] extra = null)
     {
+        if (fresh) rating = "sfw"; // the first picture of a new character is PG: the theme decides the rest
         bool isOld = old != null; string text = p.prompt ?? "", at = theme ?? (isOld ? old.Split('/')[0] : "");
         if (!forms.TryGetValue(key, out var v)) forms[key] = v = new Form { common = p.common ?? "", how = p.negative_how ?? "", own = p.negative_own ?? "", rating = rating ?? "", pose = p.pose };
         if (v.cut == null || !v.touched && v.first != text) // nothing was chosen yet, and the clothes are known now
@@ -615,6 +616,7 @@ partial class Studio : Window
             if (!isOld && mOutfit == "auto") { v.cut.actions.Clear(); v.cut.special.Clear(); } // these are up to the person: a theme or rating only suggests the outfit and the pose
             if (!isOld && mOutfit == "auto") foreach (var x in mMine) { var l = v.cut.Of(x.Key); l.Clear(); l.AddRange(x.Value); }
         }
+        if (!fresh) v.cut.intimate.Clear(); // they belong to the character: the app adds them above PG
         if (!isOld) formCut = v.cut;
         Button make = null; TextBlock missing = Soft(""); if (fresh) missing.MinHeight = 36; (string, string, bool) of() => (at, rating ?? "", fresh ? mMan : IsMan(text));
         string lacks() // what is still needed before a new character can be drawn
@@ -637,12 +639,13 @@ partial class Studio : Window
         var all = Col(10, p.source == "none" ? Note("The prompt of this picture is not known. Choose tags to make a new version.") : null, wears,
             isOld ? null : ReferenceField(), k == 0 ? null : H3("3. Choose a background"), k == 0 ? null : BackField(theme), isOld ? null : H3($"{3 + k}. How they look"), fresh ? LookBox(() => hint()) : isOld ? Field("Look", TagField("look", "Look", v.cut.look, () => { }, of, "Not known", true)) : TagField("look", "Look", v.cut.look, () => { }, of, "Not known", true),
             Soft(fresh ? "Once you save a picture of this character, this can't be changed any more. That keeps them the same person." : held ? "How a saved character looks stays the same in every picture." : "This is how the character was made. For another look, make a new character."),
-            two ? Soft("With two characters, what they do together takes the place of the pose and the actions.") : null, Pieces(v.cut, touched, of, isOld ? 0 : 4 + k, two), isOld ? null : H3($"{7 + k - (two ? 2 : 0)}. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld || gWear != "" ? null : ClothesField(worn, true), 
+            fresh ? Pieces(v.cut, touched, of, 4 + k, false, true) : null,
+            two ? Soft("With two characters, what they do together takes the place of the pose and the actions.") : null, Pieces(v.cut, touched, of, isOld ? 0 : 4 + k + (fresh ? 1 : 0), two), isOld ? null : H3($"{6 + k - (two ? 2 : 0) + (fresh ? 1 : 0)}. Options"), Line("Pictures", many, "How many to make in one go. Each one is different."), isOld ? null : FaceField(faceName ?? "", faceImg), isOld || gWear != "" ? null : ClothesField(worn, true), 
             isOld || k == 1 ? null : CropField(), isOld ? null : shape, isOld ? null : stand, isOld ? null : NegativeField(v.how, v.own, (h, o) => { v.how = h; v.own = o; }), isOld ? null : more,
             missing, Bar(make = Fit(B(Ready ? button : "Engine is starting", async () =>
             {
                 string s = v.seed.Trim(); string no = lacks(); if (no != "") throw new Problem(no); if (s != "" && !s.All(char.IsDigit)) throw new Problem("The seed is a whole number, or empty for a random one.");
-                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, prompt = v.cut.Text(), v.common, look = fresh ? mLook : "-", negative_how = v.how, negative_own = v.own, garment = isOld ? "" : gWear, dressed = true, reference = isOld ? null : gRef, seed = s, v.mode, v.pose, shape = Shape, scene = isOld ? had : k == 1 ? SceneText() : "", light = isOld ? p.light ?? "" : Light, shot = isOld ? p.shot ?? "full" : Shot, crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), style = isOld ? null : mStyle, duo = isOld ? null : k == 1 && mDuo != null ? (object)mDuo : "", count = (int)Read(v.count, "How many", 1, 20) });
+                var made = await Api.Post<Started>("/api/generate", new { old = old ?? "", sheet, theme, label = label?.Invoke(), man = fresh && mMan, rating, prompt = v.cut.Text(!fresh), intimate = fresh ? string.Join(", ", v.cut.intimate) : "", v.common, look = fresh ? mLook : "-", negative_how = v.how, negative_own = v.own, garment = isOld ? "" : gWear, dressed = true, reference = isOld ? null : gRef, seed = s, v.mode, v.pose, shape = Shape, scene = isOld ? had : k == 1 ? SceneText() : "", light = isOld ? p.light ?? "" : Light, shot = isOld ? p.shot ?? "full" : Shot, crop = Crop, face = FaceLevel, clothes = SameClothes, amount = Read(v.amount, "How much to change", .1, 1), style = isOld ? null : mStyle, duo = isOld ? null : k == 1 && mDuo != null ? (object)mDuo : "", count = (int)Read(v.count, "How many", 1, 20) });
                 if (!isOld && ForSheet() != null) foreach (var id in made.jobs) placed[id] = mPlace.Value;
                 await Poll(); if (isOld) Render();
             }, "main", null, Ready), button, "Engine is starting"), B("Reset", () => { if (!Dialog.Sure("Put the tags and options back? What you changed here is lost.", "Reset")) return; if (fresh) mLook = ""; if (!isOld) mMine.Clear(); forms.Remove(key); Render(); }, "plain", "Puts the tags and options back")), isOld ? more : null); hint(); return all;

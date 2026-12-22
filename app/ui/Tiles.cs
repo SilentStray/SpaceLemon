@@ -34,7 +34,7 @@ partial class Studio
     /// Other tags or words for something that is drawn again, in a window of its own
     void ChangeTags(Job j)
     {
-        bool text = j.kind == "wear" || j.whole; object inside = text ? Field(j.whole ? "The background in words" : "The outfit in words", Area(redo.TryGetValue(j.id, out var t) ? t : j.prompt, 5, v => redo[j.id] = v)) : (object)DraftPieces(j);
+        bool text = j.kind == "wear" || j.whole; object inside = text ? Field(j.whole ? "The background in words" : "The outfit in words", TagArea(redo.TryGetValue(j.id, out var t) ? t : j.prompt, 5, v => redo[j.id] = v)) : (object)DraftPieces(j);
         new Dialog("Change " + j.title, d => Col(14, inside, Bar(B("Regenerate", async () => { await Redraw(j); d.Close(); await Poll(); Render(); }, "main", "Draws it again with these tags"), B("Reset", () => { redo.Remove(j.id); d.Close(); }, "", "Puts the tags back as they were"), B(T("Done"), () => d.Close(), "", "Keeps the changes for the next time you press Regenerate"))), 620).ShowDialog();
     }
     /// A box for tags, always three lines high. More than that scrolls inside it

@@ -71,7 +71,7 @@ def write_json(path, value):
 def settings():
     s = {"library": os.path.join(HOME, "library"), "prompts": os.path.join(HOME, "prompts"), "wallpapers": os.path.join(HOME, "wallpapers"),
          "model_folders": [], "own_model": "", "negative": "", "loras": [],
-         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "tags": {"pose": 4, "actions": 1, "special": 3}, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
+         "review": True, "preview": True, "crop": False, "face": "normal", "clothes": True, "play": True, "notify": True, "updates": True, "tags": {"pose": 4, "actions": 1, "special": 3, "intimate": 2}, "backup": "", "backup_at": 0, "template": TEMPLATE, "template_man": TEMPLATE_MAN, "theme_template": THEME_TEMPLATE}
     s.update(read_json(os.path.join(DATA, "settings.json"), {}))
     for k, own in (("library", os.path.join(HOME, "library")), ("prompts", os.path.join(HOME, "prompts"))):  # folder is gone: use the app's own
         if not os.path.isdir(s[k]):
@@ -417,7 +417,34 @@ def _shared(path, stamp):
     return b"spacelemon" in top and (b'"group": [' in top or b'"duo": {' in top)
 
 
+_lib = {}  # the last reading of the library: reading it means looking into thousands of folders
+LIB_FRESH = 5.0  # seconds; what the app itself changes is read again at once (library_changed)
+
+
+_lib_turn = [0]
+
+
+def library_changed():
+    with lock:
+        _lib.clear()
+        _lib_turn[0] += 1
+
+
 def library():
+    """Every picture of the open library. The same reading serves for a few seconds; a copy, so changes to it stay with the caller."""
+    key, now = (settings()["library"], tuple(known())), time.monotonic()
+    with lock:
+        if _lib.get("key") == key and now - _lib["at"] < LIB_FRESH:
+            return [dict(x) for x in _lib["items"]]
+        turn = _lib_turn[0]
+    items = _read_library()
+    with lock:
+        if turn == _lib_turn[0]:  # nothing changed while it was read
+            _lib.update(key=key, at=now, items=items)
+    return [dict(x) for x in items]
+
+
+def _read_library():
     root, items, names, pat = settings()["library"], [], known(), _file_pattern(tuple(known()))
     for theme in sorted(os.listdir(root), key=str.lower):
         top = os.path.join(root, theme)
@@ -478,6 +505,7 @@ def rating_of(rel):
 
 def add_to_library(src, stem, theme, rating, meta):
     """Copies a finished picture in as the next number. Never overwrites."""
+    library_changed()
     name = stem.split(f"_{slug(rating)}_")[0]
     if rating not in RATINGS and rating not in settings().get("ratings", []):  # remembered, for when its prompts folder goes
         save_settings(ratings=[*settings().get("ratings", []), rating])
@@ -491,6 +519,7 @@ def add_to_library(src, stem, theme, rating, meta):
         p = os.path.join(d, f"{stem}_{n:05}_.png")
         with Image.open(src) as im, open(p, "xb") as out:
             im.save(out, "PNG", pnginfo=info, dpi=im.info.get("dpi", (300, 300)), compress_level=6)
+    library_changed()
     return f"{theme}/{name}/{rating}/{os.path.basename(p)}"
 
 
@@ -513,6 +542,7 @@ def _with_note(raw, meta):
 
 def set_rating(rel, rating):
     """Gives a picture another rating: it moves to that folder, and its name follows. Its prompt goes along. Returns the new place."""
+    library_changed()
     if rating not in ratings():
         raise Problem("Choose one of the rating folders.")
     src, was = sticker_path(rel), rating_of(rel)
@@ -566,6 +596,7 @@ def set_rating(rel, rating):
                 os.rmdir(x)
         new = f"{theme}/{name}/{rating}/{os.path.basename(p)}"
         moved(rel, new)
+    library_changed()
     return new
 
 
@@ -602,6 +633,7 @@ def remove(rel):
 
 
 def restore(kept, rel):
+    library_changed()
     src, dst = inside(own("removed"), kept), inside(settings()["library"], rel)
     if os.path.exists(dst) or not os.path.exists(src):
         raise Problem("It could not be put back.")
@@ -610,6 +642,7 @@ def restore(kept, rel):
     a, b = (os.path.splitext(x)[0] + ".webp" for x in (src, dst))
     if src.lower().endswith(".png") and os.path.isfile(a) and not os.path.exists(b):
         shutil.move(a, b)
+    library_changed()
 
 
 # ---------------------------------------------------------------- themes and prompts. The lists themselves: mix.py

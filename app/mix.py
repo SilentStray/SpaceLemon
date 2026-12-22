@@ -277,6 +277,55 @@ def mix(name, theme, rating, want="", text="", whole=False):
     return out
 
 
+# ---------------------------------------------------------------- intimate details
+# Chosen when a character is made, and kept with them like the look. Their first picture is PG, so they are not in it:
+# they go into the pictures of the ratings above PG, each rating only the ones it has in its own lists.
+def _intimate_file():
+    return os.path.join(store.settings()["prompts"], "intimate.json")
+
+
+def intimate(name):
+    all_ = store.read_json(_intimate_file(), {})
+    return tags(next((v for k, v in all_.items() if store._plain(k) == store._plain(name)), ""))
+
+
+def keep_intimate(name, text):
+    got = [x for x in tags(store.booru(str(text or "")).replace("|", " ")) if not store.YOUNG.search(x)]
+    with lock:
+        all_ = store.read_json(_intimate_file(), {})
+        all_.pop(name, None)
+        if got:
+            all_[name] = ", ".join(got)
+        store.write_json(_intimate_file(), all_)
+
+
+def with_intimate(text, name, rating):
+    """A prompt with the intimate details of this character that fit the rating, those it does not have yet at the end."""
+    have = {rules.same(bare(x)) for x in tags(text)}
+    more = [x for x in intimate_for(name, rating, store.man(text)) if rules.same(bare(x)) not in have]
+    return ", ".join(x for x in (text.strip().strip(","), *more) if x)
+
+
+def rename_intimate(old, new):
+    with lock:
+        all_ = store.read_json(_intimate_file(), {})
+        hit = next((k for k in all_ if store._plain(k) == store._plain(old)), None)
+        if hit is not None:
+            all_[new] = all_.pop(hit)
+            store.write_json(_intimate_file(), all_)
+
+
+def intimate_for(name, rating, man=False):
+    """The saved intimate details of a character that fit this rating. A tag no rating has in its lists is only for the highest one."""
+    mine = intimate(name)
+    if not mine or rating == "sfw" or rating not in store.ratings():
+        return []
+    words_of = lambda r: {rules.same(x) for g in rules.rules("rating", r, man).values() for x, v in g["terms"].items() if v}
+    here, known = words_of(rating), set().union(*(words_of(r) for r in store.ratings()))
+    top = store.ratings()[-1] == rating
+    return [x for x in mine if rules.same(bare(x)) in here or top and rules.same(bare(x)) not in known]
+
+
 # ---------------------------------------------------------------- writing
 def _add(folder, theme, line, head, rating="", man=False):
     d = os.path.join(store.settings()["prompts"], folder)
@@ -302,7 +351,7 @@ def write(p, text):
     _looked = -9.0
 
 
-def learn(name, theme, rating, prompt, job="", own=""):
+def learn(name, theme, rating, prompt, job="", own="", close=""):
     """A new character that was kept goes into the lists, so she can be mixed with other themes and ratings. own: the look the person chose; otherwise it comes from the prompt."""
     clean = lambda x: re.sub(r"[|,\r\n]+", " ", x or "").strip()
     name, job = clean(name), clean(job)
@@ -316,6 +365,8 @@ def learn(name, theme, rating, prompt, job="", own=""):
         _add("characters", theme, f"{name}{', ' + job if job else ''} | {look}", "--- CHARACTERS ---", man=store.man(look))
         if scene:
             _add(rating, theme, f"{name} | {scene}", "--- OUTFITS ---", rating, store.man(look))
+    if close:
+        keep_intimate(name, close)
     return True
 
 

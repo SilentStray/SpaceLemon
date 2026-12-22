@@ -271,6 +271,75 @@ def _file(path, stamp):
 _made = {}
 
 
+THEME_TAGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme_tags.json")
+NOT_SPECIAL = re.compile(r"^(?:adult (?:woman|man)|1girl|1boy|solo|male focus)$", re.I)
+KEEP_ANYWHERE = lambda x: False  # pick.py: body details belong to the character, not to a theme
+
+
+@lru_cache(maxsize=1)
+def _theme_tags(stamp):
+    import json
+    with open(THEME_TAGS, encoding="utf-8") as f:
+        return {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+
+
+def theme_tags(theme):
+    """Roles and special attributes that belong to a theme, from theme_tags.json: {roles: [...], props: [...]}"""
+    try:
+        return _theme_tags(os.path.getmtime(THEME_TAGS)).get(theme, {})
+    except (OSError, ValueError):
+        return {}
+
+
+def _tidy_theme(name, out, man):
+    """Roles and special attributes of a theme: only what belongs to it. Words of a rating, of the look,
+    the name of a theme and the like go; the theme's own roles and attributes are added where they are missing."""
+    names = {same(t) for t in store.themes()} | {same(x) for x, v in out["world"]["terms"].items() if v == ALWAYS}
+    mild = _everywhere(man)
+    for k in ("roles", "props"):
+        g = out[k]
+        keep = {x: v for x, v in g["terms"].items() if not (v and (same(x) in names or same(x) in mild or NOT_SPECIAL.match(x) or wear.BARE.match(x) or _look(x)))}
+        have = {same(x) for x in keep}
+        keep.update({x: NORMAL for x in theme_tags(name).get(k, []) if same(x) not in have and same(x) not in names and not (man and store.NOT_HIS.match(x))})
+        out[k] = {**g, "on": g["on"] or not os.path.isfile(_path("theme", name, man)), "terms": keep}  # switched off in the editor stays off
+    return out
+
+
+def _everywhere(man):
+    """Words that are used in many themes: they belong to a rating, not to a theme"""
+    d = mix.data()
+    if _made.get("of") is not d:
+        _made.clear()
+        _made["of"] = d
+    k = ("everywhere", bool(man))
+    if k not in _made:
+        every = table("sfw", man).rows
+        _made[k] = {w for w, at in table("sfw", man).at.items() if len({every[i].theme for i in at}) > 2}
+    return _made[k]
+
+
+def used_in(theme, man=False):
+    """Every word used in the prompts of this theme, in any rating. Empty for a theme without prompts."""
+    d = mix.data()
+    if _made.get("of") is not d:
+        _made.clear()
+        _made["of"] = d
+    k = ("used", theme, bool(man))
+    if k not in _made:
+        _made[k] = {same(x) for r in store.ratings() for row in table(r, man).rows if row.theme == theme for x in (*row.role, *row.rest, *row.worn, *row.does)}
+    return _made[k]
+
+
+def fitting(theme, rating, man=False):
+    """The rules of a rating, with only those details that are used in prompts of this theme. A theme without prompts keeps them all."""
+    g = rules("rating", rating, man)
+    used = used_in(theme, man) if theme in store.themes() else set()
+    if not used:
+        return g
+    d = g["details"]
+    return {**g, "details": {**d, "terms": {x: v for x, v in d["terms"].items() if same(x) in used or KEEP_ANYWHERE(x)}}}
+
+
 def rules(kind, name, man=False):
     """{group: {on, rare, terms: {word: frequency}, force: {word: impact}}}. Not to be changed by the one who asks."""
     p = _path(kind, name, man)
@@ -290,6 +359,7 @@ def rules(kind, name, man=False):
         own = dict(map(_heavy, mix.tags(mix.data().themes.get(name, ""))))
         out["world"] = {**out["world"], "terms": {**{x: v for x, v in out["world"]["terms"].items() if v != ALWAYS}, **dict.fromkeys(own, ALWAYS)},
                         "force": {**{x: v for x, v in out["world"]["force"].items() if x not in own}, **{x: v for x, v in own.items() if v != 1}}}
+        out = _tidy_theme(name, out, man)
     return out
 
 
@@ -462,7 +532,7 @@ def fit(scene, theme, rating, man):
 
 class Draw:
     def __init__(self, theme, rating, seed, man):
-        self.r, self.theme, self.rating = random.Random(f"{theme}|{rating}|{seed}"), rules("theme", theme, man), rules("rating", rating, man)
+        self.r, self.theme, self.rating = random.Random(f"{theme}|{rating}|{seed}"), rules("theme", theme, man), fitting(theme, rating, man)
         self.table, self.have = table(rating if table(rating, man).rows else "sfw", man), []
         self.no = {same(x) for s in (self.theme, self.rating) for k, g in s.items() if k != "dress" for x, v in g["terms"].items() if v == NEVER}
 
@@ -562,11 +632,23 @@ class Draw:
         # ---- colours: a few that go through the whole outfit
         dyes = self.pick(t["colours"], CAPS["colours"], need=True, keep=False)
         out["dress"], out["colours"] = [level], dyes
-        out["clothes"] = [f"{r.choice(dyes)} {x}" if dyes and wear.PLAIN.match(x) and not wear.TONE.search(x) else x for x in worn]
+        out["clothes"] = [f"{r.choice(dyes)} {x}" if dyes and not x.lower().startswith("no ") and wear.PLAIN.match(x) and not wear.TONE.search(x) else x for x in worn]
+        on = " ".join(out["clothes"])
+        shod = any(invent._slot(x) == "feet" for x in out["clothes"])
+        out["details"] = [x for x in out["details"] if worn_with(x, on) and not (shod and same(x) == "barefoot")]  # no bikini pull without a bikini
         return out
 
 
-ORDER = ("roles", "faces", "actions", "poses", "arms", "views", "props", "details", "clothes", "world")
+# Who they are, what they wear, then the expression, what they do and how they stand, and last the view:
+# the order of Danbooru-trained models such as Illustrious (subject, appearance, clothes, pose, composition)
+ORDER = ("world", "roles", "clothes", "props", "details", "faces", "actions", "poses", "arms", "views")
+
+GARMENT = re.compile(r"\b(bikini|leotard|sweater|shirt|skirt|dress|pants|panties|bra|kimono|swimsuit|jacket|coat|shorts|apron|stockings|pantyhose|thighhighs|hoodie|robe|towel|uniform|leggings|jeans|blouse|corset|bodysuit|tank top|crop top)s?\b", re.I)
+
+
+def worn_with(x, clothes):
+    """A word about a garment only goes with an outfit that has it"""
+    return all(re.search(rf"\b{m}", clothes, re.I) for m in {g.lower() for g in GARMENT.findall(x)})
 
 
 def make(theme, rating, seed, man=False):

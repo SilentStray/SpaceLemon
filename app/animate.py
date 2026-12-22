@@ -33,61 +33,46 @@ BACKS = ((0, 200, 70), (30, 80, 255), (255, 0, 200))
 STEPS, FIRST = 8, 3  # as its makers run it; the first model draws while more than 90% is noise
 LAST = ("Getting it ready to play", .95, .05)  # joining, saving and the copies the window plays
 COPIES = (800, 200, "head")
-READY = """# Animations to choose from. Name | what happens. Add your own lines; the app sees them when you open the list.
-# Name [sfw, nsfw] | ... is only offered for pictures with those ratings.
-# [sfw] | ... is added to every animation of a picture with that rating. A rating without such a line gets the one called [other].
+READY = """# Animations to choose from, for the Animate window. Name [ratings] | what happens: one short, simple sentence works best.
+# Without [ratings] a line is offered for every rating. Add your own lines, or use Save as preset in the Animate window.
+# [sfw] | ... with no name is added to every animation of that rating. A rating without such a line gets the one called [other].
+# list 2
 
 [sfw] | She stays fully dressed and her clothes stay in place. Cheerful, friendly mood.
 [other] | Her outfit stays exactly as it is in the picture.
 
-Breathing and blinking | She stands still and breathes gently, blinks, and her hair sways a little.
-Wave | She smiles and waves at the viewer with one hand.
-Hair in the wind | Wind blows through her hair and her clothes, which flutter to the side. She blinks.
-Smile and wink | She tilts her head, smiles and winks with one eye.
-Nod | She nods twice and smiles.
-Look around | She slowly looks to the left, then to the right, then back at the viewer.
-Laugh | She laughs happily, her eyes closed and her shoulders moving.
-Surprised | She opens her eyes wide and raises her eyebrows in surprise, then relaxes.
-Bounce on the spot | She bounces lightly on her feet to the beat, her hair and clothes moving along.
-Dance | She dances cheerfully on the spot, moving her arms and shoulders to the beat.
-Walk on the spot | She walks on the spot with a steady step, arms swinging.
-Talk | She talks to the viewer, her mouth moving, with small gestures.
+Wave [sfw] | She smiles and waves at the viewer with one hand.
+Smile and wink [sfw] | She tilts her head, smiles and winks.
+Nod [sfw] | She nods twice and smiles.
+Laugh [sfw] | She laughs happily with her eyes closed.
+Look around [sfw] | She looks to the left, then to the right, then back at the viewer.
+Hair in the wind [sfw] | Wind blows through her hair and clothes.
+Bounce [sfw] | She bounces lightly on her feet to the beat.
+Dance [sfw] | She dances cheerfully on the spot.
+Twirl [sfw] | She twirls once on the spot and stops facing the viewer.
+Stretch [sfw] | She stretches both arms up high, then relaxes.
+Peace sign [sfw] | She makes a peace sign beside her face and winks.
+Shy [sfw] | She glances away shyly, then looks back and smiles.
+
+Blow a kiss [nsfw, nsfw+, nsfw++] | She blows a kiss to the viewer and winks.
+Wink [nsfw, nsfw+, nsfw++] | She winks slowly at the viewer with a playful smile.
+Hair flip [nsfw, nsfw+, nsfw++] | She flips her hair over her shoulder and smiles.
+Over the shoulder [nsfw, nsfw+, nsfw++] | She looks back over her shoulder at the viewer and smiles.
+Come closer [nsfw, nsfw+, nsfw++] | She beckons the viewer closer with one finger.
+Finger to the lips [nsfw, nsfw+, nsfw++] | She puts a finger to her lips and smiles playfully.
+Play with her hair [nsfw, nsfw+, nsfw++] | She twirls a strand of hair around her finger.
+Hip sway [nsfw, nsfw+, nsfw++] | She sways her hips slowly from side to side.
+Lean in [nsfw, nsfw+, nsfw++] | She leans towards the viewer with a teasing smile.
+Slow look [nsfw, nsfw+, nsfw++] | She slowly raises her eyes to the viewer and smiles.
+Strike a pose [nsfw, nsfw+, nsfw++] | She puts a hand on her hip and poses confidently.
+Pout [nsfw, nsfw+, nsfw++] | She pouts playfully, then smiles.
+Slow stretch [nsfw, nsfw+, nsfw++] | She stretches her arms up slowly and arches her back.
 """
-MORE = """# more movements
-Blow a kiss | She raises one hand to her lips and blows a kiss towards the viewer, then smiles.
-Hair flip | She flips her hair over her shoulder with one hand and lifts her chin with a confident smile.
-Look over her shoulder | She turns her head, looks over her shoulder at the viewer and smiles.
-Strike a pose | She shifts her weight to one hip, puts a hand on it and lifts her chin, then relaxes.
-Stretch | She stretches both arms up high, arches her back a little, then relaxes with a sigh.
-Sway | She sways slowly from side to side to soft music, her eyes half closed.
-Twirl | She twirls once on the spot, her hair and clothes flying out, and stops facing the viewer.
-Lean in | She leans in towards the viewer, tilts her head and smiles playfully.
-Beckon | She beckons to the viewer with one finger and a playful smile.
-Shy | She glances away shyly, tucks a strand of hair behind her ear and looks back.
-"""
-FLIRTY = """# flirty and playful. || stands between movements that follow one another; each begins and ends as in the picture
-Over the shoulder wink | She turns her head away, then looks back over her shoulder, winks slowly and smiles.
-Catch the kiss | She kisses her fingertips, blows the kiss towards the viewer with a sweep of her hand, and follows it with her eyes, smiling.
-Finger to the lips | She raises one finger to her lips as if to share a secret, winks, and breaks into a playful smile.
-Come closer | She tilts her head, beckons slowly with one finger and raises an eyebrow with a confident half smile.
-Play with her hair | She winds a strand of hair around her finger, looks to the side, then back at the viewer with a soft smile.
-Slow look | She lowers her eyes, then slowly raises them to the viewer, and one corner of her mouth lifts into a smile.
-Giggle | She covers her mouth with her fingertips, giggles with her shoulders shaking, and peeks at the viewer.
-Pout and smile | She puffs out her cheeks in a playful pout, holds it for a moment, then bursts into a bright laugh.
-Cheeky tongue | She closes one eye, sticks out the tip of her tongue and tilts her head with a cheeky grin.
-Finger heart | She crosses her thumb and finger to a small heart, holds it towards the viewer and winks.
-Heart with both hands | She shapes a heart with both hands in front of her chest, tilts her head and beams.
-Hip sway | She puts a hand on her hip and sways her hips slowly from side to side to the music, smiling at the viewer.
-Confident hair toss | She slides one hand through her hair, tosses it back with a turn of her head and lifts her chin with a proud smile.
-Peekaboo | She hides her face behind both hands, peeks out between her fingers and laughs.
-Flustered | Her cheeks turn red, she looks away and fans herself with one hand, then glances back with a shy smile.
-Curtsy and wink | She bows with a graceful sweep of one arm, rises again and winks.
-Little teasing act | She tilts her head, looks the viewer up and down and smirks. || She beckons with one finger, then shakes the finger playfully as if to say no. || She laughs, winks and blows a kiss.
-Shy, then bold | She glances away shyly and tucks a strand of hair behind her ear. || She slowly raises her eyes to the viewer and smiles warmly. || She winks and blows a kiss with a sweep of her hand.
-Hello, you | She notices the viewer, her eyes open wide and she smiles brightly. || She waves with one hand, leaning a little towards the viewer. || She forms a heart with both hands and winks.
-Dance for fun | She sways her hips and shoulders to the beat, her arms moving softly. || She snaps her fingers on one side and then the other, nodding to the beat. || She raises both arms over her head, sways and laughs.
-Photo shoot | She puts a hand on her hip and lifts her chin with a confident smile. || She runs a hand through her hair and looks to the side. || She winks at the viewer and makes a peace sign beside her face.
-"""
+OLD_LINES = set(['Beckon', 'Blow a kiss', 'Bounce on the spot', 'Breathing and blinking', 'Catch the kiss', 'Cheeky tongue', 'Come closer', 'Confident hair toss', 'Curtsy and wink', 'Dance', 'Dance for fun', 'Finger heart', 'Finger to the lips', 'Flustered', 'Giggle', 'Hair flip', 'Hair in the wind', 'Heart with both hands', 'Hello, you', 'Hip sway', 'Laugh', 'Lean in', 'Little teasing act', 'Look around', 'Look over her shoulder', 'Nod', 'Over the shoulder wink', 'Peekaboo', 'Photo shoot', 'Play with her hair', 'Pout and smile', 'Shy', 'Shy, then bold', 'Slow look', 'Smile and wink', 'Stretch', 'Strike a pose', 'Surprised', 'Sway', 'Talk', 'Twirl', 'Walk on the spot', 'Wave'])  # names of the animations that came with older versions: they make way for the new list
+
+
+SAME = "Her outfit stays exactly as it is in the picture."  # the text for [other] that came with the app
+MOUTH = "Her mouth keeps the shape it has in the picture. Her lips do not move and she does not speak."
 
 
 def _list():
@@ -99,36 +84,68 @@ def _read():
     p = _list()
     if not os.path.isfile(p):
         with open(p, "w", encoding="utf8") as f:
-            f.write("\n".join((READY, MORE, FLIRTY)))
+            f.write(READY)
     with store.lock:
-        with open(p, "rb") as f:
+        with open(p, encoding="utf-8-sig") as f:
+            lines = f.read().splitlines()
+        if "# list 2" not in lines:  # a list from before: what the person wrote stays, the ready-made ones become the new ones
+            own = [x for x in lines if x.strip() and not x.startswith("#") and x.partition("|")[0].strip().split("[")[0].strip() not in OLD_LINES and not re.match(r"\s*\[[^\]]*\]\s*\|", x)]
+            kept = {m[1].lower(): x for x in lines if (m := re.match(r"\s*\[([^\]]*)\]\s*\|", x))}
+            new = [kept.pop(m[1].lower(), x) if (m := re.match(r"\s*\[([^\]]*)\]\s*\|", x)) else x for x in READY.splitlines()]
+            new[new.index("[other] | Her outfit stays exactly as it is in the picture.") + 1:1] = list(kept.values())
+            with open(p + ".part", "w", encoding="utf8") as f:
+                f.write("\n".join(new + ([""] + own if own else [])) + "\n")
+            os.replace(p + ".part", p)
+            lines = new + own
+    out, adds_ = {}, {}
+    for line in lines:
+        name, bar, text = (x.strip() for x in line.partition("|"))
+        if not bar or not name or name.startswith("#"):
+            continue
+        m = re.fullmatch(r"(.*?)\s*\[([^\]]*)\]", name)
+        only = [x.strip().lower() for x in m[2].split(",") if x.strip()] if m else []
+        if m and not m[1]:
+            adds_.update(dict.fromkeys(only, text))
+        elif text:
+            k = m[1] if m else name
+            if k in out:  # the same name for other ratings
+                k = f"{k} ({', '.join(store.shown(x) for x in only)})" if only else k
+            out.setdefault(k, {"prompt": "\n".join(x.strip() for x in text.split("||") if x.strip()), "ratings": only})
+    return [{"name": k, **v} for k, v in out.items()], adds_
+
+
+def presets(rating=""):
+    """The animations to choose from; with a rating only those for it."""
+    return [x for x in _read()[0] if not rating or not x["ratings"] or rating in x["ratings"]]
+
+
+def add_preset(name, text, only=()):
+    """only: the ratings it is offered for; none = all"""
+    name, text = " ".join(re.sub(r"[|#\[\]]", " ", str(name or "")).split())[:60], " || ".join(x.replace("|", " ") for x in parts(text))
+    if not name:
+        raise store.Problem("Give it a name first.")
+    if any(x["name"].lower() == name.lower() for x in presets()):
+        raise store.Problem(f"There is already an animation called {name}.")
+    only = [x for x in only or () if x in store.known()]
+    tag = f" [{', '.join(only)}]" if only and set(only) != set(store.ratings()) else ""
+    with store.lock:
+        with open(_list(), "rb") as f:
             whole = f.read()
-        for more in (MORE, FLIRTY):  # a list from before: the new ones go under it, once. What the person wrote stays as it is
-            if more.splitlines()[0].encode() in whole:
-                continue
-            have = {x.partition("|")[0].split("[")[0].strip().lower() for x in whole.decode("utf-8-sig", "replace").splitlines()}
-            new = [x for x in more.splitlines() if x.startswith("#") or x.partition("|")[0].strip().lower() not in have]
-            add = (b"" if whole.endswith(b"\n") else b"\n") + ("\n" + "\n".join(new) + "\n").encode()
-            with open(p, "ab") as f:
-                f.write(add)
-            whole += add
-    out, adds = {}, {}
-    with open(p, encoding="utf-8-sig") as f:
-        for line in f:
-            name, bar, text = (x.strip() for x in line.partition("|"))
-            if not bar or not name or name.startswith("#"):
-                continue
-            m = re.fullmatch(r"(.*?)\s*\[([^\]]*)\]", name)
-            only = [x.strip().lower() for x in m[2].split(",") if x.strip()] if m else []
-            if m and not m[1]:
-                adds.update(dict.fromkeys(only, text))
-            elif text:
-                out.setdefault(m[1] if m else name, {"prompt": "\n".join(x.strip() for x in text.split("||") if x.strip()), "ratings": only})
-    return [{"name": k, **v} for k, v in out.items()], adds
+        with open(_list(), "ab") as f:
+            f.write((b"" if whole.endswith(b"\n") else b"\n") + f"{name}{tag} | {text}\n".encode())
+    return name
 
 
-def presets():
-    return _read()[0]
+def pick_one(f, r):
+    """A ready-made animation that fits the rating, at random."""
+    rating = rated(f, r)
+    pool = presets(rating) or presets()
+    return random.choice(pool)["prompt"] if pool else "She smiles at the viewer."
+
+
+def rated(f, r):
+    """The rating of the animation: the one that was chosen, or else that of the picture. It is still saved beside the picture."""
+    return r["rating"] if r.get("rating") in store.known() else _item(f)["rating"]
 
 
 def adds(rating):
@@ -172,23 +189,6 @@ def check(text):
     if store.YOUNG.search(store.booru(text)):
         raise store.Problem("The text has a word for a child or teenager. These characters are adults only, so take it out.")
     return text
-
-
-def add_preset(name, text, only=()):
-    """only: the ratings it is offered for; none = all"""
-    name, text = " ".join(re.sub(r"[|#\[\]]", " ", str(name or "")).split())[:60], " || ".join(x.replace("|", " ") for x in parts(text))
-    if not name:
-        raise store.Problem("Give it a name first.")
-    if any(x["name"].lower() == name.lower() for x in presets()):
-        raise store.Problem(f"There is already an animation called {name}.")
-    only = [x for x in only or () if x in store.known()]
-    tag = f" [{', '.join(only)}]" if only and set(only) != set(store.ratings()) else ""
-    with store.lock:
-        with open(_list(), "rb") as f:
-            whole = f.read()
-        with open(_list(), "ab") as f:
-            f.write((b"" if whole.endswith(b"\n") else b"\n") + f"{name}{tag} | {text}\n".encode())
-    return name
 
 
 def missing():
@@ -311,15 +311,17 @@ def job(f, r):
     p = _prompt(f)
     style.check(p.get("style"), x["rating"], p["prompt"])
     clothes = _worn(p) if p["source"] in ("picture", "list") else []
-    text = suggest(f, r) if r.get("auto") or r.get("improve") else "\n".join(parts(r.get("text")))
+    text = "\n".join(parts(pick_one(f, r) if r.get("auto") else r.get("text")))
     done = text.startswith(("An adult woman", "An adult man"))  # says what she wears already
-    more = [adds(x["rating"]), "She wears: " + ", ".join(clothes) + "." if clothes and not done else ""]
+    rating = rated(f, r)
+    extra = adds(rating)
+    more = [extra, MOUTH if r.get("mouth") else "", "She wears: " + ", ".join(clothes) + "." if clothes and not done else ""]
     if store.man(p["prompt"]):
         text, more = "\n".join(_his(y) if re.search(r"\bman\b", _his(y), re.I) else "An adult man. " + _his(y) for y in text.split("\n")), [_his(y) for y in more]
     check(" ".join(more) or "-")
     return {"kind": "anim", "adds": " ".join(y for y in more if y), "library": store.current()["id"], "old": f, "sheet": "", "theme": x["theme"], "rating": x["rating"], "title": x["name"], "stem": _job(f)["stem"] if _job(f) else os.path.splitext(os.path.basename(path))[0],
             "prompt": text, "common": "", "negative": "", "mode": "anim", "model": VIDEO["high"],
-            "seconds": seconds, "rate": rate, "pace": pace, "loop": r.get("loop") is True, "quality": r["quality"] if r.get("quality") in QUALITIES else "high"}
+            "seconds": seconds, "rate": rate, "pace": pace, "loop": r.get("loop") is True, "mouth": bool(r.get("mouth")), "quality": r["quality"] if r.get("quality") in QUALITIES else "high"}
 
 
 def _quality(j):

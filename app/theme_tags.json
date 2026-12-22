@@ -1,0 +1,798 @@
+{
+ "_about": "Roles and special attributes that belong to each theme: accessories, things they carry and what is around them. They join the theme's own words from the prompts. Danbooru tags.",
+ "adventure": {
+  "roles": [
+   "explorer",
+   "treasure hunter",
+   "archaeologist",
+   "mountaineer"
+  ],
+  "props": [
+   "compass",
+   "map",
+   "rope",
+   "satchel",
+   "canteen",
+   "torch",
+   "binoculars",
+   "climbing gear",
+   "dust",
+   "jungle vines",
+   "ancient ruins",
+   "treasure chest"
+  ]
+ },
+ "ancient": {
+  "roles": [
+   "priestess",
+   "gladiator",
+   "oracle",
+   "pharaoh",
+   "scribe"
+  ],
+  "props": [
+   "laurel crown",
+   "gold armlet",
+   "amphora",
+   "scroll",
+   "column",
+   "ankh",
+   "usekh collar",
+   "torch",
+   "olive branch",
+   "marble",
+   "papyrus"
+  ]
+ },
+ "beach": {
+  "roles": [
+   "lifeguard",
+   "surfer",
+   "beach volleyball player"
+  ],
+  "props": [
+   "sunglasses",
+   "eyewear on head",
+   "surfboard",
+   "beach umbrella",
+   "beach towel",
+   "shell necklace",
+   "sun hat",
+   "seashell",
+   "water drop",
+   "inflatable ring",
+   "beach ball",
+   "palm tree"
+  ]
+ },
+ "beastkin": {
+  "roles": [
+   "shrine maiden",
+   "adventurer",
+   "maid"
+  ],
+  "props": [
+   "bell collar",
+   "yarn ball",
+   "flower crown",
+   "pawprint",
+   "leaf on head"
+  ]
+ },
+ "boudoir": {
+  "roles": [
+   "model",
+   "pin-up"
+  ],
+  "props": [
+   "lace choker",
+   "pearl necklace",
+   "satin ribbon",
+   "rose petals",
+   "silk",
+   "candle",
+   "vanity mirror",
+   "perfume bottle",
+   "feather boa",
+   "garter",
+   "string of pearls"
+  ]
+ },
+ "circus": {
+  "roles": [
+   "ringmaster",
+   "acrobat",
+   "juggler",
+   "magician",
+   "tightrope walker"
+  ],
+  "props": [
+   "top hat",
+   "whip",
+   "juggling balls",
+   "hoop",
+   "confetti",
+   "spotlight",
+   "striped tent",
+   "balloon",
+   "magic wand",
+   "playing card"
+  ]
+ },
+ "contemporary": {
+  "roles": [
+   "office lady",
+   "student",
+   "barista",
+   "shop clerk"
+  ],
+  "props": [
+   "smartphone",
+   "earphones",
+   "shoulder bag",
+   "coffee cup",
+   "wristwatch",
+   "sunglasses",
+   "tote bag",
+   "headphones around neck",
+   "lanyard"
+  ]
+ },
+ "culinary": {
+  "roles": [
+   "chef",
+   "waitress",
+   "baker",
+   "pastry chef"
+  ],
+  "props": [
+   "chef hat",
+   "ladle",
+   "whisk",
+   "frying pan",
+   "tray",
+   "cake",
+   "flour",
+   "oven mitts",
+   "cutting board",
+   "steam",
+   "food on face"
+  ]
+ },
+ "cyberpunk": {
+  "roles": [
+   "hacker",
+   "netrunner",
+   "street samurai",
+   "bounty hunter"
+  ],
+  "props": [
+   "visor",
+   "glowing tattoo",
+   "neon lights",
+   "hologram",
+   "cable",
+   "earpiece",
+   "katana",
+   "led choker",
+   "data chip",
+   "cyber goggles",
+   "neon trim"
+  ]
+ },
+ "desert_nights": {
+  "roles": [
+   "dancer",
+   "belly dancer",
+   "princess",
+   "merchant"
+  ],
+  "props": [
+   "veil",
+   "gold jewelry",
+   "bangle",
+   "anklet",
+   "oil lamp",
+   "lantern",
+   "silk scarf",
+   "sand",
+   "crescent moon",
+   "forehead jewel",
+   "body chain"
+  ]
+ },
+ "fantasy": {
+  "roles": [
+   "mage",
+   "knight",
+   "priestess",
+   "archer",
+   "adventurer"
+  ],
+  "props": [
+   "staff",
+   "spellbook",
+   "sword",
+   "magic circle",
+   "glowing runes",
+   "potion",
+   "pendant",
+   "cape",
+   "circlet",
+   "quiver",
+   "crystal",
+   "fairy"
+  ]
+ },
+ "feudal_japan": {
+  "roles": [
+   "samurai",
+   "miko",
+   "kunoichi",
+   "geisha",
+   "onmyouji"
+  ],
+  "props": [
+   "katana",
+   "hair stick",
+   "paper fan",
+   "folding fan",
+   "oil-paper umbrella",
+   "torii",
+   "cherry blossoms",
+   "paper lantern",
+   "ofuda",
+   "kanzashi",
+   "sakura petals"
+  ]
+ },
+ "gothic": {
+  "roles": [
+   "vampire",
+   "witch",
+   "nun",
+   "noblewoman"
+  ],
+  "props": [
+   "cross necklace",
+   "choker",
+   "black rose",
+   "candelabra",
+   "lace gloves",
+   "bat",
+   "raven",
+   "veil",
+   "rosary",
+   "skull",
+   "stained glass",
+   "red moon"
+  ]
+ },
+ "halloween": {
+  "roles": [
+   "witch",
+   "vampire",
+   "nurse"
+  ],
+  "props": [
+   "witch hat",
+   "jack-o'-lantern",
+   "pumpkin",
+   "broom",
+   "candy",
+   "bat",
+   "ghost",
+   "spider web",
+   "candy bucket",
+   "black cat",
+   "cape",
+   "fake fangs"
+  ]
+ },
+ "medieval": {
+  "roles": [
+   "knight",
+   "princess",
+   "barmaid",
+   "nun",
+   "noblewoman",
+   "archer"
+  ],
+  "props": [
+   "sword",
+   "shield",
+   "tiara",
+   "goblet",
+   "candle",
+   "banner",
+   "torch",
+   "lute",
+   "basket",
+   "castle",
+   "crest"
+  ]
+ },
+ "milf": {
+  "roles": [
+   "housewife",
+   "office lady",
+   "teacher"
+  ],
+  "props": [
+   "wedding ring",
+   "pearl necklace",
+   "earrings",
+   "handbag",
+   "wine glass",
+   "reading glasses"
+  ]
+ },
+ "military": {
+  "roles": [
+   "soldier",
+   "officer",
+   "pilot",
+   "sniper",
+   "medic"
+  ],
+  "props": [
+   "dog tags",
+   "beret",
+   "military cap",
+   "rifle",
+   "holster",
+   "headset",
+   "camouflage",
+   "ammunition belt",
+   "binoculars",
+   "insignia",
+   "goggles on head"
+  ]
+ },
+ "mom_wife": {
+  "roles": [
+   "housewife",
+   "mother"
+  ],
+  "props": [
+   "wedding ring",
+   "ladle",
+   "laundry basket",
+   "grocery bag",
+   "earrings",
+   "coffee cup"
+  ]
+ },
+ "motorsport": {
+  "roles": [
+   "race queen",
+   "racer",
+   "mechanic"
+  ],
+  "props": [
+   "checkered flag",
+   "racing helmet",
+   "umbrella",
+   "wrench",
+   "tire",
+   "sponsor logo",
+   "racing car",
+   "headset",
+   "trophy",
+   "zipper pull tab"
+  ]
+ },
+ "music": {
+  "roles": [
+   "idol",
+   "singer",
+   "guitarist",
+   "pianist",
+   "drummer",
+   "violinist"
+  ],
+  "props": [
+   "microphone",
+   "guitar",
+   "headphones",
+   "musical note",
+   "stage lights",
+   "drumsticks",
+   "violin",
+   "piano",
+   "glowstick",
+   "sheet music"
+  ]
+ },
+ "mythic": {
+  "roles": [
+   "goddess",
+   "valkyrie",
+   "oracle",
+   "siren",
+   "priestess"
+  ],
+  "props": [
+   "halo",
+   "laurel crown",
+   "spear",
+   "golden armor",
+   "trident",
+   "lyre",
+   "divine light",
+   "feathers",
+   "clouds",
+   "sun disc"
+  ]
+ },
+ "nightclub": {
+  "roles": [
+   "dj",
+   "bartender",
+   "dancer"
+  ],
+  "props": [
+   "cocktail",
+   "neon lights",
+   "headphones",
+   "disco ball",
+   "glowstick",
+   "laser light",
+   "choker",
+   "earrings",
+   "lipstick",
+   "wristband"
+  ]
+ },
+ "noir": {
+  "roles": [
+   "detective",
+   "femme fatale",
+   "lounge singer",
+   "reporter"
+  ],
+  "props": [
+   "fedora",
+   "cigarette holder",
+   "revolver",
+   "pearl necklace",
+   "smoke",
+   "rain",
+   "venetian blinds",
+   "red lips",
+   "elbow gloves"
+  ]
+ },
+ "party": {
+  "roles": [
+   "party girl",
+   "hostess"
+  ],
+  "props": [
+   "party hat",
+   "confetti",
+   "balloon",
+   "champagne flute",
+   "streamers",
+   "cake",
+   "party popper",
+   "gift box",
+   "sparkler",
+   "birthday cake"
+  ]
+ },
+ "pirate": {
+  "roles": [
+   "pirate captain",
+   "pirate",
+   "navigator",
+   "first mate"
+  ],
+  "props": [
+   "eyepatch",
+   "cutlass",
+   "flintlock",
+   "treasure chest",
+   "gold coin",
+   "spyglass",
+   "pirate flag",
+   "parrot",
+   "ship's wheel",
+   "rope",
+   "skull and crossbones"
+  ]
+ },
+ "professions": {
+  "roles": [
+   "nurse",
+   "teacher",
+   "police officer",
+   "doctor",
+   "firefighter",
+   "flight attendant"
+  ],
+  "props": [
+   "stethoscope",
+   "clipboard",
+   "id card",
+   "name tag",
+   "lanyard",
+   "badge",
+   "whistle",
+   "glasses",
+   "pen",
+   "handcuffs"
+  ]
+ },
+ "roaring_twenties": {
+  "roles": [
+   "flapper",
+   "jazz singer",
+   "showgirl",
+   "socialite"
+  ],
+  "props": [
+   "headband",
+   "feather headband",
+   "cigarette holder",
+   "pearl necklace",
+   "long necklace",
+   "feather boa",
+   "cloche hat",
+   "champagne coupe",
+   "art deco",
+   "elbow gloves"
+  ]
+ },
+ "scifi": {
+  "roles": [
+   "space pilot",
+   "scientist",
+   "starship captain"
+  ],
+  "props": [
+   "helmet",
+   "visor",
+   "laser gun",
+   "hologram",
+   "glowing lines",
+   "headset",
+   "jetpack",
+   "spacecraft",
+   "planet",
+   "stars",
+   "energy sword",
+   "mecha"
+  ]
+ },
+ "sexy": {
+  "roles": [
+   "pin-up",
+   "model"
+  ],
+  "props": [
+   "lipstick",
+   "choker",
+   "earrings",
+   "garter",
+   "heart",
+   "rose",
+   "sunglasses"
+  ]
+ },
+ "sexy_activities": {
+  "roles": [
+   "pin-up"
+  ],
+  "props": [
+   "heart",
+   "rose petals",
+   "candle",
+   "lipstick mark",
+   "choker",
+   "pillow",
+   "bed sheet"
+  ]
+ },
+ "sports": {
+  "roles": [
+   "tennis player",
+   "volleyball player",
+   "cheerleader",
+   "runner",
+   "gymnast",
+   "swimmer"
+  ],
+  "props": [
+   "tennis racket",
+   "volleyball",
+   "pom poms",
+   "sweatband",
+   "water bottle",
+   "towel around neck",
+   "sweat",
+   "whistle",
+   "trophy",
+   "medal"
+  ]
+ },
+ "steampunk": {
+  "roles": [
+   "inventor",
+   "airship captain",
+   "engineer",
+   "aviator"
+  ],
+  "props": [
+   "goggles",
+   "goggles on head",
+   "gears",
+   "pocket watch",
+   "brass",
+   "top hat",
+   "airship",
+   "pipes",
+   "steam",
+   "monocle",
+   "wrench"
+  ]
+ },
+ "strip_club": {
+  "roles": [
+   "dancer",
+   "showgirl"
+  ],
+  "props": [
+   "stripper pole",
+   "neon lights",
+   "money",
+   "garter",
+   "choker",
+   "glitter",
+   "spotlight"
+  ]
+ },
+ "superhero": {
+  "roles": [
+   "superhero",
+   "villainess",
+   "vigilante"
+  ],
+  "props": [
+   "cape",
+   "domino mask",
+   "emblem",
+   "energy",
+   "city",
+   "glowing hands",
+   "utility belt",
+   "lightning",
+   "explosion"
+  ]
+ },
+ "tv": {
+  "roles": [
+   "news anchor",
+   "idol",
+   "game show host",
+   "weather girl"
+  ],
+  "props": [
+   "microphone",
+   "cue cards",
+   "camera",
+   "studio lights",
+   "earpiece",
+   "headset",
+   "clapperboard",
+   "spotlight"
+  ]
+ },
+ "videogame": {
+  "roles": [
+   "gamer",
+   "adventurer",
+   "healer",
+   "mage",
+   "warrior"
+  ],
+  "props": [
+   "controller",
+   "headset",
+   "health bar",
+   "pixel art",
+   "sword",
+   "potion",
+   "glowing weapon",
+   "game console",
+   "energy drink",
+   "user interface"
+  ]
+ },
+ "wasteland": {
+  "roles": [
+   "scavenger",
+   "raider",
+   "survivor",
+   "mercenary"
+  ],
+  "props": [
+   "gas mask",
+   "goggles",
+   "bandages",
+   "rifle",
+   "dirty face",
+   "torn clothes",
+   "scrap metal",
+   "dust",
+   "rust",
+   "canteen",
+   "makeshift weapon",
+   "radiation symbol"
+  ]
+ },
+ "western": {
+  "roles": [
+   "cowgirl",
+   "sheriff",
+   "outlaw",
+   "bounty hunter",
+   "saloon girl"
+  ],
+  "props": [
+   "cowboy hat",
+   "revolver",
+   "holster",
+   "lasso",
+   "sheriff badge",
+   "spurs",
+   "bandana",
+   "tumbleweed",
+   "wanted poster",
+   "horse",
+   "cactus"
+  ]
+ },
+ "winter_holiday": {
+  "roles": [
+   "skier",
+   "ice skater"
+  ],
+  "props": [
+   "santa hat",
+   "scarf",
+   "mittens",
+   "earmuffs",
+   "snowflakes",
+   "christmas tree",
+   "gift box",
+   "candy cane",
+   "snow",
+   "hot chocolate",
+   "fur trim",
+   "christmas lights"
+  ]
+ },
+ "work": {
+  "roles": [
+   "office lady",
+   "secretary",
+   "receptionist",
+   "maid",
+   "waitress"
+  ],
+  "props": [
+   "id card",
+   "lanyard",
+   "clipboard",
+   "laptop",
+   "coffee cup",
+   "glasses",
+   "pen",
+   "folder",
+   "name tag",
+   "headset",
+   "documents"
+  ]
+ }
+}

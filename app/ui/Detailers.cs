@@ -40,7 +40,7 @@ class Detailers
     {
         var v = form; var basis = D.defaults.FirstOrDefault(b => b.id == v.id); var checks = new List<Action>();
         TextBox text(string was, Action<string> set, string hint = "", int limit = 0) => Box(was, x => { set(x); Dirty = true; }, hint, limit);
-        TextBox area(string was, Action<string> set) => Area(was, 3, x => { set(x); Dirty = true; });
+        FrameworkElement area(string was, Action<string> set) => Studio.TagArea(was, 3, x => { set(x); Dirty = true; });
         FrameworkElement num(string label, string what, double was, double min, double max, Action<double> set) { string t = N(was); checks.Add(() => set(Read(t, what, min, max))); return Field(label, text(t, x => t = x)); }
         var file = v.built_in ? null : Pick(new[] { ("", "Choose a file") }.Concat(D.files.Select(m => (m, Short(m)))), v.model, m => { v.model = m; Dirty = true; });
         return Col(10, H2(v.id != "" ? v.name : "New detailer"), v.built_in ? (object)Soft($"Built in. Finds it with {Short(v.model)}") : new object[] { Field("Name", text(v.name, x => v.name = x, "For example: Shoes", 40)), Field("Detector file (what to look for)", file), Bar(B("Add a file", AddFile), B("Open folder", () => Api.Do("/api/open-detectors"), "plain")),

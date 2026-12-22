@@ -30,8 +30,8 @@ THE SCREENS
 
 Create   Make new characters, one or several at once. They go into Characters when you press "Save to Characters".
          Theme: choose "New theme..." to make one in the Prompts tab. Its words are only changed there.
-         You build the prompt from booru tags, in four parts. How they look, Pose, Actions
-         and Special attributes. Type a tag and press Enter, or press Choose and click tags. Left-click a chosen tag for
+         You build the prompt from booru tags, in three parts: How they look, Pose and
+         Actions. Type a tag and press Enter, or press Choose and click tags. Left-click a chosen tag for
          more influence, right-click for less (1.0 is normal). A new character needs a name, a hair colour and an
          eye colour. Once a picture of them is saved, their look can't be changed any more. Finishing one
          discards their other drafts with another look, after asking.
@@ -52,7 +52,7 @@ Create   Make new characters, one or several at once. They go into Characters wh
            Automatic          an outfit that fits the theme and rating, from the words of the Prompts tab.
                               "Another" makes a different one
            a saved outfit     one you made on the Outfits tab. "Wears" shows what they will wear
-           The app suggests a pose. Actions and Special attributes stay empty until you add something.
+           The app suggests a pose. Actions stay empty until you add something.
            The random button beside Choose fills in tags that fit the theme and rating. When you change the
            rating, what is filled in changes to tags that fit it. What is empty stays empty.
          The Prompts tab decides which tags are used, how often (never, rarely, normal, regularly or always) and with how much
@@ -158,21 +158,18 @@ Backup   The disk button at the top copies all you made to a folder you choose, 
          data\old_versions.
 
 Animate  (in Characters, and on finished characters in Create) Makes a short moving version of a picture: 1 to 5 seconds with a transparent background, with the timing
-         of hand-drawn anime: a drawing stays longer where little happens. Or with fewer drawings, or evenly with 12 or 8 a second. "Suggested for" writes the prompt from the picture
-         itself: the looks and clothes, what the character holds and how they stand, their expression and what their prompt says they do.
-         "Another" gives another movement; for ratings other than PG it takes the expression and pose of somebody else in the list
-         of that theme and rating. Or choose a ready-made movement, or write your own. The
-         prompt is written the way AniSora learned them: who is in
-         the picture, then the movement step by step, then the hair and clothes, with a fixed camera. Longer animations get more steps. Switch off "Complete my text" to use your text as it is. The prompt is the movement, what the
+         of hand-drawn anime: a drawing stays longer where little happens. Or with fewer drawings, or evenly with 12 or 8 a second. Choose the rating of the animation
+         and a movement: "Surprise me" picks a ready-made one that fits the rating, or write your own in one short
+         sentence. "Save as preset" adds it to the list. "Keep the mouth still" stops characters from talking all the time.
+         The prompt is the movement, what the
          rating adds and the clothes of the picture. The result waits in Create. "Save animation" puts it beside the picture as a
          .webp file with the same name; it moves, exports and goes away with the picture. In Characters
          a small play sign marks them, and they play while the mouse is over the thumbnail. "Play animations" switches that off. It uses AniSora V3.2 (Wan 2.2 trained on anime, by
          Bilibili) in engine\ComfyUI\models.
          Every line of the text is a movement of its own, up to four. They follow each other, and each begins and ends as in the picture.
-         Quality: Quick is for trying a movement. High draws larger and draws the face again up close. Best is the sharpest and the slowest.
+         Quality: Quick is for trying a movement, and new animations start with it. High draws larger and draws the face again up close. Best is the sharpest and the slowest.
          prompts\animations.txt has the list. Name | what happens. Name [sfw, nsfw] | ... is only offered for those ratings.
          Name | first movement || second movement ... is a sequence.
-         "Save as preset" in the Animate window adds a line for you, with the ratings you tick.
          [sfw] | ... is added to every animation of that rating, and [other] | ... to ratings without a line of their own.
 Sheets   Make a character sheet from a theme, then print or export it. Click a character to draw it again, or press "Open in
          Create" for all options: what you save there takes the place on the sheet. The bin beside a sheet deletes it.

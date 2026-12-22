@@ -16,10 +16,46 @@ public class TagGroup { public string key, name; public bool one; public List<st
 /// A prompt in pieces. Every piece is a list of booru tags, each with or without an influence: (red hair:1.2)
 public class Cut
 {
-    public List<string> look = new List<string>(), clothes = new List<string>(), pose = new List<string>(), actions = new List<string>(), special = new List<string>();
-    public List<string> Of(string part) => part == "look" ? look : part == "pose" ? pose : part == "actions" ? actions : part == "clothes" ? clothes : special;
-    public Cut Copy() => new Cut { look = look.ToList(), clothes = clothes.ToList(), pose = pose.ToList(), actions = actions.ToList(), special = special.ToList() };
-    public string Text() => string.Join(", ", special.Concat(look).Concat(actions).Concat(pose).Concat(clothes));
+    public List<string> look = new List<string>(), clothes = new List<string>(), pose = new List<string>(), actions = new List<string>(), special = new List<string>(), intimate = new List<string>(), always = new List<string>(); // always: what the theme and rating put in every picture. No box shows it, and it stays in the prompt
+    public List<string> Of(string part) => part == "look" ? look : part == "pose" ? pose : part == "actions" ? actions : part == "clothes" ? clothes : part == "intimate" ? intimate : part == "always" ? always : special;
+    public Cut Copy() => new Cut { look = look.ToList(), clothes = clothes.ToList(), pose = pose.ToList(), actions = actions.ToList(), special = special.ToList(), intimate = intimate.ToList(), always = always.ToList() };
+    public string Text(bool close = true) => string.Join(", ", always.Concat(special).Concat(close ? intimate : new List<string>()).Concat(look).Concat(actions).Concat(pose).Concat(clothes));
+}
+
+/// A prompt as clickable tags: left-click for more influence, right-click for less, the cross takes a tag out, and typing adds tags.
+/// "Edit as text" shows the words as they are, for sentences or markers such as {prompt}. Text reads and sets the whole prompt
+public class TagPrompt : ContentControl
+{
+    readonly Action<string> changed; readonly string hint; readonly int rows; readonly bool help; List<string> have; bool asText; string raw;
+    readonly ContentControl slot = new ContentControl { Focusable = false }; readonly Button toggle;
+    public TagPrompt(string value, int rows, Action<string> changed, string hint, bool help)
+    {
+        this.changed = changed; this.hint = hint; this.rows = rows; this.help = help; Focusable = false; raw = value ?? ""; have = Studio.PromptWords(raw);
+        toggle = new Button { Style = (Style)Application.Current.Resources["plain"], Padding = new Thickness(2, 0, 2, 0), HorizontalAlignment = HorizontalAlignment.Left, Cursor = Cursors.Hand };
+        toggle.Click += (s, e) => { asText = !asText; Show(); };
+        Content = new StackPanel { Children = { slot, toggle } }; Show();
+    }
+    public string Text { get => asText ? raw : string.Join(", ", have); set { raw = value ?? ""; have = Studio.PromptWords(raw); Show(); changed(raw); } }
+    void Tell() { raw = string.Join(", ", have); changed(raw); }
+    void Show()
+    {
+        toggle.Content = T(asText ? "Show as tags" : "Edit as text", "soft", 12); toggle.ToolTip = asText ? "Back to clickable tags" : "The prompt as plain text, for sentences or words such as {prompt}";
+        if (asText) { var a = Area(raw, rows, v => { raw = v; have = Studio.PromptWords(v); changed(v); }, hint, help); AutomationProperties.SetName(a, AutomationProperties.GetName(this)); slot.Content = a; return; }
+        var wrap = new WrapPanel(); TextBox type = null;
+        void draw() { wrap.Children.Clear(); foreach (var x in have.ToList()) wrap.Children.Add(Studio.Chip(x, have, () => { draw(); Tell(); })); wrap.Children.Add(type); }
+        void add() { var now = Studio.PromptWords(type.Text).Where(x => !have.Any(y => string.Equals(x, y, StringComparison.OrdinalIgnoreCase))).ToList(); type.Text = ""; if (now.Count == 0) return; have.AddRange(now); draw(); Tell(); type.Focus(); }
+        type = Box("", v => { if (v.Contains(",") || v.Contains("\n")) Dispatcher.BeginInvoke(new Action(add)); }, have.Count == 0 && hint != "" ? hint : "Type a tag");
+        type.MinWidth = 130; type.BorderThickness = new Thickness(0); type.Background = Brushes.Transparent; type.Padding = new Thickness(4); type.MinHeight = 0; type.Margin = new Thickness(0, 0, 6, 6); type.ToolTip = "Type a tag and press Enter, or a comma";
+        if (help) TagHelp.Attach(type);
+        type.KeyDown += (s, e) => { if (e.Key == Key.Enter && !TagHelp.Open) { e.Handled = true; add(); } };
+        type.PreviewKeyDown += (s, e) => { if (e.Key == Key.Back && type.Text == "" && have.Count > 0) { e.Handled = true; have.RemoveAt(have.Count - 1); draw(); Tell(); } };
+        type.LostKeyboardFocus += (s, e) => { if (type.Text.Trim() != "") add(); };
+        draw();
+        var box = new Border { Background = Brush("raise"), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 8, 0, 2), MinHeight = Math.Max(44, rows * 26), Cursor = Cursors.IBeam,
+            Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 260, Focusable = false, Content = wrap } };
+        AutomationProperties.SetName(box, AutomationProperties.GetName(this)); box.MouseLeftButtonDown += (s, e) => { type.Focus(); e.Handled = true; };
+        slot.Content = box;
+    }
 }
 
 /// Choosing tags from lists instead of writing a prompt
@@ -50,7 +86,21 @@ partial class Studio
         return drop;
     }
     /// The same tag with 0.1 more or less influence, between 0.5 and 1.5
-    static string Stronger(string tag, int by) { double v = Math.Round(Math.Max(.5, Math.Min(1.5, Force(tag) + by * .1)), 1); return Math.Abs(v - 1) < .001 ? Bare(tag) : $"({Bare(tag)}:{v.ToString("0.0", CultureInfo.InvariantCulture)})"; }
+    static string Stronger(string tag, int by) { if (tag.StartsWith("{")) return tag; double v = Math.Round(Math.Max(.5, Math.Min(1.5, Force(tag) + by * .1)), 1); return Math.Abs(v - 1) < .001 ? Bare(tag) : $"({Bare(tag)}:{v.ToString("0.0", CultureInfo.InvariantCulture)})"; }
+    /// The tags of a prompt. A comma inside brackets stays: (white background, simple background:1.2) is one tag
+    public static List<string> PromptWords(string text)
+    {
+        var out_ = new List<string>(); var now = new System.Text.StringBuilder(); int deep = 0;
+        foreach (var ch in text ?? "")
+        {
+            if (ch == '(' || ch == '[' || ch == '{') deep++; else if ((ch == ')' || ch == ']' || ch == '}') && deep > 0) deep--;
+            if ((ch == ',' || ch == '\n') && deep == 0) { if (now.ToString().Trim() != "") out_.Add(now.ToString().Trim()); now.Clear(); } else if (ch != '\r') now.Append(ch);
+        }
+        if (now.ToString().Trim() != "") out_.Add(now.ToString().Trim()); return out_;
+    }
+    public static FrameworkElement Chip(string tag, List<string> have, Action changed) => TagChip(tag, have, changed, false);
+    /// A box for a prompt: its tags can be clicked. Same use as Area
+    public static TagPrompt TagArea(string value, int rows, Action<string> changed, string hint = "", bool tags = true) => new TagPrompt(value, rows, changed, hint, tags);
     static List<string> Words(string text) => (text ?? "").Split(',', '\n').Select(x => x.Trim()).Where(x => x != "").ToList();
     static readonly string[] Who = { "adult woman", "adult man", "male focus" };
     static List<string> LookWords(string text) => Words(text).Where(x => !Who.Contains(Bare(x).ToLower())).ToList();
@@ -60,7 +110,8 @@ partial class Studio
 
     readonly Dictionary<string, Cut> cuts = new Dictionary<string, Cut>(); readonly Dictionary<string, List<string>> mMine = new Dictionary<string, List<string>>(); // mMine: pieces that the person chose, which stay when the theme or outfit changes
     Dictionary<string, int> RandomTags = new Dictionary<string, int>(); // how many tags the random button gives, for each box
-    int HowMany(string part) => RandomTags.TryGetValue(part, out var n) ? n : part == "actions" ? 1 : 3;
+    int HowMany(string part) => RandomTags.TryGetValue(part, out var n) ? n : part == "actions" ? 1 : part == "intimate" ? 2 : 3;
+    public static bool Intimate(string rating) => rating == "nsfw+" || rating == "nsfw++"; // ratings with intimate details: R and 18+
     readonly Dictionary<string, string> lastDraw = new Dictionary<string, string>(); // what the random button filled in last: that may be replaced without asking
     Action formHint; // the name was changed: may the button be used?
     static string CutKey(string text, string theme, string rating, string garment) => $"{theme}|{rating}|{garment}|{text}";
@@ -103,7 +154,7 @@ partial class Studio
         return Col(8, box, Bar(open, more));
     }
     /// One chosen tag. A click sets its influence, the cross takes it away
-    FrameworkElement TagChip(string tag, List<string> have, Action changed, bool fixed_)
+    static FrameworkElement TagChip(string tag, List<string> have, Action changed, bool fixed_)
     {
         double force = Force(tag); var text = new StackPanel { Orientation = Orientation.Horizontal, Children = { T(TagText(tag), force < 1 ? "soft" : "text", 13) } };
         if (force != 1 || !fixed_) { var n = T(force.ToString("0.0", CultureInfo.InvariantCulture), force == 1 ? "soft" : "lemon", 11); n.Margin = new Thickness(6, 1, 0, 0); n.Width = 18; n.TextAlignment = TextAlignment.Center; if (force == 1) n.Opacity = .55; text.Children.Add(n); } // the number is always there, so the tag stays as wide as it is
@@ -168,30 +219,32 @@ partial class Studio
         Run(fill); return inside;
     }
     Cut formCut; int refit; // the tags that are in the form now
-    /// Another rating: what is filled in under Pose, Actions and Special attributes becomes something that fits it. What is empty stays empty
+    /// Another rating or theme: what is filled in under Pose and Actions becomes something that fits it. What is empty stays empty
     async Task Refit(string rating)
     {
         int me = ++refit; var c = formCut; if (c == null) return; bool man = mLabel == "new" ? mMan : People.Any(p => "p:" + p.name == mLabel && p.man); var now = new Dictionary<string, List<string>>();
-        foreach (var part in new[] { "actions", "pose", "special" }) // the pose after the action, so that they go together
+        foreach (var part in new[] { "actions", "pose", "intimate" }) // the pose after the action, so that they go together
         {
-            var have = c.Of(part); if (have.Count == 0 || part == "pose" && mOutfit == "auto" && !mMine.ContainsKey("pose")) continue; // a pose the app suggested changes along with the outfit
-            try { now[part] = (await Api.Post<Named>("/api/pieces/random", new { part, theme = mTheme, rating, man, many = have.Count, now = string.Join(", ", have), others = string.Join(", ", now.Values.SelectMany(x => x)) })).names; }
+            var have = c.Of(part); if (part == "intimate" && !Intimate(rating)) continue; if (have.Count == 0 || part == "pose" && mOutfit == "auto" && !mMine.ContainsKey("pose")) continue; // a pose the app suggested changes along with the outfit
+            try { now[part] = (await Api.Post<Named>("/api/pieces/random", new { part, theme = mTheme, rating, man, many = have.Count, now = string.Join(", ", have), others = string.Join(", ", c.Of("clothes").Concat(now.Values.SelectMany(x => x))) })).names; }
             catch (Problem) { now[part] = new List<string>(); } // this theme and rating have no words for it
         }
         if (me != refit || c != formCut) return;
-        if (mOutfit != "auto") foreach (var part in new[] { "actions", "pose", "special" }) if (!now.ContainsKey(part)) mMine[part] = new List<string>(); // empty there, and it stays so
+        if (mOutfit != "auto") foreach (var part in new[] { "actions", "pose", "intimate" }) if (!now.ContainsKey(part)) mMine[part] = new List<string>(); // empty there, and it stays so
         foreach (var x in now) { mMine[x.Key] = x.Value; lastDraw[x.Key] = string.Join(", ", x.Value); }
     }
-    /// Pose, actions and special attributes. from: the number of the first heading
-    FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0, bool two = false)
+    /// Pose and actions. Special attributes have no box: the theme and rating bring their own, and what a prompt has of them stays in it. from: the number of the first heading
+    FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0, bool two = false, bool later = false) // later: only the intimate details of a new character
     {
+        Func<(string, string, bool)> whole = of; // later: a new character, whose intimate details are kept for R and 18+
+        Func<(string, string, bool)> partOf(string part) => part == "intimate" && later ? () => { var (t, _, m) = whole(); return (t, "+", m); } : whole;
         FrameworkElement one(int i, string part, string name, string tip, string empty, string random, string about)
         {
-            var have = c.Of(part); var f = new ContentControl { Focusable = false }; bool own = from > 0 && mMine.TryGetValue(part, out var was) && was.Count > 0 && string.Join(", ", was) != (lastDraw.TryGetValue(part, out var l) ? l : null);
+            var of = partOf(part); var have = c.Of(part); var f = new ContentControl { Focusable = false }; bool own = from > 0 && mMine.TryGetValue(part, out var was) && was.Count > 0 && string.Join(", ", was) != (lastDraw.TryGetValue(part, out var l) ? l : null);
             async Task roll()
             {
                 if (own && have.Count > 0 && !Dialog.Sure($"Replace what you chose under {name}?", "Replace")) return;
-                var (theme, rating, man) = of(); var got = (await Api.Post<Named>("/api/pieces/random", new { part, theme, rating, man, many = HowMany(part), now = string.Join(", ", have), others = string.Join(", ", new[] { "clothes", "pose", "actions", "special" }.Where(p => p != part).SelectMany(p => c.Of(p))) })).names;
+                var (theme, rating, man) = of(); var got = (await Api.Post<Named>("/api/pieces/random", new { part, theme, rating, man, many = HowMany(part), now = string.Join(", ", have), others = string.Join(", ", new[] { "clothes", "pose", "actions", "special", "intimate" }.Where(p => p != part).SelectMany(p => c.Of(p))) })).names;
                 have.Clear(); have.AddRange(got); own = false; lastDraw[part] = string.Join(", ", have); changed(part); f.Content = field();
             }
             FrameworkElement much()
@@ -202,6 +255,7 @@ partial class Studio
             FrameworkElement field() => TagField(part, name, have, () => { own = true; changed(part); }, of, empty, false, new object[] { B(random, roll, "", about + " that fit the theme and rating. Press it again for others"), much() });
             f.Content = field(); return from == 0 ? Field(name, f, tip) : Col(6, H3($"{from + i - (two ? 2 : 0)}. {name}"), Soft(tip), f);
         }
-        return Col(10, two ? null : one(0, "pose", "Pose", "How the body and arms are placed, where we look from, and the expression.", "The app decides", "Random pose", "Picks tags for the pose"), two ? null : one(1, "actions", "Actions", "What the character is doing. One or two work best.", "Nothing in particular", "Random action", "Picks actions"), one(2, "special", "Special attributes", "Everything else, such as effects, an animal beside them or a drawing style.", "None", "Random special attributes", "Picks tags"));
+        if (later) return one(0, "intimate", "Intimate details", "Part of how they look: size, colour and shape of the body. The first picture is PG, so they are not in it. From then on they are added by themselves to pictures above PG, as far as each rating allows.", "None", "Random intimate details", "Picks tags");
+        return Col(10, two ? null : one(0, "pose", "Pose", "How the body and arms are placed, where we look from, and the expression.", "The app decides", "Random pose", "Picks tags for the pose"), two ? null : one(1, "actions", "Actions", "What the character is doing. One or two work best.", "Nothing in particular", "Random action", "Picks actions"));
     }
 }

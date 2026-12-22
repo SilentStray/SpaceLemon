@@ -21,8 +21,8 @@ MADE = os.path.join(store.DATA, "faces")  # the faces that were drawn first, for
 # a portrait has no use for these: they go into the whole picture only
 NOT_FACE = re.compile(r"breast|chest|\bbust|curv|thigh|\bhips?\b|plump|muscul|toned|^abs$|^fit$|^lean$|slim|slender|petite|\btall\b|waist|chubby|volupt|figure|hourglass|athletic|skinny|thick(?! (?:lips|eyebrows))|\bass$|butt|shoulders|\blegs?\b|"
                       r"\btails?$|wings$|\b(?:arm|leg|shoulder|body|navel|stretch)\b|\barms?$|body|build", re.I)
-PORTRAIT = ("1girl, solo, adult woman, (mature female:1.2), (portrait, head and shoulders:1.2), looking at viewer, light smile, {prompt}, plain white shirt, anime coloring, cel shading, "
-            "(white background, simple background:1.2), thick outlines, masterpiece, best quality, amazing quality")
+PORTRAIT = ("(1girl, solo:1.5), adult woman, (mature female:1.2), (portrait, head and shoulders:1.2), looking at viewer, light smile, {prompt}, plain white shirt, anime coloring, cel shading, "
+            "(white background, plain background, simple background:1.5), thick outlines, masterpiece, best quality, amazing quality")
 AVOID = "nsfw, nude, bare shoulders, (close-up, cropped head, realistic, 3d:1.2), full body, hat, hands, multiple views, text, watermark, bad quality, worst quality, deformed face, asymmetrical eyes"
 
 

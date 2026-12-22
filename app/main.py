@@ -17,6 +17,7 @@ from aiohttp import web  # noqa: E402
 from PIL import Image, ImageOps  # noqa: E402
 
 import animate  # noqa: E402
+import vision  # noqa: E402
 import care  # noqa: E402
 import clips  # noqa: E402
 import detail  # noqa: E402
@@ -73,6 +74,9 @@ async def guard(request, handler):
         return await handler(request)
     except store.Problem as e:
         return web.json_response({"problem": str(e)}, status=400)
+    finally:
+        if request.method != "GET":  # it may have changed the library
+            store.library_changed()
 
 
 def job(request):
@@ -855,20 +859,32 @@ async def generate(request):
 
 @routes.get("/api/animations")
 async def animations(request):
-    """What can be chosen, and what each rating adds."""
+    """What each rating adds, and whether the model that looks at pictures is here."""
     return web.json_response({"items": await work(animate.presets), "adds": {r: await work(animate.adds, r) for r in await work(store.known)}})
 
 
-@routes.post("/api/animations/write")
-async def write_animation(request):
-    r = await request.json()
-    return web.json_response({"prompt": await work(animate.suggest, r["f"], r)})
-
-
 @routes.post("/api/animations")
-async def add_animation(request):
+async def save_animation_preset(request):
     r = await request.json()
     return web.json_response({"name": await work(animate.add_preset, r.get("name"), r.get("text"), r.get("ratings"))})
+
+
+@routes.post("/api/animations/look")
+async def look_animation(request):
+    """An idea for what happens next, from the picture itself."""
+    r = await request.json()
+    return web.json_response(await E.look(r["f"], r))
+
+
+@routes.get("/api/ideas")
+async def get_ideas(request):
+    return web.json_response(await work(vision.info))
+
+
+@routes.post("/api/ideas")
+async def set_ideas(request):
+    """Which model looks at pictures, and what may happen for each rating."""
+    return web.json_response(await work(vision.keep, await request.json()))
 
 
 @routes.post("/api/animate")
@@ -1064,7 +1080,7 @@ async def keep_job(j, r):
         job_ = j["stem"].partition(f"_{store.slug(j['rating'])}_{j['theme']}")[2].replace("_", " ").strip()
         if other:
             await work(mix.drop, j["title"])
-        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_, j.get("look") or "")
+        out["learned"] = await work(mix.learn, j["title"], j["theme"], j["rating"], j["prompt"], job_, j.get("look") or "", j.get("intimate") or "")
         await work(store.add_person, j["title"], out["learned"])
     E.moved(j, new)
     await work(E.forget, j)

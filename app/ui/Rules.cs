@@ -12,7 +12,7 @@ public class RuleShares { public Dictionary<string, int> shares; }
 partial class Studio
 {
     static readonly string[] Often = { "Never", "Rarely", "Normal", "Regularly", "Always" };
-    static readonly string[] OftenTip = { "Is never used", "Now and then: in 3 of 100 pictures, or fewer", "In about 1 of 8 pictures", "In about half of the pictures", "In every picture" };
+    static readonly string[] OftenTip = { "Is never used", "Now and then: in 3 of 100 pictures, or fewer", "In about 1 of 8 pictures", "In about half of the pictures", "In every picture. These are added by themselves, so they never need to go into the boxes in Create" };
     string rKind = "theme", rName = "", rGroup = "", rTheme = "", rRating = "sfw", rFind = "", rKey = ""; bool rMan; RuleSet rules; RuleShares shown; RuleList ruleList;
     readonly Dictionary<string, Stack<string>> ruleUndo = new Dictionary<string, Stack<string>>(); Task ruleSaving = Task.CompletedTask; int shareTurn;
     readonly ContentControl ruleBoard = new ContentControl { Focusable = false }, ruleHead = new ContentControl { Focusable = false };
@@ -74,7 +74,7 @@ partial class Studio
     {
         var sex = Tabs(rMan ? "man" : "woman", v => { if (rMan == (v == "man")) return; rMan = v == "man"; Render(); }, ("woman", "Women", "The words for women"), ("man", "Men", "The words for men")); sex.Width = 190;
         var tools = Bar(sex, B("Undo", UndoRules, "", "Takes back your last change", Undone.Count > 0), B("Start again", ResetRules, "", "Puts back the words and frequencies that the app worked out from the prompt lists", rules.edited), HelpButton("rules")); DockPanel.SetDock(tools, Dock.Right);
-        var title = Col(1, H2(Rated(rName)), Soft(rKind == "theme" ? "What characters wear and do in this theme. Changes are saved at once." : "How much is shown, and how. Changes are saved at once."));
+        var title = Col(1, H2(Rated(rName)), Soft(rKind == "theme" ? "What characters wear and do in this theme. Changes are saved at once." : "How much is shown, and how. Changes are saved at once."), Note("Tags in the Always column go into every picture of this " + rKind + " by themselves. You don't need to add them in Create: the boxes there leave them out, and they still stay in the prompt."));
         var groups = new WrapPanel { Margin = new Thickness(0, 8, 0, 4) };
         foreach (var (k, n, tip, count) in rules.groups.Select(g => (g.key, g.name, g.tip, g.terms.Count(t => t.level > 0))).Concat(rKind == "rating" ? new[] { ("fixed", "Shared prompt", "Words in front of and behind every prompt of this rating", -1) } : new (string, string, string, int)[0]))
         {
@@ -179,7 +179,7 @@ partial class Studio
     }
     FrameworkElement SharedPage()
     {
-        string prompt = rules.prompt; var page = Col(12, Field("In every picture of this rating", Area(prompt, 7, v => prompt = v)), Soft("{prompt} marks the place of the character, the outfit and the pose. The words of the theme follow it."), Soft("The negative prompt is the same for all ratings. You edit it in Advanced."),
+        string prompt = rules.prompt; var page = Col(12, Field("In every picture of this rating", TagArea(prompt, 7, v => prompt = v)), Soft("{prompt} marks the place of the character, the outfit and the pose. The words of the theme follow it."), Soft("The negative prompt is the same for all ratings. You edit it in Advanced."),
             Bar(B("Save shared prompt", async () => { await Api.Do("/api/rules/shared", new { kind = "rating", name = rName, prompt }); foreach (var k in forms.Keys.Where(k => k.StartsWith("make:")).ToList()) forms.Remove(k); rKey = ""; Render(); Toast("Saved. New pictures with this rating use it."); }, "main", "New pictures with this rating use it")));
         page.MaxWidth = 900; page.HorizontalAlignment = HorizontalAlignment.Left; return new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Content = page };
     }

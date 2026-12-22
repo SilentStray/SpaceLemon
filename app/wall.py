@@ -253,7 +253,7 @@ def alone(prompt, common):
         first.append("solo")
     common = ", ".join(x for x in (*first, common) if x)
     a, mark, b = common.partition(store.MARK)
-    return prompt, ", ".join(x for x in (a.strip(" ,"), "(white background, simple background:1.2)", mark or store.MARK, b.strip(" ,")) if x)
+    return prompt, ", ".join(x for x in (a.strip(" ,"), "(white background, plain background, simple background:1.5)", mark or store.MARK, b.strip(" ,")) if x)
 
 
 # what a second person, or the same one drawn twice, is called. The weights are measured: with 1.4 and 1.3 the colours go wrong and pairs still come up; more words here gave odd furniture
@@ -261,7 +261,7 @@ NOT_TWO = ("multiple girls, multiple boys, 2girls, 2boys, multiple views", 1.1)
 COUNTS = re.compile(r"^(?:1girl|1boy|solo)$", re.I)
 
 
-def single(full, negative, him, weight=1.25):
+def single(full, negative, him, weight=1.5):
     """The words that ask for one character come first and weigh the most, and everything that is more than one weighs against it."""
     company = re.compile(rf"^(?:{'|'.join(NOT_TWO[0].split(', '))})$", re.I)
     return f"({'1boy' if him else '1girl'}, solo:{weight}), {drop(full, COUNTS)}", ", ".join(x for x in (f"({NOT_TWO[0]}:{NOT_TWO[1]})", drop(negative, company)) if x)

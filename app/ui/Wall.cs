@@ -59,7 +59,7 @@ partial class Studio
             var theme = Pick(new[] { ("", "All themes") }.Concat(Same(Lib.Select(x => x.theme).Distinct().OrderBy(x => x))), wTheme, v => { wTheme = v; fill(); }, "Theme"); var rating = Pick(new[] { ("", "All ratings") }.Concat(Same(Ratings)), wRating, v => { wRating = v; fill(); }, "Rating");
             var find = Box(wFind, v => { wFind = v; fill(); }, "Search names");
             // where
-            var text = Area(wText, 3, v => wText = v, "For example: city, night, neon lights, rain"); ContentControl scene = new ContentControl { Focusable = false }; string sceneFor = null; FrameworkElement own = Field("Background in words", text, "Short words separated by commas. {rain|snow} picks one at random"); own.Visibility = wScene == "" ? Visibility.Collapsed : Visibility.Visible;
+            var text = TagArea(wText, 3, v => wText = v, "For example: city, night, neon lights, rain"); ContentControl scene = new ContentControl { Focusable = false }; string sceneFor = null; FrameworkElement own = Field("Background in words", text, "Short words separated by commas. {rain|snow} picks one at random"); own.Visibility = wScene == "" ? Visibility.Collapsed : Visibility.Visible;
             void scenes() // only the backgrounds that belong to the theme of the chosen characters
             {
                 var of = wOn.Select(Chosen).Where(x => x != null).Select(x => x.Value.theme).Distinct().OrderBy(x => x).ToList(); var key = string.Join("|", of); if (key == sceneFor) return; sceneFor = key;
