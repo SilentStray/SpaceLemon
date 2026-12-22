@@ -593,10 +593,12 @@ class Dialog : Window
         SourceInitialized += (s, e) => Program.DarkTitle(this);
         PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape) Close(); };
     }
-    public static bool Sure(string text, string yes)
+    /// Enter presses this button
+    static Button Easy(Button b, bool on) { b.IsDefault = on; return b; }
+    public static bool Sure(string text, string yes, bool enter = false)
     {
         bool ok = false;
-        new Dialog("SpaceLemon Studio", d => U.Col(16, U.T(text), U.Bar(U.B(yes, () => { ok = true; d.Close(); }, "main", "Goes ahead"), U.B("Cancel", () => d.Close()))), 440).ShowDialog();
+        new Dialog("SpaceLemon Studio", d => U.Col(16, U.T(text), U.Bar(Easy(U.B(yes, () => { ok = true; d.Close(); }, "main", "Goes ahead"), enter), U.B("Cancel", () => d.Close()))), 440).ShowDialog();
         return ok;
     }
     public static string Ask(string title, string label, string hint)

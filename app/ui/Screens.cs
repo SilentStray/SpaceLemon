@@ -116,12 +116,12 @@ partial class Studio
     /// Asks before something goes that is not in the library yet. Nothing is lost with one that failed
     bool SureDrop(Job j)
     {
-        if (j.status == "failed") return true; if (j.kind == "anim") return Dialog.Sure($"Discard this animation of {j.title}? This can't be undone. The picture stays.", "Discard");
-        if (j.kind == "wear") return Dialog.Sure($"Discard this drawing of {j.title}? It is not saved, so this can't be undone.", "Discard");
-        if (j.kind == "card") return Dialog.Sure($"Discard this character card of {j.title}? It is not saved, so this can't be undone. The character stays.", "Discard");
-        if (j.kind == "wall") return Dialog.Sure($"Discard this wallpaper of {j.title}? It is not saved, so this can't be undone.", "Discard");
+        if (j.status == "failed") return true; if (j.kind == "anim") return Dialog.Sure($"Discard this animation of {j.title}? This can't be undone. The picture stays.", "Discard", true);
+        if (j.kind == "wear") return Dialog.Sure($"Discard this drawing of {j.title}? It is not saved, so this can't be undone.", "Discard", true);
+        if (j.kind == "card") return Dialog.Sure($"Discard this character card of {j.title}? It is not saved, so this can't be undone. The character stays.", "Discard", true);
+        if (j.kind == "wall") return Dialog.Sure($"Discard this wallpaper of {j.title}? It is not saved, so this can't be undone.", "Discard", true);
         int films = Jobs.Count(x => x.old == "job:" + j.id);
-        return Dialog.Sure($"Discard this {(j.Draft ? "draft" : "picture")} of {j.title}? It is not in Characters, so this can't be undone." + (films > 0 ? " Its animation goes too." : ""), "Discard");
+        return Dialog.Sure($"Discard this {(j.Draft ? "draft" : "picture")} of {j.title}? It is not in Characters, so this can't be undone." + (films > 0 ? " Its animation goes too." : ""), "Discard", true);
     }
     /// Lets something be dragged to a place on the sheet
     static void Drag(UIElement e, Func<string> what)
@@ -463,14 +463,14 @@ partial class Studio
             // the picture still opens large; the other buttons, the tick and the prompt box only do their own work
             card.AddHandler(UIElement.MouseUpEvent, new MouseButtonEventHandler((o, e) =>
             {
-                if (e.ChangedButton != MouseButton.Left) return; for (var at = e.OriginalSource as DependencyObject; at != null && at != card; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
+                if (e.ChangedButton != MouseButton.Left) return; ChooseReview(j.id, false); if (!(Keyboard.FocusedElement is TextBox) && whole.Visibility != Visibility.Visible) Focus(); if (whole.Visibility == Visibility.Visible && ReviewPicture(card)?.IsMouseOver == true) ShowReview(); for (var at = e.OriginalSource as DependencyObject; at != null && at != card; at = at is Visual ? VisualTreeHelper.GetParent(at) : LogicalTreeHelper.GetParent(at))
                     if (at is System.Windows.Controls.Primitives.ToggleButton || at is TextBox || at is Expander || at is Button b && AutomationProperties.GetName(b) != j.title) return;
                 Run(() => UseSettings(j));
             }), true);
             cards.Children.Add(card);
         }
-        int nth = 0; foreach (FrameworkElement x in cards.Children) if (x.Tag is string key && shownCards.Add(key) && nth < 8) Glide.In(x, 0, 16, 220 + 40 * nth++); // new tiles, one after another
-        jobsBox.Content = Keep(Col(12, Join(H2("Image Generation"), all), cards.Children.Count > 0 ? null : FirstSteps(), bulk, cards), "jobs");
+        KeepReview(cards); int nth = 0; foreach (FrameworkElement x in cards.Children) if (x.Tag is string key && shownCards.Add(key) && nth < 8) Glide.In(x, 0, 16, 220 + 40 * nth++); // new tiles, one after another
+        jobsBox.Content = Keep(Col(12, Join(H2("Image Generation"), all), cards.Children.Count > 0 ? null : FirstSteps(), bulk, cards.Children.Count > 0 ? Soft(ReviewTip) : null, cards), "jobs");
     }
 
     // ------------------------------------------------------------ sheets

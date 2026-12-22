@@ -109,7 +109,7 @@ partial class Studio : Window
         AutomationProperties.SetLiveSetting(toast, AutomationLiveSetting.Polite); toastTimer.Tick += (s, e) => { toastTimer.Stop(); Glide.Out(toast, () => { if (!toastTimer.IsEnabled) toast.Visibility = Visibility.Collapsed; }); };
         MakeWhole(); root.Children.Add(all); root.Children.Add(whole); root.Children.Add(toast); Content = root;
         centre.Content = new Border { Padding = new Thickness(18), Child = T("Starting SpaceLemon Studio...", "soft") };
-        PreviewKeyDown += Keys; MouseDown += (s, e) => { if (Keyboard.FocusedElement is TextBox) Keyboard.ClearFocus(); };
+        PreviewKeyDown += Keys; MouseDown += (s, e) => { if (Keyboard.FocusedElement is TextBox) Focus(); };
         Loaded += (s, e) => Run(async () => { if (!prepared) await Prepare(t => { }); await Watch(); }); Closing += Leave; Closed += (s, e) => bell?.Dispose(); Activated += (s, e) => { if (Started && View == "create") Run(async () => { if (await LoadFolders()) Render(); }); }; // back from the prompts folder
     }
 
@@ -168,10 +168,11 @@ partial class Studio : Window
     }
     Vector Offset => VisualTreeHelper.GetOffset(wholePic);
     public void WholeDrag(Vector d) { if (d.Length > 4) moved = true; if (moved && zoom.M11 > 1) { zoom = grabbed; zoom.Translate(d.X, d.Y); wholePic.RenderTransform = new MatrixTransform(zoom); } }
-    public void Whole(string url, string name, string film = null) { Film.Stop(wholePic); zoom = Matrix.Identity; wholePic.RenderTransform = Transform.Identity; wholePic.Source = null; whole.Visibility = Visibility.Visible; Glide.Fade(whole, 150); whole.Focus(); Pics.Fill(wholePic, url, 0); if (film != null) Film.Play(wholePic, film + "&h=1600"); wholeText.Text = name + " - wheel to zoom, drag to move, click to close"; }
-    void CloseWhole() { Film.Stop(wholePic); whole.Visibility = Visibility.Collapsed; wholePic.Source = null; wholePic.Tag = ""; }
+    public void Whole(string url, string name, string film = null) { Film.Stop(wholePic); reviewLarge = ""; zoom = Matrix.Identity; wholePic.RenderTransform = Transform.Identity; wholePic.Source = null; whole.Visibility = Visibility.Visible; Glide.Fade(whole, 150); whole.Focus(); Pics.Fill(wholePic, url, 0); if (film != null) Film.Play(wholePic, film + "&h=1600"); wholeText.Text = name + " - wheel to zoom, drag to move, click to close"; }
+    void CloseWhole() { Film.Stop(wholePic); bool had = whole.Visibility == Visibility.Visible; whole.Visibility = Visibility.Collapsed; wholePic.Source = null; wholePic.Tag = ""; if (had) Focus(); }
     void Keys(object o, KeyEventArgs e)
     {
+        if (ReviewKey(e)) { e.Handled = true; return; }
         if (whole.Visibility == Visibility.Visible) { if (e.Key == Key.Escape || e.Key == Key.Enter || e.Key == Key.Space) CloseWhole(); e.Handled = true; return; }
         if (View == "edit") { editor?.KeyDown(e); return; }
         if (View == "sheets" && e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control && !(Keyboard.FocusedElement is TextBox)) { e.Handled = true; Run(Undo); }
