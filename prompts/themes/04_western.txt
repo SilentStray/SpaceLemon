@@ -1,2 +1,2 @@
 # Everybody in the theme western gets these tags.
-(wild west:1.3), (western clothes:1.2), cowboy hat, leather vest, silver buckle, fringe trim, bandana, earth tones
+wild west, western clothes

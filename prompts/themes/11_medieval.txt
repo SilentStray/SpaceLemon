@@ -1,2 +1,2 @@
 # Everybody in the theme medieval gets these tags.
-(medieval:1.3), (medieval clothes:1.2), laced bodice, embroidered trim, leather belt, heraldic embroidery, hooded cloak, rich earthy colors
+medieval, medieval clothes

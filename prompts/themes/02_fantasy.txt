@@ -1,2 +1,2 @@
 # Everybody in the theme fantasy gets these tags.
-(high fantasy:1.3), (medieval fantasy clothes:1.2), ornate leather pauldrons, embroidered runes, gemstone circlet, amulet, wide leather belt with pouches, jewel tones
+high fantasy, medieval fantasy clothes

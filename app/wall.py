@@ -267,17 +267,26 @@ def single(full, negative, him, weight=1.5):
     return f"({'1boy' if him else '1girl'}, solo:{weight}), {drop(full, COUNTS)}", ", ".join(x for x in (f"({NOT_TWO[0]}:{NOT_TWO[1]})", drop(negative, company)) if x)
 
 
-WHITE = "(white background, plain background, simple background:1.5)"  # the very first words of every picture from Create
-NO_PLACE = "(scenery, detailed background, architecture, building, landscape, indoors, outdoors:1.2)"
+# the very first words of every picture from Create. Measured with the same seeds: 1.2 gives a white page, strong colours and clean outlines; 1.5 in this place
+# washes the colours out and covers everything with fussy shading. A list of places in the negative prompt was not needed
+WHITE = "(white background, simple background:1.2)"
 
 
 def behind(prompt, common, negative, scene, light="", shot="full"):
     """(prompt, negative) for the engine: from Create on a white page, from Scene with a background."""
     if not scene:
-        full, never = single(*store.final_prompt(*alone(prompt, common), negative), store.man(prompt))
-        return f"{WHITE}, {full}", f"{NO_PLACE}, {drop(never, SCENERY, BACKDROP)}"
+        full, never = single(*store.final_prompt(*alone(prompt, common), negative), store.man(prompt), 1.2)
+        return f"{WHITE}, {full}", never
     person, common, _, negative = words({"prompt": prompt, "common": common, "negative": negative}, scene, light if light in LIGHTS else "", shot if shot in SHOTS else "full")
     return store.final_prompt(person, common, negative)
+
+
+def mend(j):
+    """Drafts of 22 December 2026 remember a prompt that washed the colours out. Regenerate and Finish use the good one."""
+    was = "(white background, plain background, simple background:1.5), ("
+    if str(j.get("full") or "").startswith(was):
+        j["full"] = f"{WHITE}, (" + j["full"][len(was):].replace("solo:1.5)", "solo:1.2)", 1)
+        j["full_negative"] = str(j.get("full_negative") or "").replace("(scenery, detailed background, architecture, building, landscape, indoors, outdoors:1.2), ", "")
 
 
 def jobs(r):

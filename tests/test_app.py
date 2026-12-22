@@ -832,6 +832,12 @@ class Background(unittest.TestCase):
 
 
 class Shapes(unittest.TestCase):
+    def test_level_poses_are_wide(self):
+        for x in ("lying", "red hair, on back, smile", "lying on stomach", "lying down", "on her side", "(lying on back, coat:1.2)", "sleeping", "reclining on a couch", "face down", "sunbathing", "doing push-ups"):
+            self.assertTrue(store.level(x), x)
+        for x in ("standing", "weapon on back", "sleeping, sitting", "sitting on stool", "hand on side", "backpack on back", "leaning back", "underlying glow", ""):
+            self.assertFalse(store.level(x), x)
+
     def test_larger_page(self):
         """Another try gets more room in the same shape, and never too much."""
         import engine
@@ -1122,9 +1128,8 @@ class Backgrounds(unittest.TestCase):
         self.assertNotIn("scenery,", neg)
         plain, no = store.final_prompt(self.P, self.C, self.N)
         alone, never = wall.behind(self.P, self.C, self.N, "")
-        self.assertEqual(alone, "(white background, plain background, simple background:1.5), (1girl, solo:1.5), " + plain.replace("1girl, solo, ", "", 1).replace("(white background, simple background:1.2), ", ""))
-        self.assertTrue(never.startswith("(scenery, detailed background, "))
-        self.assertTrue(never.endswith(no.replace("scenery, ", "")))
+        self.assertEqual(alone, "(white background, simple background:1.2), (1girl, solo:1.2), " + plain.replace("1girl, solo, ", "", 1).replace("(white background, simple background:1.2), ", ""))
+        self.assertTrue(never.endswith(no))
         near, _ = wall.behind(self.P, self.C, self.N, "beach", "night", "upper")
         self.assertIn("upper body", near)
         self.assertIn("moonlight", near)
@@ -1136,7 +1141,7 @@ class Backgrounds(unittest.TestCase):
         """Whatever the words say: no other people, no place, always solo on a white page."""
         import wall
         full, _ = wall.behind("red hair, 1boy, (2girls, coat:1.2), outdoors, city background, (blue sky:1.1), boots", "1girl, adult woman, {prompt}, masterpiece, detailed background", self.N, "")
-        self.assertTrue(full.startswith("(white background, plain background, simple background:1.5), (1girl, solo:1."), full)
+        self.assertTrue(full.startswith("(white background, simple background:1.2), (1girl, solo:1."), full)
         self.assertEqual(full.count("white background"), 1)
         self.assertIn("(coat:1.2)", full)
         for x in ("1boy", "2girls", "outdoors", "city background", "blue sky", "detailed background"):
@@ -1146,6 +1151,23 @@ class Backgrounds(unittest.TestCase):
         self.assertNotIn("multiple boys", his)
         self.assertIn("white background", wall.behind("red hair, coat", "", "", "")[0])
 
+    def test_washed_out_drafts_are_mended(self):
+        import wall
+        j = {"full": "(white background, plain background, simple background:1.5), (1girl, solo:1.5), red hair", "full_negative": "(scenery, detailed background, architecture, building, landscape, indoors, outdoors:1.2), blurry"}
+        wall.mend(j)
+        self.assertEqual(j, {"full": "(white background, simple background:1.2), (1girl, solo:1.2), red hair", "full_negative": "blurry"})
+        wall.mend(k := {"full": "forest, red hair"})
+        self.assertEqual(k, {"full": "forest, red hair"})
+
+    def test_themes_are_simple(self):
+        """A theme says what it is in a few words. A list of decorations in every picture fights with the outfit and makes it fussy."""
+        for f in sorted(os.listdir(os.path.join(HOME, "prompts", "themes"))):
+            with open(os.path.join(HOME, "prompts", "themes", f), encoding="utf8") as x:
+                words = ", ".join(y.strip() for y in x if y.strip() and not y.startswith("#"))
+            self.assertTrue(words, f)
+            self.assertLessEqual(len(mix.tags(words)), 3, f)
+            self.assertNotRegex(words, r":\d", f)
+
     def test_create_has_no_scenery(self):
         """What stands around somebody goes, wherever it is written. What they wear, hold or are stays."""
         import pick, rules, store, wall
@@ -1154,7 +1176,6 @@ class Backgrounds(unittest.TestCase):
             self.assertNotIn(x, full)
         for x in ("city walker", "(starry sky print:1.2)", "snow boots", "beach ball", "holding sword", "(medieval:1.3)"):
             self.assertIn(x, full)
-        self.assertEqual(neg.count("scenery"), 1)
         self.assertTrue(store.whole(full, neg)[0].startswith("(white background, "))
         self.assertIn("castle", wall.behind("red hair, castle", self.C, self.N, "hills")[0])  # Scene keeps its places
         for t in store.themes():
@@ -1168,7 +1189,7 @@ class Backgrounds(unittest.TestCase):
             full, neg = wall.behind(words, self.C, "blurry, 2girls, (multiple girls, text:1.2), multiple views", "")
             self.assertTrue(full.startswith(f"{wall.WHITE}, ({who}, solo:1."), full)
             self.assertEqual((full.count(who), full.count("solo")), (1, 1))
-            self.assertTrue(neg.startswith(f"{wall.NO_PLACE}, (multiple girls, multiple boys"), neg)
+            self.assertTrue(neg.startswith(f"(multiple girls, multiple boys"), neg)
             self.assertEqual((neg.count("2girls"), neg.count("multiple girls"), neg.count("multiple views")), (1, 1, 1))
             self.assertIn("(text:1.2)", neg)
             self.assertIn("childlike", neg)

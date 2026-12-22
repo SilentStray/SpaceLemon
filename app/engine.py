@@ -124,6 +124,7 @@ class Engine:
                 shutil.rmtree(os.path.join(DRAFTS, d), ignore_errors=True)
             elif j and j.get("status") in ("done", "review") and os.path.isfile(self.draft(j)):
                 j["warn"] = (j.get("warn") or "").replace("The sticker gets", "It gets")  # drafts from an older version
+                wall.mend(j)
                 self.jobs[j["id"]] = j
 
     # ------------------------------------------------------------ process
@@ -624,7 +625,7 @@ class Engine:
             g["13"]["inputs"].update(latent_image=["61", 0], denoise=j["amount"], extra_tries=0)
             del g["12"]
         else:
-            g["12"]["inputs"]["prompt"] = j["full"]
+            g["12"]["inputs"]["prompt"] = j["full"] + (", lying" if store.level(j["full"]) else "")  # only the size is taken from it: this node knows 'lying' and 'on back', but not 'lying on stomach' or 'sleeping'
             if j.get("shape") in PAGE:
                 W, H = PAGE[j["shape"]]
                 g["12"] = {"class_type": "EmptyLatentImage", "inputs": {"width": W, "height": H, "batch_size": 1}}

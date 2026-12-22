@@ -1,2 +1,2 @@
 # Everybody in the theme steampunk gets these tags.
-(steampunk:1.3), (victorian steampunk clothes:1.2), goggles on head, brass gears, leather straps, pocket watch, copper and brown colors
+steampunk, victorian steampunk clothes

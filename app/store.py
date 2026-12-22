@@ -832,6 +832,20 @@ PLACE = re.compile(
     r"neon lights|stage lights|studio lights|city lights|string lights|christmas lights|spotlight|laser light|disco ball|shadow)$", re.I)
 
 
+# poses in which somebody is longer than high. Whole tags, so 'weapon on back' and 'hand on side' are not among them
+_LEVEL = re.compile(r"^(?:(?:lying|laying|reclining|lounging|sprawled|sprawling|sleeping|asleep|sunbathing|resting)(?: down)?(?:,? (?:on|in|across|over|against|face)\b.*)?|on (?:her |his |their |the )?(?:back|side|stomach|belly)|"
+                    r"face ?down|prone|supine|fetal position|planking|plank|push-?ups?|doing push-?ups|on all fours|splits|doing (?:the )?splits)$", re.I)
+_UP = re.compile(r"^(?:standing|sitting|kneeling|squatting|walking|running|jumping)\b", re.I)
+_MAYBE = re.compile(r"^(?:sleeping|asleep|resting|lounging)$", re.I)
+
+
+def level(prompt):
+    """Is this a pose that needs a wide picture, such as lying or on back? Somebody can also sleep or lounge while sitting."""
+    tags = [re.sub(r":[\d.]+$", "", x.strip().strip("()")).strip() for x in booru(prompt or "").split(",")]
+    flat = [x for x in tags if _LEVEL.match(x)]
+    return bool(flat) and not (all(_MAYBE.match(x) for x in flat) and any(_UP.match(x) for x in tags))
+
+
 def _unframed(text):
     return _without(text, FRAMING)
 

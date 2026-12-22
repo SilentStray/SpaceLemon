@@ -1,2 +1,2 @@
 # Everybody in the theme pirate gets these tags.
-(pirate:1.3), (golden age of piracy clothes:1.2), tricorne, weathered leather, wide belt with brass buckle, gold hoop earrings, bandana
+pirate, golden age of piracy clothes
