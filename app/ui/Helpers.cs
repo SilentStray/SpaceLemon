@@ -29,6 +29,7 @@ public class Job
 public class State { public Dictionary<string, int> tags; public bool notify = true, updates = true, paused; public double until, left; public List<KeptNow> saved; public int fetch = -1; public string engine, model; public string face; public bool clothes; public bool ready, review, preview, crop, play; public List<Job> jobs; }
 public class PromptInfo { public Duo duo; public List<Duo> group; public string prompt, common, negative_how, negative_own, source, model, shape, scene, light, shot, style, extras; public long? seed; public Pose pose; }
 public class Person { public string name, theme, job; public bool man; }
+public class Sifted { public List<string> names; public Dictionary<string, string> home; }
 public class MixInfo { public bool locked; public string intimate, clothes, clothes_f, clothes_job; public string prompt, common, outfit, scene, label; public bool own, lent; public List<Person> outfits; }
 public class Moved { public string f, now; }
 public class Rated2 { public string name; public List<Moved> moved; }
@@ -656,10 +657,10 @@ static class TagHelp
             int mine = ++turn; await Task.Delay(130);
             if (mine != turn) return;
             var w = Word(t); if (w.text.Trim().Length < 2 || t.SelectionLength > 0) { Close(); return; }
-            List<TagRow> found; try { found = await Api.Get<List<TagRow>>(from + "?q=" + Api.Enc(w.text)); } catch (Problem) { return; }
+            List<TagRow> found; try { found = await Api.Get<List<TagRow>>(from + (from.Contains("?") ? "&q=" : "?q=") + Api.Enc(w.text)); } catch (Problem) { return; }
             if (mine != turn || !t.IsKeyboardFocused) return;
             if (found.Count == 0 || found.Count == 1 && found[0].tag == w.text.Trim()) { Close(); return; }
-            at = t; list = found; pick = 0; Draw(); pop.PlacementTarget = t; pop.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; pop.VerticalOffset = 3; pop.IsOpen = true;
+            at = t; list = found.Take(12).ToList(); pick = 0; Draw(); pop.PlacementTarget = t; pop.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom; pop.VerticalOffset = 3; pop.IsOpen = true;
         };
         t.PreviewKeyDown += (s, e) =>
         {

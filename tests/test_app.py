@@ -1538,7 +1538,7 @@ class Pieces(unittest.TestCase):
         self.assertEqual(pick.with_extras("red hair, smile, red coat", "holding lantern, (smile:1.2), Holding Lantern"), "red hair, red coat, Holding Lantern, (smile:1.2)")
         self.assertEqual(pick.with_extras("red hair, smile", ""), "red hair, smile")
         self.assertEqual(pick.there("(holding lantern:1.3), black cat", "red hair, holding lantern"), ["(holding lantern:1.3)"])
-        self.assertTrue(any(x["tag"] == "freckles" for x in pick.find("extras", "freckles")))
+        self.assertTrue(any(x["tag"] == "freckles" for x in pick.find("look", "freckles")))
         self.assertTrue(any(x["tag"] == "lantern" for x in pick.find("extras", "lantern")))
 
     def test_every_look_has_a_skin_tone(self):
@@ -1590,7 +1590,7 @@ class Pieces(unittest.TestCase):
                     self.assertIn(word, seen[-1][1])
 
     def test_intimate_details_go_into_pictures_above_pg(self):
-        with mock.patch.object(mix, "intimate_for", lambda name, rating, man=False: ["small navel", "(freckled skin:0.8)"] if rating != "sfw" and name == "Ann Reed" else []):
+        with mock.patch.object(mix, "intimate_for", lambda name, rating, man=False, new="": ["small navel", "(freckled skin:0.8)"] if rating != "sfw" and name == "Ann Reed" else []):
             self.assertEqual(mix.with_intimate("adult woman, red hair", "Ann Reed", "nsfw"), "adult woman, red hair, (small navel:1.2), (freckled skin:0.8)")
             self.assertEqual(mix.with_intimate("adult woman, small navel, red hair", "Ann Reed", "nsfw"), "adult woman, red hair, (small navel:1.2), (freckled skin:0.8)")
             again = mix.with_intimate("adult woman, (small navel:1.4), red hair", "Ann Reed", "nsfw")
@@ -1605,6 +1605,34 @@ class Pieces(unittest.TestCase):
         for q in ("wide", "hair", "red", "small"):
             self.assertTrue(all(pick.bodily(x["tag"]) for x in pick.find("intimate", q)))
         self.assertIn("wide hips", [x["tag"] for x in pick.find("intimate", "wide")])
+
+    def test_every_box_takes_its_own_tags(self):
+        right = {"look": "red hair, freckles, cat ears, wide hips, tattoo", "clothes": "red boots, space helmet, neon jacket with lights, sunglasses, glasses, crown", "pose": "sitting, smile, from behind, crossed arms, dynamic pose, cowboy shot, running",
+                 "actions": "reading, holding lantern, dancing, running", "intimate": "wide hips, small navel", "extras": "black cat, sparkle, umbrella, a big red balloon, backlighting"}
+        for part, text in right.items():
+            self.assertEqual(pick.sift(part, text), {"names": pick.words(text), "home": {}}, part)
+        self.assertEqual(pick.sift("extras", "red hair, red boots, sitting, reading, small navel, black cat"),
+                         {"names": ["black cat"], "home": {"red hair": "look", "red boots": "clothes", "sitting": "pose", "reading": "actions", "small navel": "intimate"}})
+        for part in ("look", "clothes", "pose", "actions", "intimate"):
+            self.assertEqual(pick.sift(part, "black cat"), {"names": [], "home": {"black cat": "extras"}})
+        self.assertEqual(pick.sift("every", "smile, reading, black cat, red hair, red boots, small navel")["names"], ["smile", "reading", "black cat"])
+        self.assertEqual(pick.sift("vary", "smile, reading, black cat, red hair, red boots, small navel")["names"], ["smile", "reading", "black cat", "red boots"])
+
+    def test_every_offered_tag_may_be_chosen(self):
+        for theme in ("fantasy", "pirate", "scifi"):
+            own = pick._own(theme, "sfw")
+            for man in (False, True):
+                for part, rows in pick.groups(theme, "sfw", man).items():
+                    for g in rows:
+                        for x in g["tags"]:
+                            self.assertTrue(pick.allowed("extras" if part == "special" else part, x, own), (part, x))
+
+    def test_intimate_details_are_saved_once(self):
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(mix, "_intimate_file", lambda: os.path.join(t, "i.json")), mock.patch.object(mix, "data", lambda: mock.Mock(people={"Ann Reed": {}})):
+            mix.learn("Ann Reed", "fantasy", "nsfw+", "red hair", close="wide hips")
+            self.assertEqual(mix.intimate("Ann Reed"), ["wide hips"])
+            mix.learn("Ann Reed", "fantasy", "nsfw+", "red hair", close="small navel")
+            self.assertEqual(mix.intimate("Ann Reed"), ["wide hips"])
 
     def test_new_characters_get_details_at_random(self):
         with mock.patch.object(pick, "draw", lambda *a, **k: ["(small navel:1.3)", "freckled skin"]):

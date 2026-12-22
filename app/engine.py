@@ -799,14 +799,14 @@ class Engine:
             if r.get("look") not in (None, "-"):  # a new character: how she looks is up to the person. The rest is the outfit and the pose
                 self.not_taken(parts[0])
                 pick.check_look(r["look"])
-                close[""] = ", ".join(pick.only_bodily(r.get("intimate"))) or pick.born(theme, bool(r.get("man")))  # nothing chosen: at random
+                close[" ".join(parts[0].split())] = ", ".join(pick.only_bodily(r.get("intimate"))) or pick.born(theme, bool(r.get("man")))  # nothing chosen: at random
                 r["look"] = ", ".join([*(["adult man", "male focus"] if r.get("man") else ["adult woman"]), *(x for x in pick.words(r["look"]) if x.lower() not in pick.WHO)])
                 r["look"] = pick.toned(r["look"], texts[0])
                 texts[0] = mix.join(r["look"], texts[0])
             elif person:  # somebody who is there already keeps their look
                 texts[0] = pick.hold(texts[0], person["look"])
-                if r.get("intimate") is not None and rating in pick.INTIMATE:  # what is in the box now is what they have from here on
-                    mix.keep_intimate(person["name"], ", ".join(pick.only_bodily(r["intimate"])))
+                if rating in pick.INTIMATE and not mix.intimate(person["name"]):  # none yet: these are saved with the first picture that is kept
+                    close[" ".join(parts[0].split())] = ", ".join(pick.only_bodily(r.get("intimate")))
             texts[0] = texts[0].replace("{name}", parts[0])
             if r.get("man") and not store.man(texts[0]) and texts[0].strip():  # the form is set to a man
                 texts[0] = "adult man, male focus, " + texts[0]
@@ -878,7 +878,7 @@ class Engine:
         both = await off(None, duo.second, both, rating) if both and want_scene else None
         for (stem, p, c, n, suit), at in zip(todo, where or [(theme, rating)] * len(todo)):
             who = whose.get(stem) or stem.split(f"_{store.slug(at[1])}_")[0].replace("_", " ")
-            p = await off(None, mix.with_intimate, p, who, at[1])  # above PG the character's intimate details are in it, as far as the rating allows
+            p = await off(None, mix.with_intimate, p, who, at[1], close.get(whose.get(stem, ""), ""))  # above PG the character's intimate details are in it, as far as the rating allows
             for v in vary:
                 whole = ", ".join(x for x in (y.strip().strip(",").strip() for y in (p, extra, v)) if x)
                 if r.get("extras"):  # the other details from Create

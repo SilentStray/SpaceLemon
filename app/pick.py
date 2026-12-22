@@ -117,6 +117,45 @@ def sort(x, own=None):
     return "actions" if invent.DOES.match(x) else "special"
 
 
+# What fits two boxes, whichever one somebody types it in
+MOVES = {"running", "walking", "jumping", "stretching", "waving", "pointing", "salute", "crying", "sleeping", "laughing", "fighting stance", "leaning", "kneeling", "sitting"}
+SEEN = re.compile(r"\b(?:pose|shot|portrait|close-up|upper body|full body|lower body|pov|dutch angle|foreshortening|tears|makeup smile)$", re.I)
+
+
+def allowed(part, x, own=None):
+    """May this tag be typed or chosen in this box? every, vary: the boxes of Multi, where pose and actions have none of their own."""
+    x = bare(x)
+    k, low = sort(x, own), x.lower()
+    if part == "look":
+        return k == "look"
+    body = bodily(x)
+    if part == "intimate":
+        return body
+    first = re.split(r" (?:with|of|and|in|on|under|over) ", x)[0]  # "neon jacket with lights" is a jacket
+    worn = k == "clothes" or k in ("special", "look") and (sort(first) == "clothes" or any(r.search(first) for _, r in AT))
+    if part == "clothes":
+        return worn
+    if part in ("pose", "actions"):
+        return part in (k, sort(x)) or low in MOVES or part == "pose" and bool(SEEN.search(x))
+    if part == "vary" and worn:
+        return True
+    return not body and not worn and k in (("special", "intimate") if part == "extras" else ("special", "pose", "actions"))
+
+
+def home(x, own=None):
+    """The box where a tag belongs."""
+    k = sort(x, own)
+    return k if k in ("look", "pose", "actions") else next((p for p in ("clothes", "intimate") if allowed(p, x, own)), "extras")
+
+
+def sift(part, text, theme="", rating=""):
+    """What was typed in a box: the tags that fit there, and where the others belong."""
+    own = _own(theme, rating)
+    names = [x for x in words(text) if not store.YOUNG.search(x)]
+    good = [x for x in names if allowed(part, x, own)]
+    return {"names": good, "home": {x: home(x, own) for x in names if x not in good}}
+
+
 # Where a piece of clothing goes. Two pieces for the same place don't go together; a whole outfit takes the place of a top and a bottom
 AT = tuple((k, re.compile(rf"\b(?:{w})$", re.I)) for k, w in (
     ("feet", "boots|heels|sandals|sneakers|shoes|footwear|loafers|slippers|stilettos|geta|flip-flops|high tops"),
@@ -222,9 +261,11 @@ def groups(theme, rating, man):
     got["intimate"] = fits("details", "Body details of this rating", bodily) if close else []
     got["clothes"] = [g for key, name in (("outfits", "Whole outfits of this theme"), ("tops", "Tops of this theme"), ("bottoms", "Bottoms of this theme"), ("shoes", "Shoes of this theme"), ("extras", "Extras of this theme"))
                       for g in fits(key, name, lambda x: sort(x) == "clothes")] + plain(CLOTHES)
-    for rows in got.values():
+    own = _own(theme, rating)
+    for part, rows in got.items():
         for g in rows:
-            g["tags"] = [x for x in g["tags"] if not store.YOUNG.search(x)]
+            g["tags"] = [x for x in g["tags"] if not store.YOUNG.search(x) and (part != "special" or allowed("extras", x, own))]
+        got[part] = [g for g in rows if g["tags"]]
     return got
 
 
@@ -332,11 +373,14 @@ def _sorted():
 
 
 def find(part, q, limit=40):
-    """Booru tags for one piece, the most used first. Special takes everything that is not a look: that is what it is for."""
-    of = _sorted()
-    if part == "intimate":
-        return [x for x in store.tags(q, 10 ** 6) if x["tag"] in of and bodily(x["tag"])][:limit]
-    return [x for x in store.tags(q, 10 ** 6) if (k := of.get(x["tag"])) and (k == part or part == "extras" or part == "special" and k != "look")][:limit]
+    """Booru tags that fit one box, the most used first."""
+    of, out = _sorted(), []
+    for x in store.tags(q, 10 ** 6):
+        if x["tag"] in of and allowed(part, x["tag"]):
+            out.append(x)
+            if len(out) == limit:
+                break
+    return out
 
 
 # ---------------------------------------------------------------- how a saved character looks does not change any more

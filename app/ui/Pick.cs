@@ -122,7 +122,7 @@ partial class Studio
         return cuts[k] = await Api.Post<Cut>("/api/pieces", new { text = text ?? "", theme = theme ?? "", rating = rating ?? "", garment });
     }
 
-    static readonly System.Text.RegularExpressions.Regex Fixed = new System.Text.RegularExpressions.Regex(@"\b(hair|eyes|skin)$|^(tan|bald)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase); // of the look, only these can't be an extra: two hair colours work against each other
+    static readonly Dictionary<string, string> Homes = new Dictionary<string, string> { ["look"] = "How they look", ["clothes"] = "Clothing", ["pose"] = "Pose", ["actions"] = "Actions", ["intimate"] = "Intimate details, for R and 18+", ["extras"] = "Extras" };
     /// The chosen tags of one piece, with a button that opens the lists. fixed_: they can only be read
     FrameworkElement TagField(string part, string name, List<string> have, Action changed, Func<(string theme, string rating, bool man)> of, string empty, bool fixed_ = false, object[] more = null, Func<bool> many = null)
     {
@@ -139,20 +139,14 @@ partial class Studio
         {
             var now = Words(type.Text); type.Text = ""; now = now.Where(x => !have.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase))).Distinct(StringComparer.OrdinalIgnoreCase).ToList(); if (now.Count == 0) return;
             have.AddRange(now); draw(); changed(); end();
-            if (part == "intimate") // only what describes a part of the body
-            {
-                var ok = (await Api.Post<Named>("/api/pieces/intimate", new { text = string.Join(", ", now) })).names; var no = now.Where(x => !ok.Contains(x)).ToList(); foreach (var x in no) have.Remove(x);
-                draw(); changed(); if (no.Count > 0) Toast($"\"{TagText(no[0])}\" is not an intimate detail. Describe a part of the body, such as wide hips."); return;
-            }
-            var looks = (await Api.Post<Cut>("/api/pieces", new { text = string.Join(", ", now), theme = "", rating = "", garment = "" })).look;
-            var wrong = now.Where(x => looks.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase)) && (part != "extras" || Fixed.IsMatch(Bare(x))) != (part == "look")).ToList();
-            foreach (var x in wrong) have.Remove(x);
+            var (theme, rating, _) = of(); var got = await Api.Post<Sifted>("/api/pieces/fits", new { part, text = string.Join(", ", now), theme, rating }); // every box takes its own kind of tag only
+            var wrong = now.Where(x => got.home.Keys.Any(y => string.Equals(Bare(x), Bare(y), StringComparison.OrdinalIgnoreCase))).ToList(); foreach (var x in wrong) have.Remove(x);
             if (part == "look" && !(many != null && many())) await OneEach(have, of); // a new hair colour takes the place of the old one
             draw(); changed();
-            if (wrong.Count > 0) Toast(part == "look" ? $"\"{TagText(wrong[0])}\" doesn't say how somebody looks. Type it under Clothing, Pose or Actions." : $"\"{TagText(wrong[0])}\" says how somebody looks, so it belongs under How they look.");
+            if (wrong.Count > 0) { var x = wrong[0]; string at = got.home.First(y => string.Equals(Bare(x), Bare(y.Key), StringComparison.OrdinalIgnoreCase)).Value; Toast($"\"{TagText(x)}\" belongs under {(Homes.TryGetValue(at, out var h) ? h : at)}, so it was not added here."); }
         }
         type = Box("", v => { if (v.Contains(",") || v.Contains("\n")) Dispatcher.BeginInvoke(new Action(() => Run(add))); }, "Type a tag");
-        type.MinWidth = 130; type.BorderThickness = new Thickness(0); type.Background = Brushes.Transparent; type.Padding = new Thickness(4, 4, 4, 4); type.MinHeight = 0; type.Margin = new Thickness(0, 0, 6, 6); type.ToolTip = "Type a tag and press Enter. Suggestions appear while you type"; AutomationProperties.SetName(type, "Type " + name.ToLower()); TagHelp.Attach(type);
+        type.MinWidth = 130; type.BorderThickness = new Thickness(0); type.Background = Brushes.Transparent; type.Padding = new Thickness(4, 4, 4, 4); type.MinHeight = 0; type.Margin = new Thickness(0, 0, 6, 6); type.ToolTip = "Type a tag and press Enter. Suggestions appear while you type"; AutomationProperties.SetName(type, "Type " + name.ToLower()); TagHelp.Attach(type, "/api/choices/find?part=" + part);
         type.KeyDown += (s, e) => { if (e.Key == Key.Enter && !TagHelp.Open) { e.Handled = true; Run(add); } };
         type.PreviewKeyDown += (s, e) => { if (e.Key == Key.Back && type.Text == "" && have.Count > 0) { e.Handled = true; have.RemoveAt(have.Count - 1); draw(); changed(); } };
         type.LostKeyboardFocus += (s, e) => { if (type.Text.Trim() != "") Run(add); };
@@ -176,7 +170,8 @@ partial class Studio
     async Task ChooseTags(string part, string title, List<string> have, Action changed, string theme, string rating, bool man, bool many = false)
     {
         // many: several tags of a "one" group may be chosen, such as hair colours to share out
-        var groups = (await Api.Get<Dictionary<string, List<TagGroup>>>($"/api/choices?theme={Api.Enc(theme ?? "")}&rating={Api.Enc(rating ?? "")}&man={(man ? 1 : 0)}"))[part == "extras" ? "special" : part]; int turn = 0;
+        var lists = await Api.Get<Dictionary<string, List<TagGroup>>>($"/api/choices?theme={Api.Enc(theme ?? "")}&rating={Api.Enc(rating ?? "")}&man={(man ? 1 : 0)}"); int turn = 0;
+        var groups = (part == "extras" ? new[] { "special" } : part == "every" ? new[] { "special", "pose", "actions" } : part == "vary" ? new[] { "clothes", "pose", "actions", "special" } : new[] { part }).SelectMany(x => lists[x]).ToList();
         new Dialog(title, d =>
         {
             var tiles = new List<(string tag, Button b)>(); var board = new StackPanel(); var mine = new WrapPanel(); var all = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Height = Math.Max(240, Math.Min(500, ActualHeight * .5)), Content = board };

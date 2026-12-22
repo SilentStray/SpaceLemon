@@ -314,9 +314,10 @@ def keep_intimate(name, text):
         store.write_json(_intimate_file(), all_)
 
 
-def with_intimate(text, name, rating):
-    """A prompt with the intimate details of this character that fit the rating, at 1.2. One that has an influence of its own keeps it."""
-    more = {rules.same(bare(x)): x if x != bare(x) else f"({x}:{CLOSE:g})" for x in intimate_for(name, rating, store.man(text))}
+def with_intimate(text, name, rating, new=""):
+    """A prompt with the intimate details of this character that fit the rating, at 1.2. One that has an influence of its own keeps it.
+    new: what was chosen for somebody who has none saved."""
+    more = {rules.same(bare(x)): x if x != bare(x) else f"({x}:{CLOSE:g})" for x in intimate_for(name, rating, store.man(text), new)}
     if not more:
         return text.strip().strip(",")
     had = tags(text)
@@ -334,9 +335,9 @@ def rename_intimate(old, new):
             store.write_json(_intimate_file(), all_)
 
 
-def intimate_for(name, rating, man=False):
+def intimate_for(name, rating, man=False, new=""):
     """The saved intimate details of a character that fit this rating: never in PG and PG13. A tag no rating has in its lists goes into R and 18+."""
-    mine = intimate(name)
+    mine = intimate(name) or tags(new)
     if not mine or rating in ("sfw", "nsfw") or rating not in store.ratings():
         return []
     words_of = lambda r: {rules.same(x) for g in rules.rules("rating", r, man).values() for x, v in g["terms"].items() if v}
@@ -376,6 +377,8 @@ def learn(name, theme, rating, prompt, job="", own="", close=""):
     name, job = clean(name), clean(job)
     with lock:
         if not name or name in data().people:
+            if name and close and not intimate(name):  # the first intimate details of somebody who was there already. They don't change after that
+                keep_intimate(name, close)
             return False
         look, scene = split(store.booru(prompt).replace("|", " "), name)
         look = ", ".join(tags(store.booru(own).replace("|", " "))) or look

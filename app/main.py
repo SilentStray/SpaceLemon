@@ -515,10 +515,11 @@ async def worn_together(request):
     return web.json_response({"names": await work(all_)})
 
 
-@routes.post("/api/pieces/intimate")
-async def intimate_only(request):
-    """Which of these tags describe a part of the body."""
-    return web.json_response({"names": pick.only_bodily((await request.json()).get("text"))})
+@routes.post("/api/pieces/fits")
+async def fitting(request):
+    """Which of these tags belong in this box, and where the others do."""
+    r = await request.json()
+    return web.json_response(await work(pick.sift, str(r.get("part") or ""), r.get("text"), r.get("theme") or "", r.get("rating") or ""))
 
 
 @routes.post("/api/pieces/random")
