@@ -1,0 +1,74 @@
+# The rules of the theme adventure, as they come with the app. Changes made in the app are kept elsewhere.
+# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out.
+
+--- WORLD ---
+in use: yes
+rarely means: 3.00%
+
+--- ROLES ---
+in use: yes
+rarely means: 3.00%
+
+--- OUTFITS ---
+in use: yes
+rarely means: 3.00%
+normal: bodysuit
+rarely: dress
+
+--- TOPS ---
+in use: yes
+rarely means: 0.10%
+normal: shirt, taut shirt, vest, jacket, tank top, crop top, coat, open jacket, open vest
+rarely: fur-trimmed coat, leather jacket, open coat, tied shirt
+
+--- BOTTOMS ---
+in use: yes
+rarely means: 3.00%
+normal: pants, shorts, cargo pants, long skirt, skirt
+
+--- SHOES ---
+in use: yes
+rarely means: 3.00%
+regularly: boots
+normal: fur boots, sandals
+
+--- EXTRAS ---
+in use: yes
+rarely means: 2.50%
+normal: hat, fingerless gloves, backpack, bandana, scarf, gloves, off shoulder, harness, monocle, shoulder bag
+rarely: choker, earmuffs, fedora, goggles on head, gold necklace, headlamp, headscarf, long sleeves, mittens, neckerchief, straw hat, winter clothes
+
+--- COLOURS ---
+in use: yes
+rarely means: 3.00%
+regularly: brown
+normal: black, white, blue, pink, grey, orange, purple, green, red, yellow
+
+--- ACTIONS ---
+in use: yes
+rarely means: 1.67%
+rarely: holding rope, brushing a fossil, climbing a cliff, cracking a whip, cutting vines with a machete, drawing a map, drinking from a canteen, following a treasure map, following big footprints, hiding a gold idol, holding anchor, holding axe, holding bag, holding boots, holding lantern, holding mushroom, holding notebook, holding onto a hat in the wind, holding rock, holding shovel, holding torch, holding whip, looking at a compass, looking at a crystal, looking through binoculars, measuring an icicle, planting a flag, pointing at the stars, pointing forward, poking with a stick, pushing with a long pole, putting on a diving mask, reading hieroglyphs, roasting a marshmallow, shaking a gold pan, sharpening a knife, smelling an orchid, spinning a rope, starting a campfire, stirring a pot, swinging an ice axe, taking a photo, tying a rope, writing in a notebook, writing in an old journal
+
+--- POSES ---
+in use: yes
+rarely means: 3.00%
+rarely: leaning back, contrapposto, knees up, sitting, crossed legs, jumping, kneeling, on back, squatting, standing, standing on one leg, indian style, leaning forward, leaning to the side, legs apart, on side, seiza, stool, walking, fighting stance, lunging, on one knee, twisted torso
+
+--- ARMS ---
+in use: yes
+rarely means: 2.14%
+rarely: arms up, hand in own hair, hand on own cheek, hand on own hip, hand on own thigh, hugging own legs, outstretched arms
+
+--- VIEWS ---
+in use: yes
+rarely means: 3.00%
+normal: from behind, looking back, profile, from above, from side, from below
+
+--- FACES ---
+in use: yes
+rarely means: 3.00%
+rarely: light smile, parted lips, curious, grin, happy, smirk, crazy smile, determined, serious, evil smile, licking lips, one eye closed, smile, tongue out, biting own lip, raised eyebrow, seductive smile, smug
+
+--- PROPS ---
+in use: yes
+rarely means: 3.00%

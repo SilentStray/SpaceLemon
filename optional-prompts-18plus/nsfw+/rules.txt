@@ -1,0 +1,42 @@
+# The rules of the rating nsfw+, as they come with the app. Changes made in the app are kept elsewhere.
+# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out.
+
+--- DETAILS ---
+in use: yes
+rarely means: 3.00%
+always: (nipples:1.1), (solo:1.3), breasts out
+regularly: anus, pussy, bottomless, ass
+normal: breasts apart, shaved pussy, breasts squeezed together, dress lift, bouncing breasts, skirt lift, shirt lift, female pubic hair, breast sucking, m legs, half-closed eyes
+rarely: leg up, bent over, heart-shaped pubic hair, shaped pubic hair, sparse pubic hair, mismatched pubic hair, pubic stubble, leotard aside, unzipped, barefoot, hair brush, clothes lift, bikini top lift, anal hair, bikini bottom aside, all fours, split, adjusting clothes, lotion, arched back, selfie, top-down bottom-up, sports bra lift, sweater lift, upside-down, white pubic hair, brown pubic hair, black pubic hair, bra pull, red pubic hair, blonde pubic hair, grey pubic hair, colored pubic hair, one-piece swimsuit pull, swimsuit aside, orange pubic hair, torn clothes, victorian, aqua pubic hair, spikes, facepaint, green pubic hair, medieval, arm support, robot joints, antennae, blue pubic hair, crotchless, fringe trim, purple pubic hair, bandaged arm, pink pubic hair, pole dancing, red cross
+never: dirty face, vaginal, sex, hetero, 1boy
+
+--- ACTIONS ---
+in use: yes
+rarely means: 2.49%
+normal: bouncing breasts, grabbing own breast, leaning forward, licking own nipple, grabbing own ass, reaching towards viewer
+rarely: clothing aside, applying makeup, holding lipstick tube
+never: holding flower, holding fruit
+
+--- POSES ---
+in use: yes
+rarely means: 3.00%
+regularly: (spread legs:1.2), sitting, kneeling, squatting, spread ass, leaning forward
+normal: on back, (spread pussy:1.1), standing, on stomach, on side, knees up, standing split, legs up, on one knee
+rarely: leaning back, standing on one leg, dancing, walking, feet up, stretching
+
+--- ARMS ---
+in use: yes
+rarely means: 3.00%
+normal: hand on own chest, grabbing own breast, self breast sucking, grabbing own ass
+rarely: arms up, hands on own knees, outstretched arms, hand on own ass
+
+--- VIEWS ---
+in use: yes
+rarely means: 3.00%
+normal: from behind, looking back, from below, from above
+
+--- FACES ---
+in use: yes
+rarely means: 3.00%
+normal: light smile, parted lips, one eye closed, seductive smile, smug, biting own lip, smile, licking lips, happy, blush
+rarely: grin, smirk

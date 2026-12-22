@@ -975,7 +975,7 @@ class Men(unittest.TestCase):
         self.assertNotIn("1boy", neg.split(", "))
         self.assertIn("childlike", neg)
         woman = store.final_prompt("red hair", c, n)
-        self.assertIn("1girl, solo, adult woman", woman[0])
+        self.assertIn("1girl, solo, adult female, adult woman", woman[0])
         with self.assertRaises(store.Problem):
             store.final_prompt("adult man, young boy", c, n)
 
@@ -1382,6 +1382,14 @@ class EmptyStart(unittest.TestCase):
 
 class Pieces(unittest.TestCase):
     """Prompts are chosen from lists of tags, and how a saved character looks stays the same."""
+
+    def test_adult_female_or_adult_male_in_every_prompt(self):
+        for text, common, word, other in (("red hair, smile", "", "adult female", "adult male"), ("red hair", "1girl, solo, masterpiece", "adult female", "adult male"), ("adult female, red hair", "{sticker}", "adult female", "adult male"),
+                                          ("adult man, male focus, brown hair", store.COMMON, "adult male", "adult female"), ("adult male, beard", "", "adult male", "adult female")):
+            full = store.final_prompt(text, common, "")[0]
+            self.assertEqual((full.count(word), full.count(other)), (1, 0), full)
+        self.assertTrue(store.man("adult male, beard"))
+        self.assertFalse(store.man("adult female, red hair"))
 
     def test_own_clothes_go_together_with_the_theme(self):
         was = "adult woman, red hair, smile, white shirt, brown vest, blue skirt, black boots, straw hat"
@@ -1800,6 +1808,31 @@ class Wardrobe(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_clothes_of_r_and_18_stay_there(self):
+        """They are in the theme, a picture of PG or PG13 does not use them, and one that was taken out stays out."""
+        more = {g: {} for g in rules.WORN} | {"tops": {"zz velvet top": rules.ALWAYS}}
+        with mock.patch.object(rules, "late", lambda theme, man=False: more if theme == "fantasy" and not man else {}):
+            self.assertIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])
+            for g in ("sfw", "nsfw"):
+                self.assertNotIn("zz velvet top", rules.for_rating("fantasy", g)["tops"]["terms"])
+            self.assertIn("zz velvet top", rules.for_rating("fantasy", "nsfw+")["tops"]["terms"])
+            got = copy.deepcopy(rules.rules("theme", "fantasy"))
+            del got["tops"]["terms"]["zz velvet top"]
+            rules.save("theme", "fantasy", False, got)
+            self.assertNotIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])
+            rules.reset("theme", "fantasy", False)
+
+    def test_defaults_that_come_with_the_app(self):
+        """The files in app/defaults can be read, are for adults, and are what a rating or theme starts with."""
+        for f in os.listdir(rules.READY):
+            kind, _, name = f[:-4].partition(" ")
+            got = rules._file(os.path.join(rules.READY, f), 0)
+            self.assertLessEqual(set(got), {k for k, _, _ in rules.GROUPS[kind]})
+            self.assertFalse([x for g in got.values() for x in g["terms"] if store.YOUNG.search(x)])
+            if name in (store.themes() if kind == "theme" else store.ratings()):
+                now = rules.rules(kind, name)
+                self.assertTrue(all(now[k]["terms"].get(x) == v for k, g in got.items() if k not in ("world", "roles", "props") for x, v in g["terms"].items()), f)
+
     def test_the_theme_decides_the_clothes(self):
         """A rating has no group for how much is worn, and an older file that still has one is read without it."""
         import rules
@@ -1972,6 +2005,7 @@ class Rules(unittest.TestCase):
                     for many in (None, 1, 2, 6):
                         self.assertLessEqual(len(pick.draw("pose", theme, rating, man, seed=i, many=many)), min(2, many or 2))
         # what is always there stays, also when it is more than two
+        self.change("rating", "sfw", **{k: lambda g: g.update(terms={}) for k in ("poses", "views", "faces")})
         self.change("theme", "fantasy", poses=lambda g: g.update(terms={"standing": 4}), views=lambda g: g.update(terms={"from side": 4}), faces=lambda g: g.update(terms={"smile": 4, "grin": 3}))
         for words in self.words(20):
             self.assertTrue({"standing", "from side", "smile"} <= set(words))

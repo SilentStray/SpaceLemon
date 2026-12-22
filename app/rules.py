@@ -224,6 +224,17 @@ def _path(kind, name, man):
     return os.path.join(store.settings()["prompts"], "rules", f"{kind} {name}{' (men)' if man else ''}.txt")
 
 
+READY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "defaults")
+
+
+def _ready(kind, name, man):
+    """The rules that came with the app or with the prompts of a rating, or None: then the prompt lists say how often."""
+    p = os.path.join(READY, f"{kind} {name}{' (men)' if man else ''}.txt")
+    if not os.path.isfile(p) and kind == "rating" and not man:
+        p = os.path.join(store.settings()["prompts"], name, "rules.txt")
+    return p if os.path.isfile(p) else None
+
+
 @lru_cache(maxsize=400)
 def _file(path, stamp):
     out, at, kind = {}, None, os.path.basename(path).partition(" ")[0]
@@ -257,7 +268,7 @@ _made = {}
 
 
 THEME_TAGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "theme_tags.json")
-NOT_SPECIAL = re.compile(r"^(?:adult (?:woman|man)|1girl|1boy|solo|male focus)$", re.I)
+NOT_SPECIAL = re.compile(r"^(?:adult (?:wo|fe)?ma(?:n|le)|1girl|1boy|solo|male focus)$", re.I)
 KEEP_ANYWHERE = lambda x: False  # pick.py: body details belong to the character, not to a theme
 
 
@@ -274,6 +285,55 @@ def theme_tags(theme):
         return _theme_tags(os.path.getmtime(THEME_TAGS)).get(theme, {})
     except (OSError, ValueError):
         return {}
+
+
+WORN = ("outfits", "tops", "bottoms", "shoes", "extras")
+ABOVE = ("nsfw+", "nsfw++")  # R and 18+
+KNOWS = "# With the clothes of R and 18+."  # in a file that was saved with them: what is not there was taken out
+
+
+def late(theme, man=False):
+    """What is only worn in the R and 18+ outfits of a theme: {group: {word: frequency}}. It is in the theme, and only pictures of those ratings use it."""
+    d = mix.data()
+    if _made.get("of") is not d:
+        _made.clear()
+        _made["of"] = d
+    k = "late", theme, bool(man)
+    if k not in _made:
+        p = _ready("theme", theme, man)
+        base = _file(p, os.path.getmtime(p)) if p else _from_lists("theme", theme, man)
+        have = {same(x) for g in WORN for x in base.get(g, _empty())["terms"]}
+        rows = [_clothes(r) for g in ABOVE if g in store.ratings() for r in table(g, man).rows if r.theme == theme]
+        fits = lambda x: not (same(x) in have or wear.BARE.match(x) or store.YOUNG.search(x) or man and store.NOT_HIS.match(x))
+        if rows:
+            got = {g: _group([w[g] for w in rows], 1, cap("theme", g), 1 if g in ("tops", "bottoms") else None)["terms"] for g in WORN}
+        else:  # a theme without outfits of its own for them: the most used ones that many themes have
+            every = [(r.theme, _clothes(r)) for g in ABOVE if g in store.ratings() for r in table(g, man).rows]
+            got = {}
+            for g in WORN:
+                many = {}
+                for t, w in every:
+                    for x in w[g]:
+                        many.setdefault(x, []).append(t)
+                most = sorted((x for x, ts in many.items() if len(set(ts)) > 4 and fits(x)), key=lambda x: (-len(many[x]), x))
+                got[g] = dict.fromkeys(most[:4], NORMAL)
+        _made[k] = {g: {x: min(v, REGULARLY) for x, v in got.get(g, {}).items() if fits(x)} for g in WORN}
+    return _made[k]
+
+
+@lru_cache(maxsize=200)
+def _knows(path, stamp):
+    with open(path, encoding="utf-8-sig") as f:
+        return KNOWS in f.read()
+
+
+def for_rating(theme, rating, man=False):
+    """The rules of a theme for a picture of this rating."""
+    out = rules("theme", theme, man)
+    if rating in ABOVE:
+        return out
+    no = {same(x) for g in late(theme, man).values() for x in g}
+    return {k: {**g, "terms": {x: v for x, v in g["terms"].items() if same(x) not in no}} if k in WORN else g for k, g in out.items()} if no else out
 
 
 def _tidy_theme(name, out, man):
@@ -328,7 +388,10 @@ def fitting(theme, rating, man=False):
 def rules(kind, name, man=False):
     """{group: {on, rare, terms: {word: frequency}, force: {word: impact}}}. Not to be changed by the one who asks."""
     p = _path(kind, name, man)
-    if os.path.isfile(p):
+    if not os.path.isfile(p):
+        p = _ready(kind, name, man)
+    knows = bool(p) and _knows(p, os.path.getmtime(p))
+    if p:
         got = _file(p, os.path.getmtime(p))
     else:
         d = mix.data()
@@ -345,6 +408,10 @@ def rules(kind, name, man=False):
         out["world"] = {**out["world"], "terms": {**{x: v for x, v in out["world"]["terms"].items() if v != ALWAYS}, **dict.fromkeys(own, ALWAYS)},
                         "force": {**{x: v for x, v in out["world"]["force"].items() if x not in own}, **{x: v for x, v in own.items() if v != 1}}}
         out = _tidy_theme(name, out, man)
+        if not knows:
+            have = {same(x) for g in WORN for x in out[g]["terms"]}
+            for g, more in late(name, man).items():
+                out[g] = {**out[g], "terms": {**out[g]["terms"], **{x: v for x, v in more.items() if same(x) not in have}}}
     return out
 
 
@@ -407,6 +474,8 @@ def _write(kind, name, man, groups):
     p = _path(kind, name, man)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     lines = [f"# The rules of the {kind} {name}, for {'men' if man else 'women'}. The editor in the app writes this file.", "# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out."]
+    if kind == "theme" and any(late(name, man).values()):
+        lines.append(KNOWS)
     for k, g in groups.items():
         lines += ["", f"--- {k.upper()} ---", f"in use: {'yes' if g['on'] else 'no'}", f"rarely means: {g['rare'] * 100:.2f}%"]
         for i in range(4, -1, -1):
@@ -427,7 +496,7 @@ def _away(*paths):
 
 
 def reset(kind, name, man):
-    """Back to what the prompt lists say."""
+    """Back to what came with the app."""
     _check(kind, name)
     _away(_path(kind, name, man))
 
@@ -514,7 +583,7 @@ def fit(scene, theme, rating, man):
 class Draw:
     def __init__(self, theme, rating, seed, man):
         self.pg = rating == "sfw"
-        self.r, self.theme, self.rating = random.Random(f"{theme}|{rating}|{seed}"), rules("theme", theme, man), fitting(theme, rating, man)
+        self.r, self.theme, self.rating = random.Random(f"{theme}|{rating}|{seed}"), for_rating(theme, rating, man), fitting(theme, rating, man)
         self.table, self.have = table(rating if table(rating, man).rows else "sfw", man), []
         self.no = {same(x) for s in (self.theme, self.rating) for k, g in s.items() for x, v in g["terms"].items() if v == NEVER}
 
@@ -638,6 +707,12 @@ def shares(theme, rating, man, n=100):
     for i in range(n):
         for k, ws in Draw(theme, rating, f"share{i}", man).make().items():
             for x in {same(w) for w in ws}:
+                seen.setdefault(x, set()).add(i)
+    only = {same(x) for g in late(theme, man).values() for x in g} if rating not in ABOVE else set()
+    if only:  # what only R and 18+ wear is counted there
+        top = next(r for r in ABOVE if r in store.ratings())
+        for i in range(n):
+            for x in only & {same(w) for k in Draw(theme, top, f"share{i}", man).make().values() for w in k}:
                 seen.setdefault(x, set()).add(i)
     out = {}
     for k, name in (("theme", theme), ("rating", rating)):

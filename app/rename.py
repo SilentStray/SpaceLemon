@@ -83,7 +83,7 @@ def _lists(old, new):
     for kind in ("characters", *store.ratings()):
         d = os.path.join(root, kind)
         for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if not f.lower().endswith(".txt") or f.lower() == "rating.txt":
+            if not f.lower().endswith(".txt") or f.lower() in store.FIXED:
                 continue
             p = os.path.join(d, f)
             with open(p, encoding="utf-8-sig") as t:

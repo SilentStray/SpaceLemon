@@ -1,0 +1,43 @@
+# The rules of the rating nsfw, as they come with the app. Changes made in the app are kept elsewhere.
+# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out.
+
+--- DETAILS ---
+in use: yes
+rarely means: 2.99%
+always: (solo:1.3)
+regularly: nipples, sideboob, breasts out, one breast out
+normal: areola slip, bouncing breasts, breasts squeezed together, covered nipples, cleavage, large areolae, nipple slip
+rarely: ass, underboob, partially unbuttoned, shirt lift, dress pull, barefoot, pants pull, downblouse, unzipped, bent over, breast lift, arm across chest, covering breasts, dress lift, shorts pull, strap slip, skirt lift, arm support, leotard pull, bursting breasts, clothes lift, clothes pull, sweater lift, selfie, sports bra lift, yoga, one-piece swimsuit pull, strawberry, v, finger gun, hula hoop, own hands together, teacup, torn clothes, victorian, bikini pull, spikes, dirty face, facepaint, medieval, robot joints, antennae, fringe trim, bandaged arm, bikini top lift, kimono pull, pole dancing, red cross
+
+--- ACTIONS ---
+in use: yes
+rarely means: 1.22%
+normal: tying own hair, holding doughnut, listening to music, twirling an umbrella
+rarely: grabbing own breast, grabbing own ass, beckoning, balancing a book on head, catching falling petals, adjusting eyewear, cooling off with a hand fan, flipping a coin, juggling apples
+
+--- POSES ---
+in use: yes
+rarely means: 2.86%
+regularly: kneeling, standing, on stomach, squatting
+normal: sitting, leaning back, knees up, stool
+rarely: leaning forward, contrapposto, indian style, on side, feet up, walking, on one knee, crossed legs, on back, standing on one leg, running, twisted torso, leaning to the side, jumping, seiza, legs apart, fighting stance, lunging, dancing, stretching, doing a tree pose
+
+--- ARMS ---
+in use: yes
+rarely means: 2.92%
+regularly: hand on own cheek
+normal: hand on own ass, hand in own hair, hand on own thigh, hands on own knees, hand on own hip
+rarely: arms up, head rest
+
+--- VIEWS ---
+in use: yes
+rarely means: 3.00%
+normal: profile, from side, from above, from behind, looking back
+rarely: from below
+
+--- FACES ---
+in use: yes
+rarely means: 3.00%
+regularly: light smile, seductive smile, smile
+normal: parted lips, happy, licking lips, smug, smirk, biting own lip
+rarely: one eye closed, grin

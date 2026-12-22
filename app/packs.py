@@ -105,7 +105,12 @@ def _read(paths):
         if folder.lower() in mix.KEEP or "__MACOSX" in where:
             continue
         name = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', " ", where[-1]).strip(" .")
-        lines, rows, shared, out = _clean(raw)
+        if name.lower() == "rules.txt":  # the rules of a rating, in the lines of the prompt editor
+            every_ = raw.decode("utf-8-sig", "replace").splitlines()
+            lines = [x.rstrip() for x in every_ if x.lstrip().startswith("#") or not store.YOUNG.search(store.booru(x))]
+            rows, shared, out = 0, True, len(every_) - len(lines)
+        else:
+            lines, rows, shared, out = _clean(raw)
         left += out
         if lines and not store.YOUNG.search(re.sub(r"[_-]", " ", name)):
             rating = _rating(folder) if folder.lower() in sure or tuple(where[:-1]) in own else ""
@@ -119,11 +124,11 @@ def _place(rating, name):
     """Where a file goes: the file of the same theme, if there is one. -> (path, is it there)"""
     d = os.path.join(store.settings()["prompts"], rating)
     have = sorted(x for x in os.listdir(d) if x.lower().endswith(".txt")) if os.path.isdir(d) else []
-    if name.lower() == "rating.txt":
-        f = next((x for x in have if x.lower() == "rating.txt"), None)
+    if name.lower() in store.FIXED:
+        f = next((x for x in have if x.lower() == name.lower()), None)
     else:
         theme = mix.theme_of(name, rating).lower(), mix.for_men(name)
-        f = next((x for x in have if x.lower() != "rating.txt" and (mix.theme_of(x, rating).lower(), mix.for_men(x)) == theme), None)
+        f = next((x for x in have if x.lower() not in store.FIXED and (mix.theme_of(x, rating).lower(), mix.for_men(x)) == theme), None)
     return os.path.join(d, f or name), f is not None
 
 
@@ -177,8 +182,8 @@ def take(paths, rating="", replace=False):
                         os.makedirs(os.path.dirname(q), exist_ok=True)
                         with open(q, "wb") as f:
                             f.write(was)
-                    elif name.lower() == "rating.txt":
-                        continue  # the person's own shared prompt stays
+                    elif name.lower() in store.FIXED:
+                        continue  # the person's own shared prompt and rules stay
                     else:
                         lines, rows = _added(was, lines)
                         if not rows:
@@ -196,7 +201,7 @@ def take(paths, rating="", replace=False):
 # put the new commit, size and fingerprint here.
 EXTRA = {"url": "https://raw.githubusercontent.com/edgeofsanity76/SpaceLemon/ff44805d1996cf25cd92337e13a9062d9949bc74/optional-prompts-18plus/SpaceLemon-optional-prompts-18plus.zip",
          "page": "https://github.com/edgeofsanity76/SpaceLemon/tree/main/optional-prompts-18plus",
-         "size": 185758, "sha256": "582fd68312dedba098655a3e6eeb741d7b985404d855848e3cd36f0a2e202c43", "ratings": ("nsfw+", "nsfw++")}
+         "size": 188210, "sha256": "38aab0e18087be44530bac91d06015a97894c9f2c9becc15aeda65396f88d539", "ratings": ("nsfw+", "nsfw++")}
 
 
 def extra():

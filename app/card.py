@@ -71,7 +71,7 @@ def job(r):
     x, p, c = _of(f)
     said, him = words(r), store.man(p["prompt"])
     worn, look = _worn(x, p, c), ", ".join(y for y in c["look"] if mix.bare(y).lower() not in pick.WHO)
-    who = "1boy, adult man, (mature male:1.1)" if him else "1girl, adult woman, (mature female:1.1)"
+    who = "1boy, adult male, adult man, (mature male:1.1)" if him else "1girl, adult female, adult woman, (mature female:1.1)"
     negative = f"{MILD}, {store.AGE_NEGATIVE}, {store.negative()}"
     full = (f"(turnaround, character sheet, multiple views:1.2), {who}, {look}, ({', '.join(worn)}:1.1), (full body:1.2), from front, from side, from behind, standing, arms at sides, straight-on, "
             f"(white background, plain background, simple background:1.5), {GOOD}")

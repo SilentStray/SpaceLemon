@@ -50,7 +50,7 @@ def words(prompt, theme, rating, other, scene, light, shot, negative):
     """(prompt of the first, prompt of the second, negative)"""
     one = person(prompt, theme, rating, False, "")
     men = one["man"] + other["man"]
-    who = ("(2girls, multiple girls:1.2), adult women, (mature female:1.2)", "1girl, 1boy, adults", "(2boys, multiple boys:1.2), adult men, (mature male:1.2)")[men]
+    who = ("(2girls, multiple girls:1.2), adult female, adult women, (mature female:1.2)", "1girl, 1boy, adult female, adult male", "(2boys, multiple boys:1.2), adult male, adult men, (mature male:1.2)")[men]
     back = ", ".join(x for x in (scene, wall.LIGHTS.get(light, ""), "scenery, detailed background, beautiful lighting") if x)
     out = []
     for x in (one, other):

@@ -851,7 +851,7 @@ def _unframed(text):
 
 
 # ---------------------------------------------------------------- men
-MAN = re.compile(r"\b(?:adult man|male focus)\b", re.I)
+MAN = re.compile(r"\b(?:adult man|adult male|male focus)\b", re.I)
 HIS = ((r"\b1girl\b", "1boy"), (r"\b(adult |old )?woman\b", r"\1man"), (r"\bfemale\b", "male"), (r"\bhousewife\b", "house husband"), (r"\bmilf\b", "mature male"))
 NOT_HIS = re.compile(r"^(?:.*\b(?:breasts?|cleavage|pussy|clitoris|labia|lingerie|bikini|bodice|corset|skirt|dress|gown|high heels|pantyhose|garters?|lace|pearls?|sarong|boa|makeup|earrings|victory rolls|gloves|showgirl style|rhinestones|choker|sequins)|"
                      r"pearl .*|revealing clothes)$", re.I)
@@ -877,9 +877,21 @@ def _his(common, negative):
 def whole(prompt, negative):
     """The same prompts, with the emphasis on the whole body and nothing that asks for less."""
     tags = [x.strip() for x in _unframed(prompt).split(",")]
-    at = next((i + 1 for i, x in enumerate(tags) if x.lower() in ("adult woman", "adult man")), 0)
+    at = next((i + 1 for i, x in enumerate(tags) if x.lower() in ("adult woman", "adult man", "adult female", "adult male")), 0)
     kept = ["cropped"] if re.search(r"(?:^|,)\s*cropped\s*(?:,|$)", negative) else []  # this one the person asks for
     return ", ".join([*tags[:at], WHOLE, *tags[at:]]), ", ".join(x for x in (NOT_CUT, _unframed(negative), *kept) if x)
+
+
+def grown(full, him=False):
+    """Every prompt of a woman says adult female and every prompt of a man adult male, whatever the prompts are set to."""
+    word = "adult male" if him else "adult female"
+    if re.search(rf"\b{word}\b", full, re.I):
+        return full
+    now, n = re.subn(r"\badult man\b" if him else r"\badult woman\b", lambda m: f"{word}, {m[0]}", full, count=1, flags=re.I)
+    return now if n else f"{word}, {full}"
+
+
+FIXED = ("rating.txt", "rules.txt")  # in the folder of a rating: its shared prompt and its rules. Everything else there is a list of outfits
 
 
 def final_prompt(text, common, negative):
@@ -909,4 +921,4 @@ def final_prompt(text, common, negative):
         full = ", ".join(x for x in (p.strip().strip(",").strip() for p in (a, text, b)) if x)
     else:
         full = f"{text}, {common}"
-    return full, negative
+    return grown(full, his), negative

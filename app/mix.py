@@ -30,7 +30,7 @@ LOOK = re.compile(r"^(?!(?:showing|blowing|playing|spreading|holding|touching|gr
     r"\(?(?:(?:huge|large|medium|small|gigantic|big|flat|perky|sagging|heavy|massive|enormous|saggy) )?breasts(?::[\d.]+)?\)?|flat chest",
     r"(?:(?:very )?dark|pale|tanned|olive|light|fair|brown|colored|blue|green|gr[ea]y|red|purple|pink|white|golden)[ -](?:skin|skinned)(?: female)?|tan|tanned|freckles|body freckles|beauty mark|mole(?: .*)?|facial mark|forehead mark|scar(?: .*)?|"
     r"(?!.*pubic)(?:[\w]+ )*tattoos?|birthmark|vitiligo|gyaru|kogal",
-    r"adult man|male focus|mature male|old man|(?:muscular|toned|tall|slim) male|(?:large )?pectorals|(?:(?:full|short|long|thick|neat|trimmed|braided|grey|white|black|brown|red|blonde) )*(?:beard|mustache|goatee|stubble|sideburns)|facial hair|clean-shaven|bald|"
+    r"adult man|adult male|adult female|male focus|mature male|old man|(?:muscular|toned|tall|slim) male|(?:large )?pectorals|(?:(?:full|short|long|thick|neat|trimmed|braided|grey|white|black|brown|red|blonde) )*(?:beard|mustache|goatee|stubble|sideburns)|facial hair|clean-shaven|bald|"
     r"curvy|thick thighs|wide hips|plump|muscular(?: female)?|toned|abs|slim|slender|petite|tall(?: female)?|narrow waist|chubby|voluptuous|hourglass figure|athletic|skinny|(?:big|huge|large) ass|bubble butt|broad shoulders|mature female|thick eyebrows|long legs|(?:thick|full) lips",
     r"(?:pointy|elf|long pointy|cat|fox|wolf|rabbit|bunny|dog|cow|horse|mouse|tiger|lion|bear|raccoon|sheep|goat|deer|animal|squirrel|dragon|leopard) ears|(?:[\w-]+ )*(?:horns?|antlers|halo)|fangs?|(?:[\w-]+ )*tails?|(?!.*(?:like|arms)\b)(?:[\w-]+ )*wings|scales|gills|"
     r"glasses|round eyewear|(?:semi-rimless|black-framed) eyewear|eyepatch|(?:prosthetic|mechanical) arms?|cyborg",
@@ -138,6 +138,8 @@ class Data:
                 continue
             theme = theme_of(f, kind)
             both = (parts.get("COMMON PROMPT", "").replace("{sticker}", store.MARK), parts.get("NEGATIVE", ""))
+            if f.lower() == "rules.txt":
+                continue
             if f.lower() == "rating.txt":
                 self.shared[kind] = both
                 continue
@@ -337,7 +339,7 @@ def intimate_for(name, rating, man=False):
 def _add(folder, theme, line, head, rating="", man=False):
     d = os.path.join(store.settings()["prompts"], folder)
     os.makedirs(d, exist_ok=True)
-    f = next((x for x in sorted(os.listdir(d)) if x.lower().endswith(".txt") and x.lower() != "rating.txt" and theme_of(x, rating) == theme and for_men(x) == man), f"{theme}{' (men)' if man else ''}.txt")
+    f = next((x for x in sorted(os.listdir(d)) if x.lower().endswith(".txt") and x.lower() not in store.FIXED and theme_of(x, rating) == theme and for_men(x) == man), f"{theme}{' (men)' if man else ''}.txt")
     p, lines = os.path.join(d, f), []
     if os.path.exists(p):
         with open(p, encoding="utf-8-sig") as t:
@@ -408,7 +410,7 @@ def export(to):
     """Writes everything as separate character, theme and rating files into a new folder."""
     d, names = data(), {}
     for kind, f, _, _ in _files():
-        if kind not in KEEP and f.lower() != "rating.txt":
+        if kind not in KEEP and f.lower() not in store.FIXED:
             names.setdefault(theme_of(f, kind), re.sub(f"_{re.escape(kind)}$", "", MEN.sub("", f[:-4]), flags=re.I))
     def put(folder, file, text):
         os.makedirs(os.path.join(to, folder), exist_ok=True)

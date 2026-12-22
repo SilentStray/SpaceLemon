@@ -47,7 +47,7 @@ def bodily(x):
     """Is this tag a detail of the body, for the intimate details?"""
     x = bare(x)
     return bool(BODILY.match(x)) and not STATE.search(x) and not wear.is_wear(x)  # ratings with a piece of their own for what the rating shows of the body: R and 18+
-WHO = ("adult woman", "adult man", "male focus")  # the app puts these in by itself
+WHO = ("adult woman", "adult man", "adult female", "adult male", "male focus")  # the app puts these in by itself
 HAIR = re.compile(r"(?:^bald$|\b(?:aqua|black|blonde|blue|brown|green|gr[ea]y|orange|pink|purple|red|white|silver|multicolored|two-tone|gradient|streaked|split-color)\b.*\bhair$)", re.I)
 EYES = re.compile(r"(?:\beyes$|^heterochromia$)", re.I)
 COLOURS = "black hair|brown hair|blonde hair|red hair|orange hair|pink hair|purple hair|blue hair|light blue hair|aqua hair|green hair|grey hair|white hair|multicolored hair|two-tone hair|gradient hair|streaked hair"
@@ -194,7 +194,7 @@ def groups(theme, rating, man):
     """The lists to choose from, for each piece."""
     got = {"look": [{"key": k, "name": n, "one": one, "tags": t.split("|")} for k, n, one, *both in LOOKS if (t := both[bool(man)])]}
     later = rating == "+"  # a new character: the intimate details of R and 18+, kept for later
-    sets = [(name, rules.rules(kind, x, man) if kind == "theme" else rules.fitting(theme, x, man)) for kind, x, name in (("theme", theme, "theme"), *((("rating", r, "rating") for r in INTIMATE if r in store.ratings()) if later else [("rating", rating, "rating")])) if x]
+    sets = [(name, rules.for_rating(x, rating if rating != "+" else rules.ABOVE[0], man) if kind == "theme" else rules.fitting(theme, x, man)) for kind, x, name in (("theme", theme, "theme"), *((("rating", r, "rating") for r in INTIMATE if r in store.ratings()) if later else [("rating", rating, "rating")])) if x]
     def some(key):
         rows = [(v, x) for _, s in sets for x, v in s.get(key, {"terms": {}})["terms"].items() if v > 0]
         return list(dict.fromkeys(x for _, x in sorted(rows, key=lambda r: -r[0])))

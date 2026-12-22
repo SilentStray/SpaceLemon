@@ -44,7 +44,7 @@ def words(j):
     who = ", ".join(x for x in (crowd(len(j["group"]) - men, "girl", "girls"), crowd(men, "boy", "boys")) if x)
     back = ", ".join(x for x in (j["empty"], LIVE) if x)
     good = "masterpiece, best quality, amazing quality"
-    each = [f"{'1boy, adult man' if x.get('man') else '1girl, adult woman, (mature female:1.1)'}, {x.get('text') or ''}, {back}, {good}" for x in j["group"]]
+    each = [f"{'1boy, adult male, adult man' if x.get('man') else '1girl, adult female, adult woman, (mature female:1.1)'}, {x.get('text') or ''}, {back}, {good}" for x in j["group"]]
     return f"{who}, adults, group picture, standing on ground, {back}, scenery, detailed background, {good}", each, f"{AGAINST}, {store.AGE_NEGATIVE}, {store.negative('', '')}"
 
 

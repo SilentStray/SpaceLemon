@@ -102,7 +102,7 @@ partial class Studio
     /// A box for a prompt: its tags can be clicked. Same use as Area
     public static TagPrompt TagArea(string value, int rows, Action<string> changed, string hint = "", bool tags = true) => new TagPrompt(value, rows, changed, hint, tags);
     static List<string> Words(string text) => (text ?? "").Split(',', '\n').Select(x => x.Trim()).Where(x => x != "").ToList();
-    static readonly string[] Who = { "adult woman", "adult man", "male focus" };
+    static readonly string[] Who = { "adult woman", "adult man", "adult female", "adult male", "male focus" };
     static List<string> LookWords(string text) => Words(text).Where(x => !Who.Contains(Bare(x).ToLower())).ToList();
     static readonly Regex HairTag = new Regex(@"^bald$|\b(aqua|black|blonde|blue|brown|green|gr[ea]y|orange|pink|purple|red|white|silver|multicolored|two-tone|gradient|streaked|split-color)\b.*\bhair$", RegexOptions.IgnoreCase), EyeTag = new Regex(@"\beyes$|^heterochromia$", RegexOptions.IgnoreCase);
     /// What a look still needs before it can be drawn; "" when it is complete
