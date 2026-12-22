@@ -1509,10 +1509,20 @@ class Pieces(unittest.TestCase):
         self.assertEqual(rules.ORDER[:3], ("world", "roles", "clothes"))
 
     def test_intimate_details_go_into_pictures_above_pg(self):
-        with mock.patch.object(mix, "intimate_for", lambda name, rating, man=False: ["puffy nipples", "trimmed pubic hair"] if rating != "sfw" and name == "Ann Reed" else []):
-            self.assertEqual(mix.with_intimate("adult woman, red hair, puffy nipples", "Ann Reed", "nsfw++"), "adult woman, red hair, puffy nipples, trimmed pubic hair")
+        with mock.patch.object(mix, "intimate_for", lambda name, rating, man=False: ["small navel", "(freckled skin:0.8)"] if rating != "sfw" and name == "Ann Reed" else []):
+            self.assertEqual(mix.with_intimate("adult woman, red hair", "Ann Reed", "nsfw"), "adult woman, red hair, (small navel:1.2), (freckled skin:0.8)")
+            self.assertEqual(mix.with_intimate("adult woman, small navel, red hair", "Ann Reed", "nsfw"), "adult woman, red hair, (small navel:1.2), (freckled skin:0.8)")
+            again = mix.with_intimate("adult woman, (small navel:1.4), red hair", "Ann Reed", "nsfw")
+            self.assertEqual(again, "adult woman, (small navel:1.4), red hair, (freckled skin:0.8)")
+            self.assertEqual(mix.with_intimate(again, "Ann Reed", "nsfw"), again)
             self.assertEqual(mix.with_intimate("adult woman, red hair", "Ann Reed", "sfw"), "adult woman, red hair")
-            self.assertEqual(mix.with_intimate("adult woman", "Bea Holt", "nsfw++"), "adult woman")
+            self.assertEqual(mix.with_intimate("adult woman", "Bea Holt", "nsfw"), "adult woman")
+
+    def test_new_characters_get_details_at_random(self):
+        with mock.patch.object(pick, "draw", lambda *a, **k: ["(small navel:1.3)", "freckled skin"]):
+            self.assertEqual(pick.born("fantasy", False), "small navel, freckled skin")
+        with mock.patch.object(store, "ratings", lambda: ["sfw", "nsfw"]):  # without R and 18+ there are none
+            self.assertEqual(pick.born("fantasy", False), "")
 
     def test_intimate_details_stay_with_the_character(self):
         terms = {"sfw": {}, "nsfw": {"zz mild": 1}, "nsfw+": {"zz mild": 1, "zz more": 1}, "nsfw++": {"zz more": 1, "zz most": 2}}

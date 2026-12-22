@@ -246,13 +246,11 @@ partial class Studio
         Run(show); return Col(6, TagField("clothes", "Clothing", mine, () => { changed(); Run(show); }, of, "The theme decides"), says);
     }
     /// Pose and actions. Special attributes have no box: the theme and rating bring their own, and what a prompt has of them stays in it. from: the number of the first heading
-    FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0, bool two = false, bool later = false) // later: only the intimate details of a new character
+    FrameworkElement Pieces(Cut c, Action<string> changed, Func<(string, string, bool)> of, int from = 0, bool two = false)
     {
-        Func<(string, string, bool)> whole = of; // later: a new character, whose intimate details are kept for R and 18+
-        Func<(string, string, bool)> partOf(string part) => part == "intimate" && later ? () => { var (t, _, m) = whole(); return (t, "+", m); } : whole;
         FrameworkElement one(int i, string part, string name, string tip, string empty, string random, string about)
         {
-            var of = partOf(part); var have = c.Of(part); var f = new ContentControl { Focusable = false }; bool own = from > 0 && mMine.TryGetValue(part, out var was) && was.Count > 0 && string.Join(", ", was) != (lastDraw.TryGetValue(part, out var l) ? l : null);
+            var have = c.Of(part); var f = new ContentControl { Focusable = false }; bool own = from > 0 && mMine.TryGetValue(part, out var was) && was.Count > 0 && string.Join(", ", was) != (lastDraw.TryGetValue(part, out var l) ? l : null);
             async Task roll()
             {
                 if (own && have.Count > 0 && !Dialog.Sure($"Replace what you chose under {name}?", "Replace")) return;
@@ -267,7 +265,6 @@ partial class Studio
             FrameworkElement field() => TagField(part, name, have, () => { own = true; changed(part); }, of, empty, false, new object[] { B(random, roll, "", about + " that fit the theme and rating. Press it again for others"), much() });
             f.Content = field(); return from == 0 ? Field(name, f, tip) : Col(6, H3($"{from + i - (two ? 2 : 0)}. {name}"), Soft(tip), f);
         }
-        if (later) return one(0, "intimate", "Intimate details", "Part of how they look: size, colour and shape of the body. The first picture is PG, so they are not in it. From then on they are added by themselves to pictures above PG, as far as each rating allows.", "None", "Random intimate details", "Picks tags");
         return Col(10, two ? null : one(0, "pose", "Pose", "How the body and arms are placed, where we look from, and the expression.", "The app decides", "Random pose", "Picks tags for the pose"), two ? null : one(1, "actions", "Actions", "What the character is doing. One or two work best.", "Nothing in particular", "Random action", "Picks actions"));
     }
 }

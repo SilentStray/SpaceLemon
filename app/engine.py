@@ -775,11 +775,8 @@ class Engine:
                 if fresh:
                     scene = mix.outfit("", t, g, keep, mix.split(looks[x], x)[0])[1] if keep in ("random", "auto") else ""
                     todo.append((f"{store.slug(x)}_{store.slug(g)}_{t}", mix.join(mix.split(looks[x], x)[0], scene) if scene else looks[x], c, n))
-                    if r.get("intimate_random") and x not in close:  # kept with the character for R and 18+, like in the form for one
-                        try:
-                            close[x] = ", ".join(pick.draw("intimate", t, "+", bool(r.get("man")), many=int(r.get("intimate_many") or 2)))
-                        except store.Problem:
-                            close[x] = ""
+                    if x not in close:
+                        close[x] = pick.born(t, bool(r.get("man")))
                 else:
                     todo.append((store.slug(mix.label(x, t, g)), mix.mix(x, t, g, keep)["prompt"], c, n))
                 whose[todo[-1][0]] = x
@@ -796,6 +793,7 @@ class Engine:
             if r.get("look") not in (None, "-"):  # a new character: how she looks is up to the person. The rest is the outfit and the pose
                 self.not_taken(parts[0])
                 pick.check_look(r["look"])
+                close[""] = pick.born(theme, bool(r.get("man")))
                 r["look"] = ", ".join([*(["adult man", "male focus"] if r.get("man") else ["adult woman"]), *(x for x in pick.words(r["look"]) if x.lower() not in pick.WHO)])
                 texts[0] = mix.join(r["look"], texts[0])
             elif person:  # somebody who is there already keeps their look
@@ -894,7 +892,7 @@ class Engine:
             j = {"id": uuid.uuid4().hex[:12], "batch": batch, "library": store.current()["id"], "old": old, "theme": theme, "rating": rating, "stem": stem,
                  "title": stem.split(f"_{store.slug(rating)}_")[0].replace("_", " "), "prompt": p, "common": c, "negative": n, "negative_how": how, "negative_own": own if how else "",
                  "full": full, "full_negative": neg, "seed": first + i, "mode": "redraw" if redraw else "dress" if clothes_only else "new", "look": str(r.get("look") or "") if r.get("label") and r.get("look") not in (None, "-") else "",
-                 "intimate": close.get(whose.get(stem, ""), "") or ", ".join(x for x in pick.words(r.get("intimate")) if not store.YOUNG.search(x)) if r.get("label") and r.get("look") not in (None, "-") else "", "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw and not clothes_only else "",
+                 "intimate": close.get(whose.get(stem, ""), ""), "pose": stands[k % len(stands)], "shape": r["shape"] if r.get("shape") in PAGE and not redraw and not clothes_only else "",
                  "style": look, "scene": scene, "crop": bool(r.get("crop", store.settings()["crop"])) and not scene, **({"light": light, "shot": shot} if scene else {}), "clothing": mine,
                  "amount": min(1.0, max(.1, float(r.get("amount") or .5))), "model": model, "sheet": r.get("sheet") or "", "made": time.time()}
             if both:

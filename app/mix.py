@@ -278,8 +278,11 @@ def mix(name, theme, rating, want="", text="", whole=False):
 
 
 # ---------------------------------------------------------------- intimate details
-# Chosen when a character is made, and kept with them like the look. Their first picture is PG, so they are not in it:
+# Picked at random when a character is made, and kept with them like the look. Their first picture is PG, so they are not in it:
 # they go into the pictures of the ratings above PG, each rating only the ones it has in its own lists.
+CLOSE = 1.2  # how strongly they count
+
+
 def _intimate_file():
     return os.path.join(store.settings()["prompts"], "intimate.json")
 
@@ -300,10 +303,14 @@ def keep_intimate(name, text):
 
 
 def with_intimate(text, name, rating):
-    """A prompt with the intimate details of this character that fit the rating, those it does not have yet at the end."""
-    have = {rules.same(bare(x)) for x in tags(text)}
-    more = [x for x in intimate_for(name, rating, store.man(text)) if rules.same(bare(x)) not in have]
-    return ", ".join(x for x in (text.strip().strip(","), *more) if x)
+    """A prompt with the intimate details of this character that fit the rating, at 1.2. One that has an influence of its own keeps it."""
+    more = {rules.same(bare(x)): x if x != bare(x) else f"({x}:{CLOSE:g})" for x in intimate_for(name, rating, store.man(text))}
+    if not more:
+        return text.strip().strip(",")
+    had = tags(text)
+    left = [x for x in had if x != bare(x) or rules.same(x) not in more]  # there without an influence: it gets the one of the character
+    have = {rules.same(bare(x)) for x in left}
+    return ", ".join([*left, *(x for k, x in more.items() if k not in have)])
 
 
 def rename_intimate(old, new):

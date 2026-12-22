@@ -300,6 +300,14 @@ def draw(part, theme, rating, man, now="", others="", seed=None, many=None):
     return list(dict.fromkeys(map(d.heavy, got)))
 
 
+def born(theme, man):
+    """Intimate details for a new character, at random. They are saved with the character and go into pictures above PG."""
+    try:
+        return ", ".join(dict.fromkeys(bare(x) for x in draw("intimate", theme, "+", man, many=store.settings()["tags"].get("intimate") or 2)))
+    except store.Problem:  # no words for it, or no ratings above PG
+        return ""
+
+
 @lru_cache(maxsize=1)
 def _sorted():
     return {t: sort(t) for t, _, _ in store._tags() if not store.YOUNG.search(t)}
