@@ -267,7 +267,7 @@ def mix(name, theme, rating, want="", text="", whole=False):
     man = store.man(data().people.get(name, {}).get("look") if name else text)
     common, negative = shared(theme, rating)
     pool = outfits(theme, rating, man)
-    out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": not own_outfits(theme, rating, man), "man": man, "label": "",
+    out = {"prompt": "", "common": common, "negative": negative, "outfit": "", "scene": "", "own": name in pool, "lent": not own_outfits(theme, rating, man) and not rules.dressed_for(theme, rating, man), "man": man, "label": "",
            "outfits": [{"name": n, "job": data().people.get(base(n), {}).get("job", "")} for n in pool]}
     if name:
         p = person(name)

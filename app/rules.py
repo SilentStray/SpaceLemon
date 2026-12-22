@@ -289,11 +289,12 @@ def theme_tags(theme):
 
 WORN = ("outfits", "tops", "bottoms", "shoes", "extras")
 ABOVE = ("nsfw+", "nsfw++")  # R and 18+
-KNOWS = "# With the clothes of R and 18+."  # in a file that was saved with them: what is not there was taken out
+STEPS = (("nsfw",), ABOVE)  # PG13 first, then R and 18+ together
+KNOWS = "# With the clothes of: "  # in a file that was saved with them: what is not there was taken out
 
 
-def late(theme, man=False):
-    """What is only worn in the R and 18+ outfits of a theme: {group: {word: frequency}}. It is in the theme, and only pictures of those ratings use it."""
+def _worn_above(theme, man):
+    """({group: {word: frequency}}, {word: the first rating that has it}) of what a theme wears above PG only"""
     d = mix.data()
     if _made.get("of") is not d:
         _made.clear()
@@ -303,36 +304,58 @@ def late(theme, man=False):
         p = _ready("theme", theme, man)
         base = _file(p, os.path.getmtime(p)) if p else _from_lists("theme", theme, man)
         have = {same(x) for g in WORN for x in base.get(g, _empty())["terms"]}
-        rows = [_clothes(r) for g in ABOVE if g in store.ratings() for r in table(g, man).rows if r.theme == theme]
-        fits = lambda x: not (same(x) in have or wear.BARE.match(x) or store.YOUNG.search(x) or man and store.NOT_HIS.match(x))
-        if rows:
-            got = {g: _group([w[g] for w in rows], 1, cap("theme", g), 1 if g in ("tops", "bottoms") else None)["terms"] for g in WORN}
-        else:  # a theme without outfits of its own for them: the most used ones that many themes have
-            every = [(r.theme, _clothes(r)) for g in ABOVE if g in store.ratings() for r in table(g, man).rows]
-            got = {}
+        out, first = {g: {} for g in WORN}, {}
+        for step in STEPS:
+            every = [r for g in step if g in store.ratings() for r in table(g, man).rows]
+            own = [_clothes(r) for r in every if r.theme == theme]
             for g in WORN:
-                many = {}
-                for t, w in every:
-                    for x in w[g]:
-                        many.setdefault(x, []).append(t)
-                most = sorted((x for x, ts in many.items() if len(set(ts)) > 4 and fits(x)), key=lambda x: (-len(many[x]), x))
-                got[g] = dict.fromkeys(most[:4], NORMAL)
-        _made[k] = {g: {x: min(v, REGULARLY) for x, v in got.get(g, {}).items() if fits(x)} for g in WORN}
+                if own:
+                    got = _group([w[g] for w in own], 1, cap("theme", g), 1 if g in ("tops", "bottoms") else None)["terms"]
+                else:  # a theme without outfits of its own for them: the most used ones that many themes have
+                    many = {}
+                    for r in every:
+                        for x in _clothes(r)[g]:
+                            many.setdefault(x, []).append(r.theme)
+                    got = dict.fromkeys(sorted((x for x, ts in many.items() if len(set(ts)) > 4 and same(x) not in have), key=lambda x: (-len(many[x]), x))[:4], NORMAL)
+                for x, v in got.items():
+                    if not (same(x) in have or same(x) in first or wear.BARE.match(x) or store.YOUNG.search(x) or man and store.NOT_HIS.match(x)):
+                        out[g][x], first[same(x)] = min(v, REGULARLY), step[0]
+        _made[k] = out, first
     return _made[k]
+
+
+def late(theme, man=False):
+    """What a theme wears above PG only: {group: {word: frequency}}. It is in the theme, and milder pictures leave it out."""
+    return _worn_above(theme, man)[0]
+
+
+def _too_much(theme, rating, man=False):
+    """The clothes of a theme that are not for this rating."""
+    if rating in ABOVE:
+        return set()
+    first = _worn_above(theme, man)[1]
+    return {same(x) for g in late(theme, man).values() for x in g if not (rating == "nsfw" and first.get(same(x)) == "nsfw")}
+
+
+def dressed_for(theme, rating, man=False):
+    """Does this theme have clothes for this rating, above those of PG?"""
+    if rating not in ("nsfw", *ABOVE):
+        return False
+    return bool({same(x) for g in late(theme, man).values() for x in g} - _too_much(theme, rating, man))
 
 
 @lru_cache(maxsize=200)
 def _knows(path, stamp):
+    """The ratings whose clothes were in this file when it was saved."""
     with open(path, encoding="utf-8-sig") as f:
-        return KNOWS in f.read()
+        text = f.read()
+    m = re.search(rf"^{re.escape(KNOWS)}(.*)$", text, re.M)
+    return {x.strip() for x in m[1].split(",")} if m else set(ABOVE) if "# With the clothes of R and 18+." in text else set()
 
 
 def for_rating(theme, rating, man=False):
     """The rules of a theme for a picture of this rating."""
-    out = rules("theme", theme, man)
-    if rating in ABOVE:
-        return out
-    no = {same(x) for g in late(theme, man).values() for x in g}
+    out, no = rules("theme", theme, man), _too_much(theme, rating, man)
     return {k: {**g, "terms": {x: v for x, v in g["terms"].items() if same(x) not in no}} if k in WORN else g for k, g in out.items()} if no else out
 
 
@@ -390,7 +413,7 @@ def rules(kind, name, man=False):
     p = _path(kind, name, man)
     if not os.path.isfile(p):
         p = _ready(kind, name, man)
-    knows = bool(p) and _knows(p, os.path.getmtime(p))
+    knows = _knows(p, os.path.getmtime(p)) if p else set()
     if p:
         got = _file(p, os.path.getmtime(p))
     else:
@@ -408,10 +431,11 @@ def rules(kind, name, man=False):
         out["world"] = {**out["world"], "terms": {**{x: v for x, v in out["world"]["terms"].items() if v != ALWAYS}, **dict.fromkeys(own, ALWAYS)},
                         "force": {**{x: v for x, v in out["world"]["force"].items() if x not in own}, **{x: v for x, v in own.items() if v != 1}}}
         out = _tidy_theme(name, out, man)
-        if not knows:
-            have = {same(x) for g in WORN for x in out[g]["terms"]}
-            for g, more in late(name, man).items():
-                out[g] = {**out[g], "terms": {**out[g]["terms"], **{x: v for x, v in more.items() if same(x) not in have}}}
+        have, first = {same(x) for g in WORN for x in out[g]["terms"]}, _worn_above(name, man)[1]
+        for g, more in late(name, man).items():
+            new = {x: v for x, v in more.items() if same(x) not in have and first.get(same(x), ABOVE[0]) not in knows}
+            if new:
+                out[g] = {**out[g], "terms": {**out[g]["terms"], **new}}
     return out
 
 
@@ -475,7 +499,7 @@ def _write(kind, name, man, groups):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     lines = [f"# The rules of the {kind} {name}, for {'men' if man else 'women'}. The editor in the app writes this file.", "# Every word is in the line of its frequency. (word:1.2) has more impact, (word:0.8) less. In use: no leaves the whole group out."]
     if kind == "theme" and any(late(name, man).values()):
-        lines.append(KNOWS)
+        lines.append(KNOWS + ", ".join(r for r in ("nsfw", *ABOVE) if r in store.ratings()))
     for k, g in groups.items():
         lines += ["", f"--- {k.upper()} ---", f"in use: {'yes' if g['on'] else 'no'}", f"rarely means: {g['rare'] * 100:.2f}%"]
         for i in range(4, -1, -1):
@@ -708,9 +732,9 @@ def shares(theme, rating, man, n=100):
         for k, ws in Draw(theme, rating, f"share{i}", man).make().items():
             for x in {same(w) for w in ws}:
                 seen.setdefault(x, set()).add(i)
-    only = {same(x) for g in late(theme, man).values() for x in g} if rating not in ABOVE else set()
-    if only:  # what only R and 18+ wear is counted there
-        top = next(r for r in ABOVE if r in store.ratings())
+    only = _too_much(theme, rating, man)
+    if only:  # what only higher ratings wear is counted there
+        top = next((r for r in (*ABOVE, "nsfw") if r in store.ratings()), rating)
         for i in range(n):
             for x in only & {same(w) for k in Draw(theme, top, f"share{i}", man).make().values() for w in k}:
                 seen.setdefault(x, set()).add(i)

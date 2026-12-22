@@ -1808,8 +1808,21 @@ class Wardrobe(unittest.TestCase):
 
 
 class Rules(unittest.TestCase):
+    def test_note_about_pg_outfits(self):
+        """Create says that PG clothes are used only when the theme has none for the rating."""
+        for more, lent in (({"tops": {"zz velvet top": 2}}, False), ({"tops": {}}, True)):
+            with mock.patch.object(rules, "late", lambda theme, man=False: more), mock.patch.object(mix, "own_outfits", lambda *a: {}):
+                self.assertEqual(mix.mix("", "fantasy", "nsfw+", "auto", "adult woman, red hair")["lent"], lent)
+                self.assertTrue(mix.mix("", "fantasy", "nsfw", "auto", "adult woman, red hair")["lent"])
+
     def test_clothes_of_r_and_18_stay_there(self):
         """They are in the theme, a picture of PG or PG13 does not use them, and one that was taken out stays out."""
+        for theme in store.themes():  # with the lists of PG13 that come with the app
+            only = rules._too_much(theme, "sfw")
+            self.assertTrue(rules.dressed_for(theme, "nsfw"), theme)
+            self.assertFalse(rules._too_much(theme, "nsfw"), theme)
+            for i in range(4):
+                self.assertFalse(only & {rules.same(x) for x in rules.Draw(theme, "sfw", i, False).make()["clothes"]}, theme)
         more = {g: {} for g in rules.WORN} | {"tops": {"zz velvet top": rules.ALWAYS}}
         with mock.patch.object(rules, "late", lambda theme, man=False: more if theme == "fantasy" and not man else {}):
             self.assertIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])
@@ -1819,6 +1832,9 @@ class Rules(unittest.TestCase):
             got = copy.deepcopy(rules.rules("theme", "fantasy"))
             del got["tops"]["terms"]["zz velvet top"]
             rules.save("theme", "fantasy", False, got)
+            self.assertIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])  # R was not here yet when this was saved
+            with mock.patch.object(store, "ratings", lambda: ["sfw", "nsfw", "nsfw+"]):
+                rules.save("theme", "fantasy", False, got)
             self.assertNotIn("zz velvet top", rules.rules("theme", "fantasy")["tops"]["terms"])
             rules.reset("theme", "fantasy", False)
 
@@ -1922,7 +1938,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(got["outfits"]["force"], {"robe": 1.2})
         d = rules.Draw("fantasy", "sfw", 1, False)
         self.assertGreater(d.likely(got["shoes"]), .8)
-        self.assertLess(d.likely(got["outfits"]), .3)
+        self.assertLess(d.likely(d.theme["outfits"]), .3)  # as a PG picture has it
         rules.save("theme", "fantasy", False, copy.deepcopy(got))
         self.assertEqual(rules.rules("theme", "fantasy"), got)
 
